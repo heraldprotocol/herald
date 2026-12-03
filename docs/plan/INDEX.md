@@ -33,12 +33,15 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 
 ## Decisions
 
-| ADR                                                                   | Decision                                                                                       |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [adr/0001](../adr/0001-receiving-addresses-are-bloxchain-accounts.md) | Receiving Addresses are Bloxchain accounts deployed by our own factory, lazily per chain       |
-| [adr/0002](../adr/0002-accepts-filtered-by-facilitator.md)            | `accepts()` looks up the Agent by name and lists only what the Provider's facilitators support |
-| [adr/0003](../adr/0003-one-approval-per-withdrawal-via-operator.md)   | One Approval per Withdrawal, carried out by our Operator contract                              |
-| [adr/0004](../adr/0004-agent-names-on-ensv2.md)                       | Agent names are onchain ENSv2 records under `xhrld.eth`                                        |
+| ADR                                                                    | Decision                                                                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [adr/0001](../adr/0001-receiving-addresses-are-bloxchain-accounts.md)  | Receiving Addresses are Bloxchain accounts deployed by our own factory, lazily per chain       |
+| [adr/0002](../adr/0002-accepts-filtered-by-facilitator.md)             | `accepts()` looks up the Agent by name and lists only what the Provider's facilitators support |
+| [adr/0003](../adr/0003-one-approval-per-withdrawal-via-operator.md)    | One Approval per Withdrawal, carried out by our Operator contract                              |
+| [adr/0004](../adr/0004-agent-names-on-ensv2.md)                        | Agent names are onchain ENSv2 records under `xhrld.eth`                                        |
+| [adr/0005](../adr/0005-workers-configured-with-cf.md)                  | Workers are configured with `cf` and `cloudflare.config.ts`, not Wrangler                      |
+| [adr/0006](../adr/0006-worker-tests-run-in-the-workers-runtime.md)     | Worker tests run in the Workers runtime under `vp test`                                        |
+| [adr/0007](../adr/0007-deep-modules-enforced-by-dependency-cruiser.md) | Package boundaries are enforced by dependency-cruiser                                          |
 
 ## Decided at a glance
 

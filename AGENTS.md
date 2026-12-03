@@ -34,6 +34,8 @@ release. Add a tool name to select part of the graph. For example, run
 
 Packages are deep modules: see [packages/README.md](./packages/README.md) before adding or importing one. Run `vp run check` (`vp check` plus the boundary check) and `vp test`. Contracts are a Foundry project in `contracts/` (`vp run contracts:test`).
 
+Code carries no comments. Record a decision's why in `docs/adr/` and a known shortcut as a GitHub issue. The `herald/no-comments` lint rule enforces this above the ratchet in `tools/lint/comment-baseline.json`, and the user-invoked `delete-comment` skill clears existing comments.
+
 ## Agent skills
 
 ### Issue tracker
