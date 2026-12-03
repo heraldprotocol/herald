@@ -1,5 +1,12 @@
 {
   "skills": {
+    "adopt-better-result": {
+      "commit": "4a654fa6dacb8bf75a6283772bba0c81afcfa64a",
+      "computedHash": "9b4769485e42d62bc991f672570521b7d8103aad049af705b78f8eb3c8d7ebd4",
+      "skillPath": "skills/adopt-better-result/SKILL.md",
+      "source": "dmmulroy/better-result",
+      "sourceType": "github"
+    },
     "agent-browser": {
       "commit": "6b86f23e8e453a7a4cc1a773824f32f628812881",
       "computedHash": "a0dfac7503f69bcf529b2660fc79964064c4f179eb65695904ddc45fc0d99d20",
@@ -194,6 +201,14 @@
       "computedHash": "edaec540d02abdad48727b7d769574d0ee42e79304826c899a7aba90ef0197c1",
       "skillPath": "skills/learn-taste/SKILL.md",
       "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "migrate-oxlint-config": {
+      "commit": "4dd1bb82e63eac925f31917f22d09a8650b26bd5",
+      "computedHash": "be8233c5c5b0a71ee2f56af58a96385e9dbc3289d1edc0fa4118ce8c3f31fe3f",
+      "ref": "main",
+      "skillPath": "skills/migrate-oxlint-config/SKILL.md",
+      "source": "cloudflare/oxlint-config",
       "sourceType": "github"
     },
     "mintlify": {
