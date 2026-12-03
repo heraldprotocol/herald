@@ -2,7 +2,7 @@
 export type Environment = "mainnet" | "testnet";
 
 /**
- * The Environments the platform serves, given the operator's `MAINNET_ENABLED`
+ * The Environments the platform serves, given the platform's `MAINNET_ENABLED`
  * setting. Mainnet is on only when the setting is exactly `"true"`, so a
  * missing or mistyped value keeps it off.
  */

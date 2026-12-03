@@ -13,6 +13,7 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "catalog:",
     "@swc/core": "catalog:",
+    "@total-typescript/shoehorn": "catalog:",
     "dependency-cruiser": "catalog:",
     "vite-plus": "catalog:"
   },

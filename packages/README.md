@@ -47,8 +47,8 @@ The Facilitator and Relayer test through their HTTP APIs inside the Workers runt
 Why this setup, and not the fallback of calling the Hono apps directly with local fakes for D1 and Durable Objects:
 
 - It runs under `vp test` today. The plugin supports Vitest 5, the version Vite+ 1.9 ships, and it reads `cloudflare.config.ts` directly, so there is no Wrangler configuration to keep in step.
-- Tests use the real bindings from `cloudflare.config.ts`: Miniflare simulates D1, Durable Objects (alarms included) and the Rate Limiting binding locally. Hand-written fakes of those would be code to maintain, and they could disagree with the real runtime.
-- Services outside Cloudflare (chain RPCs, the Trading API, ENS, Turnstile) sit behind adapter interfaces in `@hrld/core`, and tests replace them with fakes there, so tests run offline.
+- Tests get the bindings declared in `cloudflare.config.ts`. Miniflare simulates D1, Durable Objects (alarms included) and the Rate Limiting binding locally ([Cloudflare docs](https://developers.cloudflare.com/workers/testing/vitest-integration/)), so later tickets can test against them without hand-written fakes that could disagree with the real runtime. Today the Relayer's only binding is the `MAINNET_ENABLED` text value.
+- Services outside Cloudflare (chain RPCs, the Trading API, ENS, Turnstile) are to sit behind adapter interfaces in `@hrld/core`, so tests can replace them with fakes and run offline.
 
 `@cloudflare/vitest-pool-workers` is the old name of the same integration and is deprecated.
 

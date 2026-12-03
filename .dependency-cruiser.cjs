@@ -9,7 +9,8 @@
 // points (index.ts, client.ts, server.ts, …); prefer that over one giant
 // barrel index.
 //
-// The only thing you should ever need to edit here is PACKAGES_ROOT.
+// Herald sets PACKAGES_ROOT and adds three things to the skill's template: the
+// swc parser, the Build Output exclude, and the routeTree.gen.ts cycle exemption.
 
 /** Where packages live. One immediate child dir per package (flat, no nesting). */
 const PACKAGES_ROOT = "packages";
