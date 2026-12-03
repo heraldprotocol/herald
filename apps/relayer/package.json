@@ -1,0 +1,28 @@
+{
+  "name": "@hrld/relayer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "postinstall": "cf workers types"
+  },
+  "dependencies": {
+    "@hrld/core": "workspace:*",
+    "@hrld/db": "workspace:*",
+    "better-result": "catalog:",
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "catalog:",
+    "@cloudflare/vitest-plugin": "catalog:",
+    "@total-typescript/shoehorn": "catalog:",
+    "cf": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

@@ -30,6 +30,10 @@ release. Add a tool name to select part of the graph. For example, run
 
 <!--VITE PLUS END-->
 
+## Repo layout
+
+Packages are deep modules: see [packages/README.md](./packages/README.md) before adding or importing one. Run `vp run check` (`vp check` plus the boundary check) and `vp test`. Contracts are a Foundry project in `contracts/` (`vp run contracts:test`).
+
 ## Agent skills
 
 ### Issue tracker

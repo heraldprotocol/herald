@@ -1,0 +1,16 @@
+{
+  "name": "@hrld/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./environments": "./environments.ts"
+  },
+  "dependencies": {
+    "better-result": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}
