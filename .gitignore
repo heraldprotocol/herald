@@ -34,3 +34,9 @@ dist-ssr
 !.vscode/
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Cloudflare: Build Output, generated types and local state
+.cloudflare/
+.wrangler/
+.dev.vars*
+!.dev.vars.example

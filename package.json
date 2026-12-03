@@ -4,11 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check && vp run -r test && vp run -r build",
-    "dev": "vp run website#dev"
+    "check": "vp check && vp run lint:boundaries",
+    "lint:boundaries": "depcruise packages apps examples",
+    "contracts:test": "cd contracts && forge soldeer install && forge test",
+    "ready": "vp run check && vp test && vp run -r build && vp run contracts:test",
+    "dev": "vp run --filter './apps/*' --parallel dev"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "catalog:",
+    "@swc/core": "catalog:",
+    "@total-typescript/shoehorn": "catalog:",
+    "dependency-cruiser": "catalog:",
     "vite-plus": "catalog:"
   },
   "devEngines": {
