@@ -12,5 +12,3 @@ remappings_generate = false
 remappings_location = "txt"
 recursive_deps = false
 remappings_version = false
-
-# See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options

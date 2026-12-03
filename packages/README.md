@@ -23,7 +23,7 @@ A package's root files are its entry points, and `package.json` `exports` lists 
 
 **Tests go through entry points.** Files in `<package>/tests/` import entry points (their own package's or others') and their own fixtures, never any package's `lib/`, not even their own.
 
-**No cycles.** No dependency cycles anywhere. The one exception is a cycle through TanStack Router's generated `routeTree.gen.ts`, which only imports the router's type back.
+**No cycles.** No dependency cycles anywhere. The one exception is a cycle through TanStack Router's generated `routeTree.gen.ts` ([ADR-0007](../docs/adr/0007-deep-modules-enforced-by-dependency-cruiser.md)).
 
 Apps and examples keep their framework layouts. The same rules apply to them as importers.
 
@@ -34,7 +34,7 @@ vp run lint:boundaries   # dependency-cruiser over packages, apps and examples
 vp run check             # vp check, then lint:boundaries
 ```
 
-dependency-cruiser parses with swc, because it cannot read TypeScript 7.0's API. If it reports `0 modules cruised`, it found no parser and the check proved nothing.
+dependency-cruiser parses with swc, because it cannot read TypeScript 7.0's API ([#19](https://github.com/heraldprotocol/herald/issues/19)). If it reports `0 modules cruised`, it found no parser and the check proved nothing.
 
 ## Tests
 
@@ -44,12 +44,6 @@ Tests import Vitest from `vite-plus/test` and never use `as`. Partial fixtures u
 
 The Facilitator and Relayer test through their HTTP APIs inside the Workers runtime, with [`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/) under `vp test`. Each Worker's `vite.config.ts` adds `cloudflareTest({ config: true, remoteBindings: false })`, which reads that Worker's `cloudflare.config.ts`. Tests call the Worker with `exports.default.fetch()` from `cloudflare:workers`. See `apps/relayer/test/health.test.ts`.
 
-Why this setup, and not the fallback of calling the Hono apps directly with local fakes for D1 and Durable Objects:
+[ADR-0006](../docs/adr/0006-worker-tests-run-in-the-workers-runtime.md) records why this setup was chosen over calling the Hono apps directly with local fakes for D1 and Durable Objects.
 
-- It runs under `vp test` today. The plugin supports Vitest 5, the version Vite+ 1.9 ships, and it reads `cloudflare.config.ts` directly, so there is no Wrangler configuration to keep in step.
-- Tests get the bindings declared in `cloudflare.config.ts`. Miniflare simulates D1, Durable Objects (alarms included) and the Rate Limiting binding locally ([Cloudflare docs](https://developers.cloudflare.com/workers/testing/vitest-integration/)), so later tickets can test against them without hand-written fakes that could disagree with the real runtime. Today the Relayer's only binding is the `MAINNET_ENABLED` text value.
-- Services outside Cloudflare (chain RPCs, the Trading API, ENS, Turnstile) are to sit behind adapter interfaces in `@hrld/core`, so tests can replace them with fakes and run offline.
-
-`@cloudflare/vitest-pool-workers` is the old name of the same integration and is deprecated.
-
-`vp test` at the root runs each Worker as its own Vitest project with its own `vite.config.ts`, and runs every `packages/*/tests/**/*.test.ts` in one Node project. The dashboard is left out: it has no automated tests, and the Cloudflare Vite plugin cannot start its SSR environment under Vitest.
+`vp test` at the root runs each Worker as its own Vitest project with its own `vite.config.ts`, and runs every `packages/*/tests/**/*.test.ts` in one Node project. The dashboard is left out: it has no automated tests, and the Cloudflare Vite plugin cannot start its SSR environment under Vitest ([#20](https://github.com/heraldprotocol/herald/issues/20)).
