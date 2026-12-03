@@ -10,4 +10,4 @@ forge build
 forge test
 ```
 
-From the repo root, `vp run contracts:test` runs the same `forge test`.
+From the repo root, `vp run contracts:test` installs the dependencies and runs `forge test`.

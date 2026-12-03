@@ -6,7 +6,7 @@
   "scripts": {
     "check": "vp check && vp run lint:boundaries",
     "lint:boundaries": "depcruise packages apps examples",
-    "contracts:test": "forge test --root contracts",
+    "contracts:test": "cd contracts && forge soldeer install && forge test",
     "ready": "vp run check && vp test && vp run -r build && vp run contracts:test",
     "dev": "vp run --filter './apps/*' --parallel dev"
   },
