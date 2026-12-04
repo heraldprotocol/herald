@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 export const providers = sqliteTable("providers", {
   id: text("id").primaryKey(),
@@ -51,4 +51,23 @@ export const agents = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [unique("agents_provider_id_number").on(table.providerId, table.number)],
+);
+
+export const limitSettings = sqliteTable("limit_settings", {
+  name: text("name").primaryKey(),
+  value: integer("value").notNull(),
+});
+
+export const dailyCounters = sqliteTable(
+  "daily_counters",
+  {
+    counter: text("counter").notNull(),
+    key: text("key").notNull(),
+    day: text("day").notNull(),
+    count: integer("count").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.counter, table.key, table.day] }),
+    index("daily_counters_day").on(table.day),
+  ],
 );

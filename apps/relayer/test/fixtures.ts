@@ -88,3 +88,38 @@ export function sessionCookie(response: Response): string {
 export async function getSession(cookie: string): Promise<Response> {
   return exports.default.fetch(`${relayerUrl}/session`, { headers: { cookie } });
 }
+
+export function newIp(): string {
+  const [a, b, c] = crypto.getRandomValues(new Uint8Array(3));
+  return `10.${a}.${b}.${c}`;
+}
+
+export async function signedInCookie(wallet: PrivateKeyAccount = newWallet()): Promise<string> {
+  return sessionCookie(await signIn(wallet));
+}
+
+export async function createAgent(
+  cookie: string,
+  body: { label: string; turnstileToken?: string },
+  ip: string = newIp(),
+): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie, "cf-connecting-ip": ip },
+    body: JSON.stringify({ turnstileToken: passingTurnstileToken, ...body }),
+  });
+}
+
+export async function listAgents(cookie: string): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents`, { headers: { cookie } });
+}
+
+export async function checkName(cookie: string, label: string): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/names/${encodeURIComponent(label)}`, {
+    headers: { cookie },
+  });
+}
+
+export function newLabel(): string {
+  return `agent-${crypto.randomUUID().slice(0, 8)}`;
+}

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Result } from "better-result";
 import { useState } from "react";
+import { Agents } from "@/components/agents";
 import { ApiKeyOnce } from "@/components/api-key-once";
 import { SignIn } from "@/components/sign-in";
 import { SignedIn } from "@/components/signed-in";
@@ -36,7 +37,10 @@ function Home() {
         session.data.match({
           ok: (provider) =>
             provider ? (
-              <SignedIn provider={provider} onSignedOut={() => showSession(undefined)} />
+              <>
+                <SignedIn provider={provider} onSignedOut={() => showSession(undefined)} />
+                <Agents providerId={provider.id} />
+              </>
             ) : (
               <SignIn
                 onSignedIn={(signedIn) => {
