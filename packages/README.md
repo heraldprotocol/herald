@@ -40,6 +40,8 @@ dependency-cruiser parses with swc, because it cannot read TypeScript 7.0's API 
 
 Tests import Vitest from `vite-plus/test` and never use `as`. Partial fixtures use `@total-typescript/shoehorn` (`fromPartial`, `fromAny`), which lint forbids outside test files.
 
+One package's fixtures are read from outside it: the Foundry tests in `contracts/` read `packages/core/tests/fixtures/withdrawals/`, so the Solidity and TypeScript Withdrawal encodings must reproduce the same digests. Core owns the encoding, so it owns the fixtures. Foundry reads them through `fs_permissions` in `contracts/foundry.toml`, which dependency-cruiser doesn't see. Don't import them from another package.
+
 ### Worker integration tests
 
 The Facilitator and Relayer test through their HTTP APIs inside the Workers runtime, with [`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/) under `vp test`. Each Worker's `vite.config.ts` adds `cloudflareTest({ config: true, remoteBindings: false })`, which reads that Worker's `cloudflare.config.ts`. Tests call the Worker with `exports.default.fetch()` from `cloudflare:workers`. See `apps/relayer/test/health.test.ts`.
