@@ -1,0 +1,12 @@
+{
+  "name": "@hrld/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@bloxchain/sdk": "2.0.2",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "viem": "^2.50.0"
+  }
+}

@@ -36,6 +36,10 @@ Packages are deep modules: see [packages/README.md](./packages/README.md) before
 
 Code carries no comments. Record a decision's why in `docs/adr/` and a known shortcut as a GitHub issue. The `herald/no-comments` lint rule enforces this above the ratchet in `tools/lint/comment-baseline.json`, and the user-invoked `delete-comment` skill clears existing comments.
 
+## Branches
+
+Every branch MUST be named `<type>/<name-of-feature>` (for example `feat/account-factory`), where `<type>` is a Conventional Commits type and the name NEVER contains an issue number.
+
 ## Agent skills
 
 ### Issue tracker
