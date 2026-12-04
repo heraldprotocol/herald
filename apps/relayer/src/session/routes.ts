@@ -56,10 +56,10 @@ function present(error: SignInError | NotSignedInError | DatabaseError): Failure
       code: "nonce_refused",
       message: "This sign-in message was already used or has expired. Sign in again.",
     }),
-    TurnstileFailedError: (): Failure => ({
+    TurnstileFailedError: (e): Failure => ({
       status: 403,
       code: "turnstile_failed",
-      message: "The bot check failed. Complete it again and retry.",
+      message: `The bot check failed (${e.errorCodes.join(", ") || "no error code"}). Complete it again and retry.`,
     }),
     TurnstileUnavailableError: (): Failure => ({
       status: 503,

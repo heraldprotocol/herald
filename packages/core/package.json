@@ -6,6 +6,7 @@
   "exports": {
     "./account-setup": "./account-setup.ts",
     "./agent-names": "./agent-names.ts",
+    "./api-keys": "./api-keys.ts",
     "./ens-gateway": "./ens-gateway.ts",
     "./environments": "./environments.ts",
     "./receiving-addresses": "./receiving-addresses.ts",

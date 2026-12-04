@@ -24,6 +24,8 @@ catalog:
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   "@vitejs/plugin-react": ^6.3.1
+  "@x402/core": ^2.33.0
+  "@x402/evm": ^2.33.0
   better-result: ^3.0.1
   cf: ^1.0.0-rc.7
   class-variance-authority: ^0.7.1

@@ -71,6 +71,7 @@ export class RelayerChain extends DurableObject<Env> {
         });
         const nonce = Math.max(stored, pending);
         const fees = await client.estimateFeesPerGas();
+        const floor = chain.minBaseFeePerGas + fees.maxPriorityFeePerGas;
         const serializedTransaction = await account.signTransaction({
           type: "eip1559",
           chainId,
@@ -78,7 +79,7 @@ export class RelayerChain extends DurableObject<Env> {
           to,
           data,
           gas,
-          maxFeePerGas: fees.maxFeePerGas,
+          maxFeePerGas: fees.maxFeePerGas > floor ? fees.maxFeePerGas : floor,
           maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
         });
         const hash = await client.sendRawTransaction({ serializedTransaction });

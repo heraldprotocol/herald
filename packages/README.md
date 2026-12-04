@@ -44,7 +44,7 @@ One package's fixtures are read from outside it: the Foundry tests in `contracts
 
 ### Worker integration tests
 
-The Facilitator and Relayer test through their HTTP APIs inside the Workers runtime, with [`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/) under `vp test`. Each Worker's `vite.config.ts` adds `cloudflareTest({ config: true, remoteBindings: false })`, which reads that Worker's `cloudflare.config.ts`. Tests call the Worker with `exports.default.fetch()` from `cloudflare:workers`. See `apps/relayer/test/health.test.ts`.
+The Facilitator and Relayer test through their HTTP APIs inside the Workers runtime, with [`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/) under `vp test`. Each Worker's `vite.config.ts` adds `cloudflareTest({ config: true, remoteBindings: false })`, which reads that Worker's `cloudflare.config.ts`. Tests call the Worker with `exports.default.fetch()` from `cloudflare:workers`. See `apps/relayer/test/health.test.ts`. A test that needs a different text binding than `cloudflare.config.ts` sets, such as `MAINNET_ENABLED`, imports the Worker's default export and calls its `fetch(request, { ...env, NAME: value })`, so D1 and Durable Objects stay real. See `apps/facilitator/test/environments.test.ts`.
 
 [ADR-0006](../docs/adr/0006-worker-tests-run-in-the-workers-runtime.md) records why this setup was chosen over calling the Hono apps directly with local fakes for D1 and Durable Objects.
 

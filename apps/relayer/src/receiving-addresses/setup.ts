@@ -215,7 +215,7 @@ function accountSetup(
     chainId: target.chain.chainId,
     account: target.agent.account,
     signer: target.agent.signer,
-    stablecoin: target.chain.stablecoin,
+    stablecoin: target.chain.token.address,
     operator: getAddress(env.OPERATOR_ADDRESS),
     nonce: state.nonce,
     deadline,
@@ -279,7 +279,7 @@ async function readAccount(
       readAccountSetup(client, {
         account: agent.account,
         signer: agent.signer,
-        stablecoin: chain.stablecoin,
+        stablecoin: chain.token.address,
         operator: getAddress(env.OPERATOR_ADDRESS),
         reader: relayerAccount(env).address,
       }),

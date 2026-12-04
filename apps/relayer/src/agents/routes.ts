@@ -12,6 +12,7 @@ import { receivingAddressRoutes } from "../receiving-addresses/routes.ts";
 import { signedIn } from "../session/signed-in.ts";
 import { checkName, createAgent, listAgents } from "./agents.ts";
 import type { CreateAgentError } from "./agents.ts";
+import { paymentLog } from "./payments.ts";
 
 const createBody = z.object({
   label: z.string().max(256),
@@ -79,10 +80,10 @@ function present(error: CreateAgentError | DatabaseError): Failure {
       code: "unavailable",
       message: "The Relayer is unavailable right now. Retry shortly.",
     }),
-    TurnstileFailedError: (): Failure => ({
+    TurnstileFailedError: (e): Failure => ({
       status: 403,
       code: "turnstile_failed",
-      message: "The bot check failed. Complete it again and retry.",
+      message: `The bot check failed (${e.errorCodes.join(", ") || "no error code"}). Complete it again and retry.`,
     }),
     TurnstileUnavailableError: (): Failure => ({
       status: 503,
@@ -128,6 +129,16 @@ export const agentRoutes = new Hono<{ Bindings: Env }>()
       return fail(c, list.error);
     }
     return c.json({ agents: list.value }, 200);
+  })
+  .get("/:id/payments", async (c) => {
+    const log = await paymentLog(database(c.env.DB), c.var.provider, c.req.param("id"));
+    if (log.isErr()) {
+      if (log.error._tag === "DatabaseError") {
+        return fail(c, log.error);
+      }
+      return c.json({ error: { code: "agent_not_found", message: log.error.message } }, 404);
+    }
+    return c.json({ payments: log.value }, 200);
   })
   .get("/names/:label", async (c) => {
     const candidate = c.req.param("label");

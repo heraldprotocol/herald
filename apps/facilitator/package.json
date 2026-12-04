@@ -12,8 +12,12 @@
   "dependencies": {
     "@hrld/core": "workspace:*",
     "@hrld/db": "workspace:*",
+    "@x402/core": "catalog:",
+    "@x402/evm": "catalog:",
     "better-result": "catalog:",
+    "drizzle-orm": "catalog:",
     "hono": "catalog:",
+    "viem": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
