@@ -1,0 +1,67 @@
+{
+  "operator": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+  "cases": [
+    {
+      "name": "one TRANSFER of USDC on Base Sepolia",
+      "withdrawal": {
+        "account": "0x3FA8C6899a322feb654C150BbC98B6c94Eb24d88",
+        "nonce": "1",
+        "deadline": "1796400000",
+        "destinationChainId": "84532",
+        "destinationToken": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "recipient": "0x13bFd00c2D9b7e38c38e66C96DcF78887Fa02a96",
+        "transfers": [
+          {
+            "chainId": "84532",
+            "kind": 1,
+            "token": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+            "maxAmount": "1000000",
+            "minPrice": "0"
+          }
+        ]
+      },
+      "digest": "0xc8b7f3301a6c29c612cf61fa835edefb37a7bbca3f0fe4555af48823818a6b55"
+    },
+    {
+      "name": "BRIDGE from Arbitrum then SWAP into ETH on Base",
+      "withdrawal": {
+        "account": "0xbD71501FFB76D8Bc2729A33cC383a5abfdA12Daa",
+        "nonce": "42",
+        "deadline": "1796401800",
+        "destinationChainId": "8453",
+        "destinationToken": "0x0000000000000000000000000000000000000000",
+        "recipient": "0x2222222222222222222222222222222222222222",
+        "transfers": [
+          {
+            "chainId": "42161",
+            "kind": 0,
+            "token": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "maxAmount": "5000000",
+            "minPrice": "0"
+          },
+          {
+            "chainId": "8453",
+            "kind": 2,
+            "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "maxAmount": "10000000",
+            "minPrice": "312000000000000000000000000"
+          }
+        ]
+      },
+      "digest": "0xdd36cc07c5a8e7984dc62971f9823ef7de8f152b3634b59de75bb210b11d8fd9"
+    },
+    {
+      "name": "no Transfers and maximum values",
+      "withdrawal": {
+        "account": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+        "nonce": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+        "deadline": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+        "destinationChainId": "0",
+        "destinationToken": "0x0000000000000000000000000000000000000001",
+        "recipient": "0x0000000000000000000000000000000000000000",
+        "transfers": []
+      },
+      "digest": "0xb490f5b0df612d1c6be472ac6873e1e25e914c84af1067175426ef21ca090225"
+    }
+  ]
+}

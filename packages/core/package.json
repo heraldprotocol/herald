@@ -6,10 +6,12 @@
   "exports": {
     "./environments": "./environments.ts",
     "./trading-api": "./trading-api.ts",
-    "./turnstile": "./turnstile.ts"
+    "./turnstile": "./turnstile.ts",
+    "./withdrawals": "./withdrawals.ts"
   },
   "dependencies": {
     "better-result": "catalog:",
+    "viem": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -65,12 +65,20 @@ Bloxchain builds the digest onchain, so the account must be deployed before the 
 
   The fork test signs the raw digest with `vm.sign`. Only the live run covers the SDK's typed-data path. The script is `contracts/script/setup-account.ts`, and `contracts/test/AccountSetup.t.sol` checks the same sequence on a fork.
 
-### Placeholder spender
+### The spender
 
-The Operator contract doesn't exist yet, so the spike approves `0x000000000000000000000000000000000000dEaD`. Once it does:
+Step 3 approves the Operator contract (`OPERATOR_ADDRESS`). Steps 1 and 2 don't name it, because they only name the stablecoin and `approve`.
 
-- Step 3 approves the Operator contract's address instead. Steps 1 and 2 don't change, because they only name the stablecoin and `approve`.
-- The spike account at `0xbD71501F…12Daa` keeps its allowance to `0x…dEaD`. A burn address can't spend it, and that account belongs to a throwaway Signer and factory.
+- The first spike account at `0xbD71501F…12Daa` (Agent index 0) approved the placeholder `0x000000000000000000000000000000000000dEaD` before the Operator contract existed. A burn address can't spend it, and that account belongs to a throwaway Signer.
+- The same test Signer's Agent index 1, Receiving Address `0x3FA8C6899a322feb654C150BbC98B6c94Eb24d88`, is set up against the Operator contract on Base Sepolia:
+
+  | Step           | Transaction                                                          | Gas        |
+  | -------------- | -------------------------------------------------------------------- | ---------- |
+  | Account deploy | `0xb737b0a09fa6faa7bd87439fc41f58a92d7e698371447fd7292dbeac749d3a54` | 16,090,123 |
+  | 1, guard batch | `0xdcbdbe0de1769be31e7e0d28c2abd1a1961de822a5c5ff7e188ad5408f66879f` | 1,243,565  |
+  | 2, role batch  | `0x4114b84721d9f8348b21ee2faac8285ed8732eb134651a853dbfd25b1906bcb6` | 1,202,133  |
+  | 3, `approve`   | `0x84bd30719af0b4d9a73ce0137b49f41eda571db67e32e96ecb53b4effa9174aa` | 468,952    |
+
 - An Agent that moves to a new Operator version signs one more `requestAndApproveExecution` for the new spender on each chain.
 
 ## The Operator contract
@@ -111,6 +119,29 @@ Anyone may call it. In practice the Relayer does.
 ### Pinned targets
 
 The Universal Router and bridge (Across SpokePool) addresses differ per chain. The Operator contract keeps a table keyed by chain ID in its bytecode, so it still deploys to the same address everywhere. A route that targets anything else is refused. The exact bridge target and deposit format that the Trading API returns get pinned during the first spike.
+
+### Version 1: `TRANSFER` only
+
+`contracts/src/Operator.sol` runs every general check, and `TRANSFER` is the only kind so far. `BRIDGE` and `SWAP` revert `UnsupportedKind(kind)`. They change the bytecode, so they ship as a new Operator version at a new address, and each Agent's Signer signs one more `approve` for it on each chain.
+
+- **Kind values:** `BRIDGE` is 0, `TRANSFER` 1, `SWAP` 2.
+- **The Withdrawal hash** used for replay protection is the full EIP-712 digest. `hashWithdrawal(withdrawal)` returns it.
+- **Amount:** `min(maxAmount, balance of the account)`. If that's zero, `run` reverts `NothingToPull`, so the Transfer isn't marked as run and can still run when funds arrive, for example after a late bridge.
+- **`TRANSFER`** calls `transferFrom(account, recipient, amount)`, so the funds never pass through the Operator contract.
+- **Refusals:** `NotSignedByOwner` (wrong signer, or anything changed after the Approval), `Expired`, `WrongChain`, `AlreadyRun`, `NothingToPull`, `UnsupportedKind`. A malformed signature reverts with OpenZeppelin's `ECDSAInvalidSignature`.
+- **Event:** `TransferRan(withdrawalHash, index, account, amount)`.
+
+`@hrld/core/withdrawals` builds the Withdrawal, its typed data and its digest. The shared fixtures in `packages/core/tests/fixtures/withdrawals/digests.json` hold Withdrawals and their digests. The digests were checked against `cast wallet sign --data` (alloy's EIP-712 hashing), and both the Vitest and Foundry suites must reproduce them.
+
+### Deployment
+
+`contracts/script/DeployOperator.s.sol` deploys through CreateX with `deployCreate2` and the salt `0x000000000000000000000000000000000000000000686572616c642d6f707631` (`herald-opv1`), the same unpermissioned pattern as the factory ([ADR-0009](../adr/0009-factory-address-is-chain-independent.md)). The Operator contract has no constructor arguments, so its address depends only on its source and the compiler settings.
+
+| Chain        | Operator                                     | Deploy tx                                                            | Gas     |
+| ------------ | -------------------------------------------- | -------------------------------------------------------------------- | ------- |
+| Base Sepolia | `0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0` | `0xec707305ccf07351ac621c923497740005bcf77a5c02c694288b2ad1a8e74e18` | 722,395 |
+
+**Live run on Base Sepolia.** `contracts/script/run-transfer.ts` built a Withdrawal of 20 USDC from Agent index 1's Receiving Address `0x3FA8C6899a322feb654C150BbC98B6c94Eb24d88` to the test Signer's wallet. It signed the Approval with a wallet client set to Ethereum mainnet (chain 1), and the Relayer submitted `run` on Base Sepolia in `0xe5b41179f3a0cd92558923f69df7351f6ba1433d57d3c0b3fcac87333b50d3e1`, using 123,646 gas. The recipient received all 20 USDC, `TransferRan` was emitted, and the Operator contract held nothing afterwards.
 
 ## Security rules
 

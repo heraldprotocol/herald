@@ -3,12 +3,7 @@ pragma solidity 0.8.35;
 
 import {Script, console} from "forge-std/Script.sol";
 import {ReceivingAddressFactory} from "../src/ReceivingAddressFactory.sol";
-
-interface ICreateX {
-    function deployCreate2(bytes32 salt, bytes memory initCode) external payable returns (address);
-
-    function computeCreate2Address(bytes32 salt, bytes32 initCodeHash) external view returns (address);
-}
+import {ICreateX} from "./ICreateX.sol";
 
 contract DeployFactory is Script {
     ICreateX constant CREATEX = ICreateX(0xba5Ed099633D3B313e4D5F7bdc1305d3c28ba5Ed);
