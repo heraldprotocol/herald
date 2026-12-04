@@ -1,1 +1,7 @@
-export { type Chain, type Environment, chains, enabledEnvironments } from "./lib/environments.ts";
+export {
+  type Chain,
+  type Environment,
+  chains,
+  enabledChains,
+  enabledEnvironments,
+} from "./lib/environments.ts";

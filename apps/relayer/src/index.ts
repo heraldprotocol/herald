@@ -4,6 +4,8 @@ import { agentRoutes } from "./agents/routes.ts";
 import { ensRoutes } from "./ens/routes.ts";
 import { sessionRoutes } from "./session/routes.ts";
 
+export { RelayerChain } from "./chains/relayer-chain.ts";
+
 const app = new Hono<{ Bindings: Env }>();
 
 app.get("/health", (c) =>

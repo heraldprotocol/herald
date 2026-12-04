@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./account-setup": "./account-setup.ts",
     "./agent-names": "./agent-names.ts",
     "./ens-gateway": "./ens-gateway.ts",
     "./environments": "./environments.ts",

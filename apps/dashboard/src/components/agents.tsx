@@ -20,10 +20,12 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
+  ItemFooter,
   ItemGroup,
   ItemTitle,
 } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
+import { ReceivingAddressSetup } from "@/components/receiving-address-setup";
 import { checkAgentName, createAgent, fetchAgents } from "@/lib/relayer";
 import type { Agent } from "@/lib/relayer";
 
@@ -40,8 +42,9 @@ export function Agents({ providerId }: { providerId: string }) {
       <CardHeader>
         <CardTitle>Agents</CardTitle>
         <CardDescription>
-          Each Agent has an Agent name and one Receiving Address, the same on every chain. Nothing
-          is deployed until your first Withdrawal on a chain.
+          Each Agent has an Agent name and one Receiving Address, the same on every chain. It
+          receives Payments everywhere from the start. Before you move funds out on a chain, set it
+          up there: Herald deploys it and pays the gas, and your Signer signs 3 messages.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -91,6 +94,9 @@ function AgentList({ agents }: { agents: Array<Agent> }) {
           <ItemActions>
             <CopyButton value={agent.receivingAddress} label={`Copy ${agent.name}’s address`} />
           </ItemActions>
+          <ItemFooter className="flex-col items-stretch">
+            <ReceivingAddressSetup agentId={agent.id} />
+          </ItemFooter>
         </Item>
       ))}
     </ItemGroup>

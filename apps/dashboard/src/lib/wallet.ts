@@ -7,7 +7,16 @@ import {
   walletConnectWallet,
 } from "@rainbow-me/rainbowkit/wallets";
 import { createConfig, http } from "wagmi";
-import { arbitrum, arbitrumSepolia, base, baseSepolia } from "wagmi/chains";
+import {
+  arbitrum,
+  arbitrumSepolia,
+  arc,
+  arcTestnet,
+  base,
+  baseSepolia,
+  monad,
+  robinhood,
+} from "wagmi/chains";
 
 const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID ?? "";
 
@@ -24,12 +33,16 @@ export const wagmiConfig = createConfig({
       projectId,
     },
   ),
-  chains: [baseSepolia, arbitrumSepolia, base, arbitrum],
+  chains: [baseSepolia, arbitrumSepolia, arcTestnet, base, arbitrum, arc, robinhood, monad],
   transports: {
     [baseSepolia.id]: http(),
     [arbitrumSepolia.id]: http(),
+    [arcTestnet.id]: http(),
     [base.id]: http(),
     [arbitrum.id]: http(),
+    [arc.id]: http(),
+    [robinhood.id]: http(),
+    [monad.id]: http(),
   },
   ssr: true,
 });
