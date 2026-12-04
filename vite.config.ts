@@ -49,7 +49,6 @@ export default defineConfig({
   test: {
     projects: [
       "apps/*/vite.config.ts",
-      "!apps/dashboard/vite.config.ts",
       { test: { name: "packages", include: ["packages/*/tests/**/*.test.ts"] } },
       { test: { name: "tools", include: ["tools/*/tests/**/*.test.ts"] } },
     ],

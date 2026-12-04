@@ -46,4 +46,4 @@ The Facilitator and Relayer test through their HTTP APIs inside the Workers runt
 
 [ADR-0006](../docs/adr/0006-worker-tests-run-in-the-workers-runtime.md) records why this setup was chosen over calling the Hono apps directly with local fakes for D1 and Durable Objects.
 
-`vp test` at the root runs each Worker as its own Vitest project with its own `vite.config.ts`, and runs every `packages/*/tests/**/*.test.ts` in one Node project. The dashboard is left out: it has no automated tests, and the Cloudflare Vite plugin cannot start its SSR environment under Vitest ([#20](https://github.com/heraldprotocol/herald/issues/20)).
+`vp test` at the root runs each Worker as its own Vitest project with its own `vite.config.ts`, and runs every `packages/*/tests/**/*.test.ts` in one Node project. The dashboard swaps `cloudflare()` for `cloudflareTest()` in `test` mode, because `cloudflare()` cannot start its SSR environment under Vitest (see ADR-0006).
