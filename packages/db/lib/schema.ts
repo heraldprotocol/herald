@@ -71,3 +71,24 @@ export const dailyCounters = sqliteTable(
     index("daily_counters_day").on(table.day),
   ],
 );
+
+export const payments = sqliteTable(
+  "payments",
+  {
+    id: text("id").primaryKey(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id),
+    chainId: integer("chain_id").notNull(),
+    scheme: text("scheme").notNull(),
+    buyer: text("buyer").notNull(),
+    asset: text("asset").notNull(),
+    amount: text("amount").notNull(),
+    transactionHash: text("transaction_hash").notNull(),
+    settledAt: integer("settled_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    unique("payments_chain_id_transaction_hash").on(table.chainId, table.transactionHash),
+    index("payments_agent_id_settled_at").on(table.agentId, table.settledAt),
+  ],
+);

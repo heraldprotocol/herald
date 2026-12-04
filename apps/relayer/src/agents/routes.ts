@@ -11,6 +11,7 @@ import type { DatabaseError } from "../database.ts";
 import { signedIn } from "../session/signed-in.ts";
 import { checkName, createAgent, listAgents } from "./agents.ts";
 import type { CreateAgentError } from "./agents.ts";
+import { paymentLog } from "./payments.ts";
 
 const createBody = z.object({
   label: z.string().max(256),
@@ -127,6 +128,16 @@ export const agentRoutes = new Hono<{ Bindings: Env }>()
       return fail(c, list.error);
     }
     return c.json({ agents: list.value }, 200);
+  })
+  .get("/:id/payments", async (c) => {
+    const log = await paymentLog(database(c.env.DB), c.var.provider, c.req.param("id"));
+    if (log.isErr()) {
+      if (log.error._tag === "DatabaseError") {
+        return fail(c, log.error);
+      }
+      return c.json({ error: { code: "agent_not_found", message: log.error.message } }, 404);
+    }
+    return c.json({ payments: log.value }, 200);
   })
   .get("/names/:label", async (c) => {
     const candidate = c.req.param("label");
