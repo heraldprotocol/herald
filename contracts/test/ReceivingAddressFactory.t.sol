@@ -26,7 +26,7 @@ contract ReceivingAddressFactoryTest is Test {
         assertGt(predicted.code.length, 0);
     }
 
-    function test_deployedAccountHasTheFixedRoles() public {
+    function test_deployedReceivingAddressHasTheFixedRoles() public {
         IBasicAccount account = IBasicAccount(factory.deploy(signer, 0));
 
         assertEq(account.owner(), signer);
@@ -37,7 +37,7 @@ contract ReceivingAddressFactoryTest is Test {
         assertEq(account.getTimeLockPeriodSec(), 86_400);
     }
 
-    function test_anyCallerDeploysTheSameAccount() public {
+    function test_anyCallerDeploysTheSameReceivingAddress() public {
         address predicted = factory.predict(signer, 2);
 
         vm.prank(makeAddr("stranger"));
@@ -46,7 +46,10 @@ contract ReceivingAddressFactoryTest is Test {
         assertEq(address(account), predicted);
         assertEq(account.owner(), signer);
         assertEq(account.getRecovery(), signer);
-        assertEq(account.getBroadcasters()[0], relayer);
+        address[] memory broadcasters = account.getBroadcasters();
+        assertEq(broadcasters.length, 1);
+        assertEq(broadcasters[0], relayer);
+        assertEq(account.getTimeLockPeriodSec(), 86_400);
     }
 
     function test_eachAgentIndexGetsItsOwnAddress() public {
@@ -54,11 +57,11 @@ contract ReceivingAddressFactoryTest is Test {
         assertNotEq(factory.predict(signer, 0), factory.predict(makeAddr("other signer"), 0));
     }
 
-    function test_cannotDeployTheSameAccountTwice() public {
-        factory.deploy(signer, 0);
+    function test_deployingTheSameReceivingAddressTwiceRevertsCheaply() public {
+        address receivingAddress = factory.deploy(signer, 0);
 
-        vm.expectRevert();
-        factory.deploy(signer, 0);
+        vm.expectRevert(abi.encodeWithSelector(ReceivingAddressFactory.AlreadyDeployed.selector, receivingAddress));
+        factory.deploy{gas: 100_000}(signer, 0);
     }
 
     function test_deployFitsUnderTheTransactionGasCap() public {

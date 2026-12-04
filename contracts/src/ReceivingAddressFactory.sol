@@ -10,16 +10,21 @@ contract ReceivingAddressFactory {
 
     address public immutable relayer;
 
-    event ReceivingAddressDeployed(address indexed signer, uint256 indexed agentIndex, address account);
+    event ReceivingAddressDeployed(address indexed signer, uint256 indexed agentIndex, address receivingAddress);
+
+    error AlreadyDeployed(address receivingAddress);
 
     constructor(address relayer_) {
         relayer = relayer_;
     }
 
-    function deploy(address signer, uint256 agentIndex) external returns (address account) {
-        account = Clones.cloneDeterministic(TEMPLATE, _salt(signer, agentIndex));
-        IBasicAccount(account).initialize(signer, relayer, signer, TIME_LOCK_PERIOD, address(0));
-        emit ReceivingAddressDeployed(signer, agentIndex, account);
+    function deploy(address signer, uint256 agentIndex) external returns (address receivingAddress) {
+        bytes32 salt = _salt(signer, agentIndex);
+        address predicted = Clones.predictDeterministicAddress(TEMPLATE, salt);
+        if (predicted.code.length != 0) revert AlreadyDeployed(predicted);
+        receivingAddress = Clones.cloneDeterministic(TEMPLATE, salt);
+        IBasicAccount(receivingAddress).initialize(signer, relayer, signer, TIME_LOCK_PERIOD, address(0));
+        emit ReceivingAddressDeployed(signer, agentIndex, receivingAddress);
     }
 
     function predict(address signer, uint256 agentIndex) external view returns (address) {

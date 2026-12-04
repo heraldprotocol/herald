@@ -95,7 +95,7 @@ const signer: WalletClient = createWalletClient({
   transport: http(rpcUrl),
 });
 
-async function deployAccount(): Promise<Address> {
+async function deployReceivingAddress(): Promise<Address> {
   const account = await client.readContract({
     address: factory,
     abi: factoryAbi,
@@ -157,7 +157,7 @@ async function confirm(label: string, account: Address, hash: Hex): Promise<void
   log(`${label} ${hash} gasUsed ${receipt.gasUsed}`);
 }
 
-function grant(role: Hex, action: TxAction): Hex {
+function grantApprove(role: Hex, action: TxAction): Hex {
   return encodeAddFunctionToRole(client, RUNTIME_RBAC_DEFINITIONS, role, {
     functionSelector: APPROVE_SELECTOR,
     grantedActionsBitmap: getBitValue(createBitmapFromActions([action])),
@@ -218,11 +218,14 @@ async function setUp(account: Address): Promise<void> {
       executionParams: roleConfigBatchExecutionParams(client, RUNTIME_RBAC_DEFINITIONS, [
         {
           actionType: RoleConfigActionType.ADD_FUNCTION_TO_ROLE,
-          data: grant(EngineBlox.OWNER_ROLE, TxAction.SIGN_META_REQUEST_AND_APPROVE),
+          data: grantApprove(EngineBlox.OWNER_ROLE, TxAction.SIGN_META_REQUEST_AND_APPROVE),
         },
         {
           actionType: RoleConfigActionType.ADD_FUNCTION_TO_ROLE,
-          data: grant(EngineBlox.BROADCASTER_ROLE, TxAction.EXECUTE_META_REQUEST_AND_APPROVE),
+          data: grantApprove(
+            EngineBlox.BROADCASTER_ROLE,
+            TxAction.EXECUTE_META_REQUEST_AND_APPROVE,
+          ),
         },
       ]),
     },
@@ -254,25 +257,23 @@ async function setUp(account: Address): Promise<void> {
   await confirm("3/3 approve", account, approvalResult.hash);
 }
 
-const account = await deployAccount();
-const allowance = await client.readContract({
-  address: USDC,
-  abi: erc20Abi,
-  functionName: "allowance",
-  args: [account, SPENDER],
-});
-if (allowance === maxUint256) {
+function allowance(owner: Address): Promise<bigint> {
+  return client.readContract({
+    address: USDC,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: [owner, SPENDER],
+  });
+}
+
+const account = await deployReceivingAddress();
+if ((await allowance(account)) === maxUint256) {
   log("already set up");
 } else {
   await setUp(account);
 }
-const after = await client.readContract({
-  address: USDC,
-  abi: erc20Abi,
-  functionName: "allowance",
-  args: [account, SPENDER],
-});
-if (after !== maxUint256) {
-  throw new Error(`allowance is ${after}, expected the maximum`);
+const allowanceAfterSetup = await allowance(account);
+if (allowanceAfterSetup !== maxUint256) {
+  throw new Error(`allowance is ${allowanceAfterSetup}, expected the maximum`);
 }
 log(`allowance of ${SPENDER} on USDC is the maximum`);

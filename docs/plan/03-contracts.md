@@ -23,20 +23,22 @@ Bloxchain's official BasicFactory only deploys when the caller is the future own
   | Recovery    | The Signer's wallet. There's no separate backup for the hackathon             |
   | Time lock   | 1 day, BasicAccount's minimum. It only affects paths the platform doesn't use |
 
-- **Salt:** `keccak256(abi.encode(signer, agentIndex))`. Every other setting is fixed in the factory, so anyone may call `deploy` and the result at that address is always the same account. Nobody can front-run a deploy with different roles, and a second deploy at the same address reverts.
+- **Salt:** `keccak256(abi.encode(signer, agentIndex))`. Every other setting is fixed in the factory, so anyone may call `deploy` and the result at that address is always the same account. Nobody can front-run a deploy with different roles. A second deploy at the same address reverts `AlreadyDeployed(receivingAddress)` before cloning, so a Relayer that loses a race pays a few thousand gas, not the whole limit.
 - **`predict(signer, agentIndex)`** returns the address. The platform computes it offline at Agent creation.
-- **No event forwarder.** The clone is initialized with event forwarder `address(0)`, so it doesn't call back into the factory. The factory emits `ReceivingAddressDeployed(signer, agentIndex, account)`.
-- **Gas:** the deploy uses 16,087,204 gas, measured on Base Sepolia. That's 689,012 under the 2^24 per-transaction cap of 16,777,216, so the fallback in the risk table isn't needed on Base. Send it as a direct transaction from the Relayer's EOA with a gas limit of exactly 2^24, not an estimate. A Foundry test runs the deploy with the cap minus the intrinsic gas and passes. Arbitrum and Monad need a 25M limit, and Robinhood probably does too.
+- **No event forwarder.** The clone is initialized with event forwarder `address(0)`, so it doesn't call back into the factory. The factory emits `ReceivingAddressDeployed(signer, agentIndex, receivingAddress)`.
+- **Gas:** the deploy uses 16,090,111 gas, measured on Base Sepolia. That's 687,105 under the 2^24 per-transaction cap of 16,777,216, so the fallback in the risk table isn't needed on Base. Send it as a direct transaction from the Relayer's EOA with a gas limit of exactly 2^24, not an estimate. A Foundry test runs the deploy with the cap minus the intrinsic gas and passes. Arbitrum and Monad need a 25M limit, and Robinhood probably does too.
 
 ### Deployment
 
-The factory is `contracts/src/ReceivingAddressFactory.sol`. `contracts/script/DeployFactory.s.sol` deploys it through CreateX (`0xba5Ed099633D3B313e4D5F7bdc1305d3c28ba5Ed`) with `deployCreate2` and the salt `0x000000000000000000000000000000000000000000686572616c642d72637631`. The salt's first 20 bytes and its 21st byte are zero, so CreateX adds neither the sender nor the chain ID. The address depends only on the salt and the init code, and anyone can deploy the same factory on a new chain. The init code includes the Relayer's address, and the compiler settings in `foundry.toml` leave out the metadata hash, so recompiling doesn't move it.
+The factory is `contracts/src/ReceivingAddressFactory.sol`. `contracts/script/DeployFactory.s.sol` deploys it through CreateX (`0xba5Ed099633D3B313e4D5F7bdc1305d3c28ba5Ed`) with `deployCreate2` and the salt `0x000000000000000000000000000000000000000000686572616c642d72637631`. The salt's first 20 bytes and its 21st byte are zero, so CreateX adds neither the sender nor the chain ID. The address depends only on the salt and the init code ([ADR-0009](../adr/0009-factory-address-is-chain-independent.md)), and anyone can deploy the same factory on a new chain. The init code includes the Relayer's address, and the compiler settings in `foundry.toml` leave out the metadata hash, so recompiling doesn't move it.
 
 | Chain        | Factory                                      | Relayer (broadcaster)                        | Deploy tx                                                            |
 | ------------ | -------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------- |
-| Base Sepolia | `0x8615BdA1AA742dC9537b7C27C9A92401ab5Bb75D` | `0x3c3e7579732039CeB39f92ccC7c59e4a43213152` | `0xafd22cdbb5a4f2dfb7039822185197581aabc08a163d8dd73d51eb5e7c7b7d0e` |
+| Base Sepolia | `0x7FEd8668A3Af9abE2039C111A25f69dfdE1dE392` | `0x3c3e7579732039CeB39f92ccC7c59e4a43213152` | `0xf570da70d428d55acc639832753b5f5f8ed44da6de90a70890bb46c1ab43fdef` |
 
-**The Relayer key is a throwaway spike key.** Every Receiving Address depends on the factory's address, which depends on the Relayer's address. Setting the real Relayer key means a new factory address and new Receiving Addresses everywhere, so do that before any real Agent exists.
+An earlier build without the `AlreadyDeployed` check sits at `0x8615BdA1AA742dC9537b7C27C9A92401ab5Bb75D` on Base Sepolia. It's superseded and unused.
+
+**The Relayer key is a throwaway spike key** ([#27](https://github.com/heraldprotocol/herald/issues/27)). Every Receiving Address depends on the factory's address, which depends on the Relayer's address. Setting the real Relayer key means a new factory address and new Receiving Addresses everywhere, so do that before any real Agent exists.
 
 ## Setting up an account on a chain
 
@@ -44,22 +46,31 @@ A fresh BasicAccount registers ERC-20 `transfer` but lets no role use it, and ha
 
 | #   | Bloxchain call                      | What it does                                                                                                                                                 | Gas on Base Sepolia |
 | --- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| 1   | `guardConfigBatchRequestAndApprove` | `REGISTER_FUNCTION approve(address,uint256)` with operation `ERC20_APPROVE`, then `ADD_TARGET_TO_WHITELIST` for the chain's stablecoin                       | 1,243,539           |
+| 1   | `guardConfigBatchRequestAndApprove` | `REGISTER_FUNCTION approve(address,uint256)` with operation `ERC20_APPROVE`, then `ADD_TARGET_TO_WHITELIST` for the chain's stablecoin                       | 1,243,565           |
 | 2   | `roleConfigBatchRequestAndApprove`  | `ADD_FUNCTION_TO_ROLE` for `approve` on `OWNER_ROLE` with `SIGN_META_REQUEST_AND_APPROVE`, and on `BROADCASTER_ROLE` with `EXECUTE_META_REQUEST_AND_APPROVE` | 1,202,119           |
-| 3   | `requestAndApproveExecution`        | `stablecoin.approve(Operator, type(uint256).max)`                                                                                                            | 468,482             |
+| 3   | `requestAndApproveExecution`        | `stablecoin.approve(Operator, type(uint256).max)`                                                                                                            | 468,520             |
 
 Bloxchain builds the digest onchain, so the account must be deployed before the Signer signs. The Relayer deploys first, which takes seconds. Grants on Bloxchain's built-in operations are permanent, and that's fine here: the Signer only grants itself and the Relayer.
 
 - **Both roles need a grant on `approve`.** Bloxchain checks that the submitter holds the execute action on the execution selector, not only that the signer holds the sign action. With only the owner grant, step 3 reverts `NoPermission(relayer)`. Both grants go in the one role batch, so it's still 3 signatures.
 - **`handlerForSelectors` is `[approve]`.** A function registered through the guard batch is strict and names only itself as handler. `requestAndApproveExecution` doesn't enforce handler relations, and both roles already hold it.
-- **Measured on Base Sepolia** with a test Signer (`0x13bFd00c2D9b7e38c38e66C96DcF78887Fa02a96`) on Receiving Address `0xF19505E3a3548ff7AaB840feE8df7636215FaeA3` (Agent index 0). The deploy and the 3 setup transactions cost about 0.000114 ETH in total, L1 fees included. The script is `contracts/script/setup-account.ts`, and `contracts/test/AccountSetup.t.sol` checks the same sequence on a fork.
+- **Measured on Base Sepolia** with a test Signer (`0x13bFd00c2D9b7e38c38e66C96DcF78887Fa02a96`) on Receiving Address `0xbD71501FFB76D8Bc2729A33cC383a5abfdA12Daa` (Agent index 0). The deploy and the 3 setup transactions cost about 0.000114 ETH in total, L1 fees included:
+
+  | Step           | Transaction                                                          |
+  | -------------- | -------------------------------------------------------------------- |
+  | Account deploy | `0x97daae429c7209a4a5cd645dd6d5faca80a416a7494cf80c22a44c8196674638` |
+  | 1, guard batch | `0x6e555d5f1a2b6e51e8f5235ad014119eca6d95d94b6c00129997f1744db2d6fe` |
+  | 2, role batch  | `0x572bd8bd1d84a003dd444a261514af1f83423cab7dbbc7a13c4d4169f21cecb3` |
+  | 3, `approve`   | `0xe4bcc771e2a61d02b45181f67aef35013102d9fc67fad65c4fc7b69581db4641` |
+
+  The fork test signs the raw digest with `vm.sign`. Only the live run covers the SDK's typed-data path. The script is `contracts/script/setup-account.ts`, and `contracts/test/AccountSetup.t.sol` checks the same sequence on a fork.
 
 ### Placeholder spender
 
 The Operator contract doesn't exist yet, so the spike approves `0x000000000000000000000000000000000000dEaD`. Once it does:
 
 - Step 3 approves the Operator contract's address instead. Steps 1 and 2 don't change, because they only name the stablecoin and `approve`.
-- The spike account at `0xF19505E3…FaeA3` keeps its allowance to `0x…dEaD`. A burn address can't spend it, and that account belongs to a throwaway Signer and factory.
+- The spike account at `0xbD71501F…12Daa` keeps its allowance to `0x…dEaD`. A burn address can't spend it, and that account belongs to a throwaway Signer and factory.
 - An Agent that moves to a new Operator version signs one more `requestAndApproveExecution` for the new spender on each chain.
 
 ## The Operator contract

@@ -60,11 +60,11 @@ Official networks that this plan uses: Base, Arbitrum One, Arc, Robinhood, Monad
 ## Deployment
 
 - `BasicFactory.cloneBlox*` reverts unless `msg.sender == initialOwner`, so the platform can't deploy or pay for a user's account through it. That's why the platform has its own factory ([03-contracts.md](../03-contracts.md#the-factory)).
-- Deploy gas is about 16.2M. It has to be a direct EOA transaction under the 2^24 cap (EIP-7825) where that applies. Through our factory it measured 16,087,204 on Base Sepolia, 689,012 under the cap ([03-contracts.md](../03-contracts.md#the-factory)).
+- Deploy gas is about 16.2M. It has to be a direct EOA transaction under the 2^24 cap (EIP-7825) where that applies. Through our factory it measured 16,090,111 on Base Sepolia, 687,105 under the cap ([03-contracts.md](../03-contracts.md#the-factory)).
 
 | Chain                          | Send gas limit (catalog) | Notes                                                          |
 | ------------------------------ | ------------------------ | -------------------------------------------------------------- |
-| Base, Base Sepolia, Arc        | 16,777,216               | Our factory's deploy measured 16,087,204 on Base Sepolia       |
+| Base, Base Sepolia, Arc        | 16,777,216               | Our factory's deploy measured 16,090,111 on Base Sepolia       |
 | Arbitrum One, Arbitrum Sepolia | 25,000,000               | L1 posting cost counts inside the limit                        |
 | Robinhood                      | 16,777,216               | Estimate about 16.67M. Probably needs 25M to 30M like Arbitrum |
 | Monad                          | 25,000,000               | Charged on the limit, not on use: at least 2.5 MON per deploy  |
@@ -78,10 +78,10 @@ Measured on Base Sepolia on a Receiving Address set up for the spike ([03-contra
 
 | Operation                                                   | Gas        |
 | ----------------------------------------------------------- | ---------- |
-| Account deploy through our factory                          | 16,087,204 |
-| `guardConfigBatchRequestAndApprove`, 2 actions              | 1,243,539  |
+| Account deploy through our factory                          | 16,090,111 |
+| `guardConfigBatchRequestAndApprove`, 2 actions              | 1,243,565  |
 | `roleConfigBatchRequestAndApprove`, 2 actions               | 1,202,119  |
-| `requestAndApproveExecution` of `approve` on the stablecoin | 468,482    |
+| `requestAndApproveExecution` of `approve` on the stablecoin | 468,520    |
 
 The repo's test helper gave similar numbers: up to about 510k for `requestAndApproveExecution`, about 1.4M to 2.1M for a role batch and about 0.6M to 1.4M for a guard batch.
 
