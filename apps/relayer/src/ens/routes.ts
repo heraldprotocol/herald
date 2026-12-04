@@ -1,17 +1,16 @@
 import { createEnsGateway } from "@hrld/core/ens-gateway";
 import type { EnsGatewayError } from "@hrld/core/ens-gateway";
-import { agents } from "@hrld/db/schema";
 import { matchError } from "better-result";
-import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { validator } from "hono/validator";
 import { getAddress, isAddress, isHex } from "viem";
-import type { Address, Hex } from "viem";
+import type { Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { z } from "zod";
-import { database, query } from "../database.ts";
+import { receivingAddressOf } from "../agents/receiving-addresses.ts";
+import { database } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
 
 const lookupParams = z.object({
@@ -44,20 +43,7 @@ function present(error: EnsGatewayError | DatabaseError): Failure {
 }
 
 function agentRecords(db: Database) {
-  return {
-    async receivingAddress(label: string) {
-      const rows = await query("look up an Agent by name", () =>
-        db
-          .select({ receivingAddress: agents.receivingAddress })
-          .from(agents)
-          .where(eq(agents.name, label))
-          .limit(1),
-      );
-      return rows.map(([agent]): Address | undefined =>
-        agent ? getAddress(agent.receivingAddress) : undefined,
-      );
-    },
-  };
+  return { receivingAddress: (label: string) => receivingAddressOf(db, label) };
 }
 
 export const ensRoutes = new Hono<{ Bindings: Env }>()

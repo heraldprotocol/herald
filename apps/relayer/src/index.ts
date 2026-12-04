@@ -2,6 +2,7 @@ import { enabledEnvironments } from "@hrld/core/environments";
 import { Hono } from "hono";
 import { agentRoutes } from "./agents/routes.ts";
 import { ensRoutes } from "./ens/routes.ts";
+import { nameRoutes } from "./names/routes.ts";
 import { sessionRoutes } from "./session/routes.ts";
 
 export { RelayerChain } from "./chains/relayer-chain.ts";
@@ -17,5 +18,7 @@ app.route("/session", sessionRoutes);
 app.route("/agents", agentRoutes);
 
 app.route("/ens", ensRoutes);
+
+app.route("/names", nameRoutes);
 
 export default app;

@@ -1,0 +1,13 @@
+{
+  "name": "@hrld/example-buyer-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pay": "vpx src/pay.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}
