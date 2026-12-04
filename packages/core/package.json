@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./environments": "./environments.ts",
-    "./trading-api": "./trading-api.ts"
+    "./trading-api": "./trading-api.ts",
+    "./turnstile": "./turnstile.ts"
   },
   "dependencies": {
     "better-result": "catalog:",

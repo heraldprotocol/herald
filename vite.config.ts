@@ -4,7 +4,14 @@ import commentBaseline from "./tools/lint/comment-baseline.json" with { type: "j
 
 const vendoredSkills = [".agents/**", ".claude/**", ".kiro/skills/**"];
 
-const generated = ["**/.cloudflare/**", "**/routeTree.gen.ts", "contracts/dependencies/**"];
+const vendoredComponents = ["apps/dashboard/src/components/ui/**"];
+
+const generated = [
+  "**/.cloudflare/**",
+  "**/routeTree.gen.ts",
+  "contracts/dependencies/**",
+  "packages/db/migrations/**",
+];
 
 export default defineConfig({
   fmt: {
@@ -13,7 +20,12 @@ export default defineConfig({
   lint: {
     extends: [cloudflare],
     env: cloudflare.env,
-    ignorePatterns: [...cloudflare.ignorePatterns, ...vendoredSkills, ...generated],
+    ignorePatterns: [
+      ...cloudflare.ignorePatterns,
+      ...vendoredSkills,
+      ...vendoredComponents,
+      ...generated,
+    ],
     options: { typeCheck: true },
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
