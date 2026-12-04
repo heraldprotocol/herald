@@ -17,4 +17,5 @@ export default defineConfig(({ mode }) => ({
     tanstackStart(),
     react(),
   ],
+  test: { passWithNoTests: true },
 }));
