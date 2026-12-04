@@ -1,11 +1,9 @@
 import { chains } from "@hrld/core/environments";
 import type { Environment, Network } from "@hrld/core/environments";
-import { agents } from "@hrld/db/schema";
-import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { getAddress } from "viem";
-import { database, query } from "../database.ts";
+import { receivingAddressOf } from "../agents/receiving-addresses.ts";
+import { database } from "../database.ts";
 
 function labelOf(name: string, parent: string): string | undefined {
   const suffix = `.${parent}`;
@@ -38,15 +36,9 @@ export const nameRoutes = new Hono<{ Bindings: Env }>()
     if (label === undefined) {
       return notFound();
     }
-    const rows = await query("look up an Agent by name", () =>
-      database(c.env.DB)
-        .select({ receivingAddress: agents.receivingAddress })
-        .from(agents)
-        .where(eq(agents.name, label))
-        .limit(1),
-    );
-    if (rows.isErr()) {
-      console.error(rows.error.message, rows.error.cause);
+    const found = await receivingAddressOf(database(c.env.DB), label);
+    if (found.isErr()) {
+      console.error(found.error.message, found.error.cause);
       return c.json(
         {
           error: {
@@ -57,14 +49,14 @@ export const nameRoutes = new Hono<{ Bindings: Env }>()
         503,
       );
     }
-    const [agent] = rows.value;
-    if (!agent) {
+    const receivingAddress = found.value;
+    if (receivingAddress === undefined) {
       return notFound();
     }
     return c.json(
       {
         name,
-        receivingAddress: getAddress(agent.receivingAddress),
+        receivingAddress,
         networks: { mainnet: networks("mainnet"), testnet: networks("testnet") },
       },
       200,

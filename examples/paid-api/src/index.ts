@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { accepts, createFacilitator } from "@hrld/x402";
+import type { Environment } from "@hrld/x402";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { UptoEvmScheme } from "@x402/evm/upto/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/hono";
@@ -15,7 +16,7 @@ function setting(name: string): string {
   return value;
 }
 
-function environment(): "mainnet" | "testnet" {
+function environment(): Environment {
   const value = setting("HERALD_ENV");
   if (value !== "mainnet" && value !== "testnet") {
     throw new Error(`HERALD_ENV must be mainnet or testnet, not ${value}.`);

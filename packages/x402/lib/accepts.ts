@@ -43,21 +43,21 @@ export async function accepts(options: AcceptsOptions): Promise<Array<PaymentOpt
     Promise.all(facilitators.map((facilitator) => supportedKinds(facilitator))),
   ]);
   const recorded = new Set(agent.networks[env]);
-  const settled = new Set(
+  const supported = new Set(
     kinds
       .flat()
       .filter((kind) => kind.x402Version === x402Version && kind.scheme === scheme)
       .map((kind) => kind.network),
   );
-  const left = chains[env].filter(
-    (chain) => recorded.has(chain.network) && settled.has(chain.network),
+  const offered = chains[env].filter(
+    (chain) => recorded.has(chain.network) && supported.has(chain.network),
   );
-  if (left.length === 0) {
+  if (offered.length === 0) {
     throw new Error(
-      `accepts() found no chain to take ${scheme} Payments for ${name} on ${env}. Herald's ${env} chains: ${listed(chains[env].map((chain) => chain.network))}. The Agent's records cover: ${listed(recorded)}. The facilitators support ${scheme} on: ${listed(settled)}. Pass a facilitator that supports one of the Agent's chains, or another scheme.`,
+      `accepts() found no chain to take ${scheme} Payments for ${name} on ${env}. Herald's ${env} chains: ${listed(chains[env].map((chain) => chain.network))}. The Agent's records cover: ${listed(recorded)}. The facilitators support ${scheme} on: ${listed(supported)}. Pass a facilitator that supports one of the Agent's chains, or another scheme.`,
     );
   }
-  return left.map((chain) => ({
+  return offered.map((chain) => ({
     scheme,
     network: chain.network,
     payTo: agent.receivingAddress,
