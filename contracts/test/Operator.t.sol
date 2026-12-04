@@ -37,7 +37,7 @@ contract OperatorTest is ReceivingAddressTest {
         assertEq(IERC20(USDC).balanceOf(address(operator)), 0);
     }
 
-    function test_refusesAnApprovalNotSignedByTheAccountsOwner() public {
+    function test_refusesAnApprovalNotSignedByTheSigner() public {
         Operator.Withdrawal memory withdrawal = _withdrawal(_transfer(BASE_SEPOLIA, 3_000_000));
         (, uint256 strangerKey) = makeAddrAndKey("stranger");
         bytes memory signature = _sign(strangerKey, withdrawal);

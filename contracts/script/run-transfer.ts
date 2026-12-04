@@ -54,20 +54,20 @@ const agentIndex = BigInt(process.env.AGENT_INDEX ?? "0");
 const relayerAccount = privateKeyToAccount(privateKey("RELAYER_PRIVATE_KEY"));
 const signerAccount = privateKeyToAccount(privateKey("SIGNER_PRIVATE_KEY"));
 
-const client = createPublicClient({ chain: baseSepolia, transport: http(rpcUrl) });
+const publicClient = createPublicClient({ chain: baseSepolia, transport: http(rpcUrl) });
 const relayer = createWalletClient({
   account: relayerAccount,
   chain: baseSepolia,
   transport: http(rpcUrl),
 });
-const signerOnAnotherNetwork = createWalletClient({
+const signerOnMainnet = createWalletClient({
   account: signerAccount,
   chain: mainnet,
   transport: http(),
 });
 
 function balanceOf(owner: Hex): Promise<bigint> {
-  return client.readContract({
+  return publicClient.readContract({
     address: USDC,
     abi: erc20Abi,
     functionName: "balanceOf",
@@ -75,7 +75,7 @@ function balanceOf(owner: Hex): Promise<bigint> {
   });
 }
 
-const account = await client.readContract({
+const account = await publicClient.readContract({
   address: factory,
   abi: factoryAbi,
   functionName: "predict",
@@ -105,7 +105,7 @@ const withdrawal = buildWithdrawal({
   ],
 });
 
-const signature = await signerOnAnotherNetwork.signTypedData(
+const signature = await signerOnMainnet.signTypedData(
   withdrawalTypedData(withdrawal, operator),
 );
 log(`Approval signed by ${signerAccount.address} on chain ${mainnet.id}`);
@@ -117,7 +117,7 @@ const hash = await relayer.writeContract({
   functionName: "run",
   args: [withdrawal, 0n, "0x", signature],
 });
-const receipt = await client.waitForTransactionReceipt({ hash });
+const receipt = await publicClient.waitForTransactionReceipt({ hash });
 if (receipt.status !== "success") {
   throw new Error(`run reverted in ${hash}`);
 }

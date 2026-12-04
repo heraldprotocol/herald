@@ -122,7 +122,7 @@ The Universal Router and bridge (Across SpokePool) addresses differ per chain. T
 
 ### Version 1: `TRANSFER` only
 
-`contracts/src/Operator.sol` runs every general check, and `TRANSFER` is the only kind so far. `BRIDGE` and `SWAP` revert `UnsupportedKind(kind)`. They change the bytecode, so they ship as a new Operator version at a new address, and each account signs one more `approve` for it.
+`contracts/src/Operator.sol` runs every general check, and `TRANSFER` is the only kind so far. `BRIDGE` and `SWAP` revert `UnsupportedKind(kind)`. They change the bytecode, so they ship as a new Operator version at a new address, and each Agent's Signer signs one more `approve` for it on each chain.
 
 - **Kind values:** `BRIDGE` is 0, `TRANSFER` 1, `SWAP` 2.
 - **The Withdrawal hash** used for replay protection is the full EIP-712 digest. `hashWithdrawal(withdrawal)` returns it.
