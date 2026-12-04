@@ -1,0 +1,90 @@
+import { exports } from "cloudflare:workers";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import type { PrivateKeyAccount } from "viem/accounts";
+import { createSiweMessage } from "viem/siwe";
+import { vi } from "vite-plus/test";
+import { z } from "zod";
+
+export const relayerUrl = "https://relayer.test";
+
+export const passingTurnstileToken = "turnstile-pass";
+
+export function newWallet(): PrivateKeyAccount {
+  return privateKeyToAccount(generatePrivateKey());
+}
+
+const siteverifyBody = z.object({ secret: z.string(), response: z.string() });
+
+export function fakeTurnstile() {
+  const realFetch = globalThis.fetch;
+  const checks: Array<{ secret: string; response: string }> = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (request.url !== "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
+      return realFetch(input, init);
+    }
+    const body = siteverifyBody.parse(await request.json());
+    checks.push(body);
+    const success = body.response === passingTurnstileToken;
+    return Response.json({
+      success,
+      "error-codes": success ? [] : ["invalid-input-response"],
+    });
+  });
+  return { checks };
+}
+
+export async function requestNonce(): Promise<string> {
+  const response = await exports.default.fetch(`${relayerUrl}/session/nonce`, { method: "POST" });
+  const body: { nonce: string } = await response.json();
+  return body.nonce;
+}
+
+export function signInMessage(
+  wallet: PrivateKeyAccount,
+  nonce: string,
+  overrides: { domain?: string; issuedAt?: Date; expirationTime?: Date } = {},
+): string {
+  const now = Date.now();
+  return createSiweMessage({
+    domain: overrides.domain ?? "relayer.test",
+    address: wallet.address,
+    statement: "Sign in to Herald with this wallet as your Signer.",
+    uri: relayerUrl,
+    version: "1",
+    chainId: 84_532,
+    nonce,
+    issuedAt: overrides.issuedAt ?? new Date(now),
+    expirationTime: overrides.expirationTime ?? new Date(now + 5 * 60_000),
+  });
+}
+
+export async function postSignIn(body: {
+  message: string;
+  signature: string;
+  turnstileToken?: string;
+}): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/session`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function signIn(
+  wallet: PrivateKeyAccount,
+  turnstileToken: string = passingTurnstileToken,
+): Promise<Response> {
+  const message = signInMessage(wallet, await requestNonce());
+  const signature = await wallet.signMessage({ message });
+  return postSignIn({ message, signature, turnstileToken });
+}
+
+export function sessionCookie(response: Response): string {
+  const header = response.headers.get("set-cookie") ?? "";
+  return header.split(";")[0] ?? "";
+}
+
+export async function getSession(cookie: string): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/session`, { headers: { cookie } });
+}
