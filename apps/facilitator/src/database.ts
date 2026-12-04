@@ -1,5 +1,6 @@
 import { Result, TaggedError } from "better-result";
 import { drizzle } from "drizzle-orm/d1";
+import type { Context } from "hono";
 
 export function database(d1: D1Database) {
   return drizzle(d1);
@@ -28,4 +29,17 @@ export function query<T>(
     try: run,
     catch: (cause) => new DatabaseError({ operation, cause }),
   });
+}
+
+export function unavailable(c: Context, error: DatabaseError) {
+  console.error(error.message, error.cause);
+  return c.json(
+    {
+      error: {
+        code: "unavailable",
+        message: "The Facilitator is unavailable right now. Retry shortly.",
+      },
+    },
+    503,
+  );
 }

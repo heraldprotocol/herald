@@ -1,9 +1,9 @@
 import { hashApiKey } from "@hrld/core/api-keys";
 import { apiKeys } from "@hrld/db/schema";
-import { Result, TaggedError } from "better-result";
+import { Result, TaggedError, matchError } from "better-result";
 import { eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
-import { database, query } from "./database.ts";
+import { database, query, unavailable } from "./database.ts";
 import type { Database, DatabaseError } from "./database.ts";
 
 export class MissingApiKeyError extends TaggedError("MissingApiKeyError")<{ message: string }> {
@@ -53,21 +53,13 @@ export const withApiKey = createMiddleware<{
 }>(async (c, next) => {
   const provider = await providerOfKey(database(c.env.DB), c.req.header("authorization"));
   if (provider.isErr()) {
-    const { error } = provider;
-    if (error._tag === "DatabaseError") {
-      console.error(error.message, error.cause);
-      return c.json(
-        {
-          error: {
-            code: "unavailable",
-            message: "The Facilitator is unavailable right now. Retry shortly.",
-          },
-        },
-        503,
-      );
-    }
-    const code = error._tag === "MissingApiKeyError" ? "missing_api_key" : "invalid_api_key";
-    return c.json({ error: { code, message: error.message } }, 401);
+    return matchError(provider.error, {
+      DatabaseError: (e) => unavailable(c, e),
+      MissingApiKeyError: (e) =>
+        c.json({ error: { code: "missing_api_key", message: e.message } }, 401),
+      InvalidApiKeyError: (e) =>
+        c.json({ error: { code: "invalid_api_key", message: e.message } }, 401),
+    });
   }
   c.set("providerId", provider.value);
   await next();

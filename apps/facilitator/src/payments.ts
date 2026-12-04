@@ -1,5 +1,5 @@
 import { agents, payments } from "@hrld/db/schema";
-import type { PaymentRequirements, SettleResponse } from "@x402/core/types";
+import type { PaymentPayload, PaymentRequirements, SettleResponse } from "@x402/core/types";
 import { Result, TaggedError } from "better-result";
 import { and, eq } from "drizzle-orm";
 import { getAddress, isAddress } from "viem";
@@ -71,12 +71,14 @@ export async function recordPayment(
   db: Database,
   input: {
     payment: CheckedPayment;
+    paymentPayload: PaymentPayload;
     requirements: PaymentRequirements;
     settled: SettleResponse;
     now: Date;
   },
 ): Promise<Result<void, DatabaseError>> {
   const { payment, requirements, settled } = input;
+  const buyer = settled.payer ?? payerOf(input.paymentPayload) ?? "";
   const stored = await query("record a settled Payment", () =>
     db
       .insert(payments)
@@ -85,7 +87,7 @@ export async function recordPayment(
         agentId: payment.agentId,
         chainId: payment.chain.chainId,
         scheme: requirements.scheme,
-        buyer: settled.payer ? getAddress(settled.payer) : "",
+        buyer: isAddress(buyer, { strict: false }) ? getAddress(buyer) : buyer,
         asset: getAddress(requirements.asset),
         amount: settled.amount ?? requirements.amount,
         transactionHash: settled.transaction,
@@ -94,4 +96,14 @@ export async function recordPayment(
       .onConflictDoNothing(),
   );
   return stored.map(() => undefined);
+}
+
+export function payerOf(paymentPayload: PaymentPayload): string | undefined {
+  for (const field of ["authorization", "permit2Authorization"]) {
+    const signed = paymentPayload.payload[field];
+    if (typeof signed === "object" && signed !== null && "from" in signed) {
+      return String(signed.from);
+    }
+  }
+  return undefined;
 }

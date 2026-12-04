@@ -1,12 +1,12 @@
-import type { Network, PaymentPayload, PaymentRequirements } from "@x402/core/types";
+import type { Network, PaymentRequirements } from "@x402/core/types";
+import { matchError } from "better-result";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod";
 import { withApiKey } from "./api-key.ts";
-import { database } from "./database.ts";
-import type { DatabaseError } from "./database.ts";
-import { checkPayment, recordPayment } from "./payments.ts";
+import { database, unavailable } from "./database.ts";
+import { checkPayment, payerOf, recordPayment } from "./payments.ts";
 import type { PaymentCheckError } from "./payments.ts";
 import { createFacilitator } from "./x402.ts";
 
@@ -65,39 +65,16 @@ const validPayment = validator("json", (value, c) => {
 type Refusal = { reason: string; message: string };
 
 function refusal(error: PaymentCheckError): Refusal {
-  return {
-    reason:
-      error._tag === "UnsupportedNetworkError"
-        ? "unsupported_network"
-        : "pay_to_not_a_receiving_address",
-    message: error.message,
-  };
-}
-
-function unavailable(c: Context, error: DatabaseError) {
-  console.error(error.message, error.cause);
-  return c.json(
-    {
-      error: {
-        code: "unavailable",
-        message: "The Facilitator is unavailable right now. Retry shortly.",
-      },
-    },
-    503,
-  );
-}
-
-function payer(paymentPayload: PaymentPayload): string | undefined {
-  const inner = paymentPayload.payload;
-  const authorization = inner["authorization"];
-  if (typeof authorization === "object" && authorization !== null && "from" in authorization) {
-    return String(authorization.from);
-  }
-  const permit = inner["permit2Authorization"];
-  if (typeof permit === "object" && permit !== null && "from" in permit) {
-    return String(permit.from);
-  }
-  return undefined;
+  return matchError(error, {
+    UnsupportedNetworkError: (e): Refusal => ({
+      reason: "unsupported_network",
+      message: e.message,
+    }),
+    NotYourReceivingAddressError: (e): Refusal => ({
+      reason: "pay_to_not_a_receiving_address",
+      message: e.message,
+    }),
+  });
 }
 
 async function check(
@@ -125,7 +102,7 @@ export const paymentRoutes = new Hono<{ Bindings: Env; Variables: { providerId: 
           isValid: false,
           invalidReason: reason,
           invalidMessage: message,
-          payer: payer(paymentPayload),
+          payer: payerOf(paymentPayload),
         },
         200,
       );
@@ -146,7 +123,7 @@ export const paymentRoutes = new Hono<{ Bindings: Env; Variables: { providerId: 
           success: false,
           errorReason: reason,
           errorMessage: message,
-          payer: payer(paymentPayload),
+          payer: payerOf(paymentPayload),
           transaction: "",
           network: paymentRequirements.network,
         },
@@ -158,6 +135,7 @@ export const paymentRoutes = new Hono<{ Bindings: Env; Variables: { providerId: 
     if (settled.success) {
       const recorded = await recordPayment(database(c.env.DB), {
         payment: checked.value,
+        paymentPayload,
         requirements: paymentRequirements,
         settled,
         now: new Date(),

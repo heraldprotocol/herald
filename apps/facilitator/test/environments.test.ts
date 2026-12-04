@@ -143,3 +143,42 @@ describe("the Environment of a Payment comes from its network ID", () => {
     ]);
   });
 });
+
+describe("a chain with no RPC URL configured", () => {
+  test("is not listed, and its Payments are refused while other chains keep settling", async () => {
+    const fakes = installFakeChains();
+    const arc = fakes.get(5_042_002)!;
+    const { apiKey, agents } = await newProvider();
+    const withoutArc = { ...env, RPC_ARC_TESTNET: "" };
+    const requirements = requirementsFor(arc, agents[0].receivingAddress);
+
+    const supported = await worker.fetch(
+      new Request(`${facilitatorUrl}/supported`, { headers: bearer(apiKey) }),
+      withoutArc,
+    );
+    const settled = await worker.fetch(
+      new Request(`${facilitatorUrl}/settle`, {
+        method: "POST",
+        headers: { ...bearer(apiKey), "content-type": "application/json" },
+        body: JSON.stringify({
+          x402Version: 2,
+          paymentPayload: await pay(newBuyer(arc), requirements),
+          paymentRequirements: requirements,
+        }),
+      }),
+      withoutArc,
+    );
+
+    expect(supported.status).toBe(200);
+    const body: SupportedBody = await supported.json();
+    expect([...new Set(body.kinds.map(({ network }) => network))]).toEqual([
+      "eip155:84532",
+      "eip155:421614",
+    ]);
+    expect(await settled.json()).toMatchObject({
+      success: false,
+      errorReason: "unsupported_network",
+    });
+    expect(arc.sent).toEqual([]);
+  });
+});

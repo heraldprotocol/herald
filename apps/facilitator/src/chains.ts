@@ -1,4 +1,4 @@
-import { chains, enabledEnvironments, findChain } from "@hrld/core/environments";
+import { chains, enabledEnvironments } from "@hrld/core/environments";
 import type { Chain, Environment } from "@hrld/core/environments";
 
 const rpcVariables = new Map<number, keyof Env>([
@@ -16,25 +16,26 @@ export type PaymentChain = { chain: Chain; environment: Environment };
 
 export function paymentChains(env: Env): Array<PaymentChain> {
   return enabledEnvironments(env.MAINNET_ENABLED).flatMap((environment) =>
-    chains[environment].map((chain) => ({ chain, environment })),
+    chains[environment]
+      .filter((chain) => configuredRpcUrl(env, chain) !== undefined)
+      .map((chain) => ({ chain, environment })),
   );
 }
 
 export function paymentChain(env: Env, network: string): PaymentChain | undefined {
-  const found = findChain({ network });
-  if (!found || !enabledEnvironments(env.MAINNET_ENABLED).includes(found.environment)) {
-    return undefined;
-  }
-  return found;
+  return paymentChains(env).find(({ chain }) => chain.network === network);
 }
 
 export function rpcUrl(env: Env, chain: Chain): string {
-  const variable = rpcVariables.get(chain.chainId);
-  const url = variable ? env[variable] : undefined;
-  if (typeof url !== "string" || url === "") {
-    throw new Error(
-      `No RPC URL is configured for ${chain.name}. Set ${variable ?? "RPC_<CHAIN>"}.`,
-    );
+  const url = configuredRpcUrl(env, chain);
+  if (url === undefined) {
+    throw new Error(`No RPC URL is configured for ${chain.name}.`);
   }
   return url;
+}
+
+function configuredRpcUrl(env: Env, chain: Chain): string | undefined {
+  const variable = rpcVariables.get(chain.chainId);
+  const url = variable ? env[variable] : undefined;
+  return typeof url === "string" && url !== "" ? url : undefined;
 }
