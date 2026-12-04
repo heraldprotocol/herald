@@ -1,0 +1,315 @@
+{
+  "path": "/plan",
+  "request": {
+    "headers": {
+      "content-type": "application/json",
+      "x-universal-router-version": "2.1.2",
+      "x-agent-info": "{\"integration_name\":\"swap-integration\",\"decision_origin\":\"human_mediated\",\"version\":\"1.6.0\"}",
+      "x-chained-actions-enabled": "true"
+    },
+    "body": {
+      "routing": "CHAINED",
+      "quote": {
+        "tokenInChainId": 42161,
+        "tokenOutChainId": 8453,
+        "swapper": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+        "input": {
+          "amount": "5000000",
+          "token": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+          "maximumAmount": "5000000"
+        },
+        "output": {
+          "amount": "3151846289081285",
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0x2222222222222222222222222222222222222222",
+          "minimumAmount": "3136087057635878"
+        },
+        "tradeType": "EXACT_INPUT",
+        "quoteId": "268dcb77-3762-4824-b8a1-9c1082503d1c",
+        "gasEstimates": [
+          {
+            "type": "eip1559",
+            "strategy": {
+              "limitInflationFactor": 1.15,
+              "priceInflationFactor": 1,
+              "percentileThresholdFor1559Fee": 25,
+              "minPriorityFeeGwei": 1,
+              "maxPriorityFeeGwei": 1.8,
+              "baseFeeMultiplier": 1.05,
+              "baseFeeHistoryWindow": 100,
+              "minPriorityFeeRatioOfBaseFee": 0.2,
+              "thresholdToInflateLastBlockBaseFee": 0
+            },
+            "gasLimit": "69269",
+            "gasFee": "2094694560000",
+            "maxPriorityFeePerGas": "0",
+            "maxFeePerGas": "30240000"
+          },
+          {
+            "type": "eip1559",
+            "strategy": {
+              "limitInflationFactor": 1.15,
+              "priceInflationFactor": 1,
+              "percentileThresholdFor1559Fee": 25,
+              "minPriorityFeeGwei": 1,
+              "maxPriorityFeeGwei": 1.8,
+              "baseFeeMultiplier": 1.05,
+              "baseFeeHistoryWindow": 100,
+              "minPriorityFeeRatioOfBaseFee": 0.2,
+              "thresholdToInflateLastBlockBaseFee": 0
+            },
+            "gasLimit": "300000",
+            "gasFee": "9072000000000",
+            "maxPriorityFeePerGas": "0",
+            "maxFeePerGas": "30240000"
+          },
+          {
+            "type": "eip1559",
+            "strategy": {
+              "limitInflationFactor": 1.15,
+              "priceInflationFactor": 1,
+              "percentileThresholdFor1559Fee": 25,
+              "minPriorityFeeGwei": 1,
+              "maxPriorityFeeGwei": 1.8,
+              "baseFeeMultiplier": 1.05,
+              "baseFeeHistoryWindow": 100,
+              "minPriorityFeeRatioOfBaseFee": 0.2,
+              "thresholdToInflateLastBlockBaseFee": 0
+            },
+            "gasLimit": "1200000",
+            "gasFee": "1940556600000",
+            "maxPriorityFeePerGas": "0",
+            "maxFeePerGas": "30168000"
+          }
+        ],
+        "timeEstimateMs": 23500,
+        "gasUseEstimate": "1491322",
+        "gasFeeUsd": "0.06428732312406583",
+        "gasFeeQuote": "4476588480000",
+        "gasFee": "13107251160000",
+        "protocols": ["V2", "V3", "V4", "UNISWAPX_V2"],
+        "hooksOptions": "V4_HOOKS_INCLUSIVE",
+        "steps": [
+          {
+            "stepType": "APPROVAL_TXN",
+            "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "tokenInChainId": 42161
+          },
+          {
+            "stepType": "APPROVAL_PERMIT",
+            "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "tokenInChainId": 42161
+          },
+          {
+            "stepType": "CLASSIC",
+            "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "tokenInChainId": 42161,
+            "tokenOut": "0x0000000000000000000000000000000000000000",
+            "tokenOutChainId": 42161,
+            "slippage": 0.5,
+            "priceDifference": 0.02
+          },
+          {
+            "stepType": "BRIDGE",
+            "tokenIn": "0x0000000000000000000000000000000000000000",
+            "tokenInChainId": 42161,
+            "tokenOut": "0x0000000000000000000000000000000000000000",
+            "tokenOutChainId": 8453,
+            "priceDifference": 0.10724,
+            "bridgeProvider": "ACROSS"
+          }
+        ],
+        "slippageTolerance": 0.5,
+        "compoundSlippage": 0.5,
+        "priceDifference": 0.127219
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "requestId": "9697133505862fbc2af6014d0945771f",
+      "planId": "36125b20-a0e3-4a7e-82d6-8887c3c4f513",
+      "swapper": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+      "recipient": "0x2222222222222222222222222222222222222222",
+      "quoteId": "268dcb77-3762-4824-b8a1-9c1082503d1c",
+      "status": "ACTIVE",
+      "steps": [
+        {
+          "stepIndex": 0,
+          "method": "SEND_TX",
+          "payloadType": "TX",
+          "payload": {
+            "to": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "from": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+            "data": "0x095ea7b3000000000000000000000000000000000022d473030f116ddee9f6b43ac78ba3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "value": "0x00",
+            "chainId": 42161,
+            "gasLimit": "69269",
+            "maxFeePerGas": "30000000",
+            "maxPriorityFeePerGas": "0"
+          },
+          "status": "AWAITING_ACTION",
+          "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+          "tokenInChainId": 42161,
+          "tokenInAmount": "5000000",
+          "swapper": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+          "stepType": "APPROVAL_TXN",
+          "gasUseEstimate": "69269",
+          "gasLimit": "69269",
+          "maxFeePerGas": "30000000",
+          "maxPriorityFeePerGas": "0",
+          "gasFee": "2078070000000"
+        },
+        {
+          "stepIndex": 1,
+          "method": "SIGN_MSG",
+          "payloadType": "EIP_712",
+          "payload": {
+            "domain": {
+              "name": "Permit2",
+              "chainId": 42161,
+              "verifyingContract": "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+            },
+            "types": {
+              "PermitSingle": [
+                {
+                  "name": "details",
+                  "type": "PermitDetails"
+                },
+                {
+                  "name": "spender",
+                  "type": "address"
+                },
+                {
+                  "name": "sigDeadline",
+                  "type": "uint256"
+                }
+              ],
+              "PermitDetails": [
+                {
+                  "name": "token",
+                  "type": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint160"
+                },
+                {
+                  "name": "expiration",
+                  "type": "uint48"
+                },
+                {
+                  "name": "nonce",
+                  "type": "uint48"
+                }
+              ]
+            },
+            "values": {
+              "details": {
+                "token": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+                "amount": "1461501637330902918203684832716283019655932542975",
+                "expiration": "1798979878",
+                "nonce": "0"
+              },
+              "spender": "0x2d01411773c8C24805306E89A41F7855C3c4Fe65",
+              "sigDeadline": "1796389678"
+            }
+          },
+          "status": "NOT_READY",
+          "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+          "tokenInChainId": 42161,
+          "tokenInAmount": "5000000",
+          "swapper": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+          "stepType": "APPROVAL_PERMIT"
+        },
+        {
+          "stepIndex": 2,
+          "method": "SEND_TX",
+          "payloadType": "TX",
+          "payload": {
+            "to": "0x2d01411773c8C24805306E89A41F7855C3c4Fe65",
+            "from": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+            "data": "0x3593564c000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000006b12bb2e0000000000000000000000000000000000000000000000000000000000000003000c0400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000001c000000000000000000000000000000000000000000000000000000000000002200000000000000000000000000000000000000000000000000000000000000140000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000004c4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000120000000000000000000000000000000000000000000000000000000000000002baf88d065e77c8cc2239327c5edb3a432268e583100006482af49447d8a07e3bd95bd0d56f35241523fbab1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000002222222222222222222222222222222222222222000000000000000000000000000000000000000000000000000b2b40e72198d10000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000000000000000000000000000000022222222222222222222222222222222222222220000000000000000000000000000000000000000000000000000000000000000756e69780000940ec621",
+            "value": "0x00",
+            "chainId": 42161,
+            "gasLimit": "300000",
+            "maxFeePerGas": "30000000",
+            "maxPriorityFeePerGas": "0"
+          },
+          "status": "NOT_READY",
+          "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+          "tokenOut": "0x0000000000000000000000000000000000000000",
+          "tokenInChainId": 42161,
+          "tokenOutChainId": 42161,
+          "tokenInAmount": "5000000",
+          "tokenOutAmount": "3159580401464556",
+          "swapper": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+          "recipient": "0x2222222222222222222222222222222222222222",
+          "stepType": "CLASSIC",
+          "gasUseEstimate": "222067",
+          "gasLimit": "300000",
+          "gasFeeUSD": "0.007066800515905296",
+          "gasFeeQuote": "4502186357998",
+          "gasPrice": "20274000",
+          "maxFeePerGas": "30000000",
+          "maxPriorityFeePerGas": "0",
+          "gasFee": "9000000000000",
+          "routingStepKey": "swap:0xaf88d065e77c8cC2239327C5EDb3A432268e5831:42161:0x0000000000000000000000000000000000000000:42161",
+          "slippage": 0.5
+        },
+        {
+          "stepIndex": 3,
+          "method": "SEND_TX",
+          "payloadType": "TX",
+          "payload": {
+            "to": "0xe35e9842fceaca96570b734083f4a58e8f7c5f2a",
+            "from": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+            "data": "0x7b939232000000000000000000000000b38e8c17e38363af6ebdcb3dae12e0243582891d000000000000000000000000222222222222222222222222222222222222222200000000000000000000000082af49447d8a07e3bd95bd0d56f35241523fbab10000000000000000000000004200000000000000000000000000000000000006000000000000000000000000000000000000000000000000000b399f2377f4ec000000000000000000000000000000000000000000000000000b368a8f1d733f0000000000000000000000000000000000000000000000000000000000002105000000000000000000000000394311a6aaa0d8e3411d8b62de4578d41322d1bd000000000000000000000000000000000000000000000000000000006b12b367000000000000000000000000000000000000000000000000000000006b12cf870000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000018000000000000000000000000000000000000000000000000000000000000000001dc0de0041940ec621",
+            "value": "0x0b399f2377f4ec",
+            "chainId": 42161
+          },
+          "status": "NOT_READY",
+          "tokenIn": "0x0000000000000000000000000000000000000000",
+          "tokenOut": "0x0000000000000000000000000000000000000000",
+          "tokenInChainId": 42161,
+          "tokenOutChainId": 8453,
+          "tokenInAmount": "3159580401464556",
+          "tokenOutAmount": "3154245139832292",
+          "swapper": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+          "recipient": "0x2222222222222222222222222222222222222222",
+          "stepType": "BRIDGE",
+          "gasUseEstimate": "1200000",
+          "gasLimit": "1200000",
+          "gasFeeUSD": "0.0574884693083027379",
+          "gasPrice": "30288000",
+          "maxFeePerGas": "30288000",
+          "maxPriorityFeePerGas": "0",
+          "gasFee": "1948275600000",
+          "routingStepKey": "bridge:0x0000000000000000000000000000000000000000:42161:0x0000000000000000000000000000000000000000:8453"
+        }
+      ],
+      "currentStepIndex": 0,
+      "expectedOutput": "3154245139832292",
+      "gasFee": "13026345600000",
+      "gasStrategies": [
+        {
+          "limitInflationFactor": 1.15,
+          "priceInflationFactor": 1.5,
+          "percentileThresholdFor1559Fee": 75,
+          "minPriorityFeeGwei": 2,
+          "maxPriorityFeeGwei": 9,
+          "baseFeeMultiplier": 1.05,
+          "baseFeeHistoryWindow": 100,
+          "minPriorityFeeRatioOfBaseFee": 0.2,
+          "thresholdToInflateLastBlockBaseFee": 0
+        }
+      ],
+      "protocols": ["V2", "V3", "V4", "UNISWAPX_V2"],
+      "hooksOptions": "V4_HOOKS_INCLUSIVE",
+      "createdAt": "2026-12-04T12:37:58.656Z",
+      "updatedAt": "2026-12-04T12:37:58.656Z",
+      "slippageTolerance": 0.5
+    }
+  }
+}

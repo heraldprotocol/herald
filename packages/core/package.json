@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./environments": "./environments.ts"
+    "./environments": "./environments.ts",
+    "./trading-api": "./trading-api.ts"
   },
   "dependencies": {
     "better-result": "catalog:",

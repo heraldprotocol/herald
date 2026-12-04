@@ -1,0 +1,29 @@
+{
+  "path": "/quote",
+  "request": {
+    "headers": {
+      "content-type": "application/json",
+      "x-universal-router-version": "2.1.2",
+      "x-agent-info": "{\"integration_name\":\"swap-integration\",\"decision_origin\":\"human_mediated\",\"version\":\"1.6.0\"}",
+      "x-chained-actions-enabled": "true"
+    },
+    "body": {
+      "type": "EXACT_INPUT",
+      "routingPreference": "BEST_PRICE",
+      "amount": "1.5",
+      "tokenInChainId": 8453,
+      "tokenOutChainId": 8453,
+      "tokenIn": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "tokenOut": "0x0000000000000000000000000000000000000000",
+      "swapper": "0x1111111111111111111111111111111111111111",
+      "slippageTolerance": 0.5
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "errorCode": "RequestValidationError",
+      "detail": "\"amount\" with value \"1.5\" fails to match the required pattern: /^[0-9]+$/"
+    }
+  }
+}
