@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./agent-names": "./agent-names.ts",
+    "./ens-gateway": "./ens-gateway.ts",
     "./environments": "./environments.ts",
     "./trading-api": "./trading-api.ts",
     "./turnstile": "./turnstile.ts",

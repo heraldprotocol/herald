@@ -8,6 +8,13 @@
       "when": 1796392765926,
       "tag": "0000_providers_and_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796404082583,
+      "tag": "0001_agents",
+      "breakpoints": true
     }
   ]
 }

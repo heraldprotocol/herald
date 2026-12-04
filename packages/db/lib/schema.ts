@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 export const providers = sqliteTable("providers", {
   id: text("id").primaryKey(),
@@ -36,4 +36,19 @@ export const sessions = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [index("sessions_provider_id").on(table.providerId)],
+);
+
+export const agents = sqliteTable(
+  "agents",
+  {
+    id: text("id").primaryKey(),
+    providerId: text("provider_id")
+      .notNull()
+      .references(() => providers.id),
+    number: integer("number").notNull(),
+    name: text("name").notNull().unique(),
+    receivingAddress: text("receiving_address").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [unique("agents_provider_id_number").on(table.providerId, table.number)],
 );

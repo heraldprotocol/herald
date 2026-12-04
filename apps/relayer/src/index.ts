@@ -1,5 +1,6 @@
 import { enabledEnvironments } from "@hrld/core/environments";
 import { Hono } from "hono";
+import { ensRoutes } from "./ens/routes.ts";
 import { sessionRoutes } from "./session/routes.ts";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -9,5 +10,7 @@ app.get("/health", (c) =>
 );
 
 app.route("/session", sessionRoutes);
+
+app.route("/ens", ensRoutes);
 
 export default app;
