@@ -1,4 +1,4 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig } from "cf/config";
 
 export default defineConfig({
   worker: {
@@ -9,6 +9,9 @@ export default defineConfig({
     observability: {
       enabled: true,
       traces: { enabled: true },
+    },
+    env: {
+      RELAYER: bindings.worker({ worker: "herald-relayer" }),
     },
   },
 });

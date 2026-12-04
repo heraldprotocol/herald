@@ -1,0 +1,101 @@
+import { Result, TaggedError } from "better-result";
+import { z } from "zod";
+
+const provider = z.object({ id: z.string(), signer: z.string() });
+
+export type Provider = z.infer<typeof provider>;
+
+const sessionResponse = z.object({ provider });
+
+const nonceResponse = z.object({ nonce: z.string() });
+
+const signInResponse = z.object({ provider, apiKey: z.string().optional() });
+
+const errorResponse = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+
+export class RelayerRefusedError extends TaggedError("RelayerRefusedError")<{
+  status: number;
+  code: string;
+  message: string;
+}> {}
+
+export class RelayerUnreachableError extends TaggedError("RelayerUnreachableError")<{
+  path: string;
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { path: string; cause: unknown }) {
+    super({
+      ...args,
+      message: "Herald can't be reached right now. Check your connection and try again.",
+    });
+  }
+}
+
+export type RelayerError = RelayerRefusedError | RelayerUnreachableError;
+
+async function call<T>(
+  path: string,
+  init: RequestInit,
+  schema: z.ZodType<T>,
+): Promise<Result<T, RelayerError>> {
+  const reply = await Result.tryPromise({
+    try: async () => {
+      const response = await fetch(`/api${path}`, { ...init, credentials: "same-origin" });
+      const text = await response.text();
+      const json: unknown = text === "" ? undefined : JSON.parse(text);
+      return { status: response.status, json };
+    },
+    catch: (cause) => new RelayerUnreachableError({ path, cause }),
+  });
+  return reply.andThen(({ status, json }): Result<T, RelayerError> => {
+    if (status < 200 || status >= 300) {
+      const failure = errorResponse.safeParse(json);
+      return Result.err(
+        new RelayerRefusedError({
+          status,
+          code: failure.success ? failure.data.error.code : "unknown",
+          message: failure.success ? failure.data.error.message : `Herald answered ${status}.`,
+        }),
+      );
+    }
+    const parsed = schema.safeParse(json);
+    return parsed.success
+      ? Result.ok(parsed.data)
+      : Result.err(new RelayerUnreachableError({ path, cause: parsed.error }));
+  });
+}
+
+export async function fetchSession(): Promise<Result<Provider | undefined, RelayerError>> {
+  const reply = await call("/session", { method: "GET" }, sessionResponse);
+  if (reply.isErr() && reply.error._tag === "RelayerRefusedError" && reply.error.status === 401) {
+    return Result.ok(undefined);
+  }
+  return reply.map((body) => body.provider);
+}
+
+export async function requestNonce(): Promise<Result<string, RelayerError>> {
+  const reply = await call("/session/nonce", { method: "POST" }, nonceResponse);
+  return reply.map((body) => body.nonce);
+}
+
+export async function signIn(input: {
+  message: string;
+  signature: string;
+  turnstileToken: string;
+}): Promise<Result<z.infer<typeof signInResponse>, RelayerError>> {
+  return call(
+    "/session",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    signInResponse,
+  );
+}
+
+export async function signOut(): Promise<Result<void, RelayerError>> {
+  const reply = await call("/session", { method: "DELETE" }, z.unknown());
+  return reply.map(() => undefined);
+}

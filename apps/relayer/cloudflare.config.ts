@@ -13,6 +13,8 @@ export default defineConfig({
     },
     env: {
       MAINNET_ENABLED: bindings.text("false"),
+      DB: bindings.d1({ name: "herald" }),
+      TURNSTILE_SECRET_KEY: bindings.secret(),
     },
   },
 });

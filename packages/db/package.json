@@ -4,9 +4,17 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./schema": "./schema.ts"
+    "./schema": "./schema.ts",
+    "./migrations": "./migrations.ts"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
+    "drizzle-kit": "catalog:",
     "typescript": "catalog:"
   }
 }
