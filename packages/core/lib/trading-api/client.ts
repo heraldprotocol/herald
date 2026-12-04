@@ -9,19 +9,22 @@ import {
 import type { CallError, Endpoint, QuoteError } from "./errors.ts";
 import {
   errorResponse,
+  json,
   planResponse,
   quoteResponse,
   rawQuoteResponse,
   swapResponse,
 } from "./schemas.ts";
-import type { Address, JsonObject } from "./schemas.ts";
+import type { Address, Json, JsonObject } from "./schemas.ts";
 
 export type Http = (
   url: string,
   init: { method: "POST"; headers: Record<string, string>; body: string },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
-export type TradingApiConfig = { apiKey: string; http: Http };
+export type DecisionOrigin = "human_mediated" | "autonomous";
+
+export type TradingApiConfig = { apiKey: string; http: Http; decisionOrigin: DecisionOrigin };
 
 export type QuoteRequest = {
   tokenInChainId: number;
@@ -54,7 +57,7 @@ export type BridgeQuote = {
   chainId: number;
   destinationChainId: number;
   swapper: Address;
-  provider: string;
+  bridge: string;
   spender: Address;
   fillDeadline: number;
   estimatedFillTimeMs: number;
@@ -107,15 +110,15 @@ const baseUrl = "https://trade-api.gateway.uniswap.org/v1";
 
 const universalRouterVersion = "2.1.2";
 
-const agentInfo = JSON.stringify({
-  integration_name: "swap-integration",
-  decision_origin: "human_mediated",
-  version: "1.6.0",
-});
+type Reply = { status: number; body: Json | undefined };
 
-type Reply = { status: number; body: unknown };
+export function createTradingApi({ apiKey, http, decisionOrigin }: TradingApiConfig) {
+  const agentInfo = JSON.stringify({
+    integration_name: "swap-integration",
+    decision_origin: decisionOrigin,
+    version: "1.6.0",
+  });
 
-export function createTradingApi({ apiKey, http }: TradingApiConfig) {
   async function post(
     endpoint: Endpoint,
     body: JsonObject,
@@ -134,12 +137,15 @@ export function createTradingApi({ apiKey, http }: TradingApiConfig) {
           },
           body: JSON.stringify(body),
         });
-        const text = await response.text();
-        const parsed: unknown = JSON.parse(text);
-        return { status: response.status, body: parsed };
+        return { status: response.status, text: await response.text() };
       },
       catch: (cause) => new TradingApiError({ endpoint, cause }),
-    });
+    }).then((reply) =>
+      reply.map(({ status, text }) => ({
+        status,
+        body: parseJson(text),
+      })),
+    );
   }
 
   return {
@@ -156,7 +162,7 @@ export function createTradingApi({ apiKey, http }: TradingApiConfig) {
       );
       return reply.andThen(({ status, body }): Result<Quote, QuoteError> => {
         if (status !== 200) {
-          return Result.err(quoteFailure(status, body));
+          return Result.err(quoteFailure(status, body, request.swapSource));
         }
         const parsed = quoteResponse.safeParse(body);
         const raw = rawQuoteResponse.safeParse(body);
@@ -223,6 +229,13 @@ export function createTradingApi({ apiKey, http }: TradingApiConfig) {
   };
 }
 
+function parseJson(text: string): Json | undefined {
+  return Result.try(() => {
+    const value: unknown = JSON.parse(text);
+    return json.parse(value);
+  }).unwrapOr(undefined);
+}
+
 function upstream(endpoint: Endpoint, status: number, body: unknown) {
   const parsed = errorResponse.safeParse(body);
   const fields = parsed.success ? parsed.data : {};
@@ -240,12 +253,18 @@ function callFailure(endpoint: Endpoint, status: number, body: unknown) {
   return status === 429 ? new TradingApiRateLimitedError(details) : new TradingApiError(details);
 }
 
-function quoteFailure(status: number, body: unknown): QuoteError {
+function quoteFailure(
+  status: number,
+  body: unknown,
+  swapSource: QuoteRequest["swapSource"],
+): QuoteError {
   const details = upstream("/quote", status, body);
   if (status === 404 && details.errorCode === "QuoteAmountTooLowError") {
     return new AmountTooSmallError(details);
   }
-  if ((status === 404 && details.errorCode === "NoRouteFoundError") || status === 422) {
+  const noRoute = status === 404 && details.errorCode === "NoRouteFoundError";
+  const noUniversalRouterRoute = status === 422 && swapSource === "UNIVERSAL_ROUTER";
+  if (noRoute || noUniversalRouterRoute) {
     return new NoRouteError(details);
   }
   return callFailure("/quote", status, body);
@@ -261,8 +280,8 @@ function toQuote(
       return { routing: "CLASSIC", swapSource, ...parsed.quote, raw };
     }
     case "BRIDGE": {
-      const { approvalSpender, ...quote } = parsed.quote;
-      return { routing: "BRIDGE", ...quote, spender: approvalSpender, raw };
+      const { approvalSpender, provider, ...quote } = parsed.quote;
+      return { routing: "BRIDGE", ...quote, bridge: provider, spender: approvalSpender, raw };
     }
     case "CHAINED": {
       const { steps, ...quote } = parsed.quote;

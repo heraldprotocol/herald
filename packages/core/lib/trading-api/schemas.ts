@@ -14,7 +14,8 @@ const amount = z
   .string()
   .regex(/^[0-9]+$/)
   .transform(BigInt);
-const jsonObject = z.record(z.string(), z.json());
+export const json = z.json();
+const jsonObject = z.record(z.string(), json);
 
 const input = z.object({ token: address, amount });
 const output = z.object({ token: address, amount, minimumAmount: amount, recipient: address });

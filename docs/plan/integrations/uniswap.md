@@ -11,7 +11,7 @@ Research date: early December 2026, from the live OpenAPI spec (`https://trade-a
 - Routing types used: `CLASSIC` (same-chain swap), `BRIDGE` (same asset, across chains) and `CHAINED` (several steps, for example a swap then a bridge).
 - **Chains:** Base, Arbitrum, Arc, Robinhood and Monad are all supported. Robinhood and Monad quote same-chain USDC (USDG) swaps at $1 and $5. Arc's same-chain liquidity is unmeasured, because its native token is USDC.
 - **Testnets:** only Unichain Sepolia, Base Sepolia and Sepolia. Arbitrum Sepolia and Arc testnet can't be quoted at all. There's no cross-chain testnet. **Base Sepolia has no usable route either** (see [Base Sepolia](#base-sepolia)).
-- The client pins `x-universal-router-version: 2.1.2`, which is deployed on every chain here, and sends `X-Agent-Info` on every call.
+- The client pins `x-universal-router-version: 2.1.2`, which is deployed on every chain here, and sends `X-Agent-Info` on every call. Its `decision_origin` is a required setting: `human_mediated` for the quote a Provider approves, `autonomous` for the Relayer's later quotes after a bridge lands.
 
 ## Cross-chain routes
 
@@ -55,7 +55,7 @@ UniswapX needs a signature, so it's unavailable to contract swappers. Withdrawal
 
 ## Recorded routes
 
-The Trading API client in `@hrld/core/trading-api` was built against responses recorded on 2026-12-04. They're committed as test fixtures in `packages/core/tests/fixtures/trading-api/`, with no API key in them. To re-record, run `UNISWAP_API_KEY=… vpx tools/trading-api/record.ts`. The script refuses to write a fixture that contains the key.
+The Trading API client in `@hrld/core/trading-api` was built against responses recorded on 2026-12-04. They're committed as test fixtures in `packages/core/tests/fixtures/trading-api/`, with no API key in them. To re-record, run `UNISWAP_API_KEY=… vpx tools/trading-api/record.ts`. The script refuses to write a fixture that contains the key. The fixtures cover the issue's four routes plus a `CHAINED` route and the error cases. The other rows below, the $1 bridges, and the Base, Arc and Monad SpokePools come from manual `curl` probes on the same day.
 
 | Route                                                                                              | Routing                 | $1        | $5  |
 | -------------------------------------------------------------------------------------------------- | ----------------------- | --------- | --- |
@@ -85,11 +85,11 @@ From `/supported_chains`:
 
 ### `UNIVERSAL_ROUTER` calldata
 
-Send `swapSource: "UNIVERSAL_ROUTER"` on `/swap` as well as on `/quote`. Without it on `/swap`, the same quote returns calldata whose V3 swap has `payerIsUser = true` and pulls the exact amount from the swapper through Permit2. With it, `amountIn` is the Universal Router's `CONTRACT_BALANCE` sentinel (2^255) and `payerIsUser = false`, so the router swaps whatever it holds. In this mode `/swap` returns `from: null` and `permitData` is `null`. The client sends `swapSource` on `/swap` whenever the quote was asked for with it.
+Send `swapSource: "UNIVERSAL_ROUTER"` on `/swap` as well as on `/quote`. Without it on `/swap`, the same quote returns calldata whose V3 swap has `payerIsUser = true` and pulls the exact amount from the swapper through Permit2. With it, `amountIn` is the Universal Router's `CONTRACT_BALANCE` sentinel (2^255) and `payerIsUser = false`, so the router swaps whatever it holds. In this mode the `/quote` response has `permitData: null`, and the `/swap` transaction has no `from`. The client sends `swapSource` on `/swap` whenever the quote was asked for with it.
 
 ### Bridge targets
 
-Every `BRIDGE` came back with `provider: ACROSS`. The quote's `approvalSpender` and the `/swap` transaction's `to` are the same address, the Across SpokePool of the source chain. Each matches Across's [`deployed-addresses.json`](https://github.com/across-protocol/contracts/blob/master/broadcast/deployed-addresses.json):
+Every `BRIDGE` came back with `provider: ACROSS` (the client calls this field `bridge`, because Provider is a Party in the glossary). The quote's `approvalSpender` and the `/swap` transaction's `to` are the same address, the Across SpokePool of the source chain. Each matches Across's [`deployed-addresses.json`](https://github.com/across-protocol/contracts/blob/master/broadcast/deployed-addresses.json):
 
 | Chain     | Across SpokePool                             |
 | --------- | -------------------------------------------- |
@@ -146,4 +146,4 @@ The client returns `better-result` Results. It maps responses to tagged errors:
 | `429` on any endpoint                                                                        | `TradingApiRateLimitedError`                                          |
 | Any other status, a network failure, or a body that doesn't parse (including empty calldata) | `TradingApiError`, with status, `errorCode`, `detail` and `requestId` |
 
-`404 UpstreamTimeoutError` is a `TradingApiError`. The API says it may succeed on retry.
+`404 UpstreamTimeoutError` is a `TradingApiError`. The API says it may succeed on retry. A reply whose body isn't JSON keeps its status, so a gateway `429` is still `TradingApiRateLimitedError`.

@@ -2,6 +2,7 @@ export {
   type BridgeQuote,
   type ChainedQuote,
   type ClassicQuote,
+  type DecisionOrigin,
   type Http,
   type Plan,
   type PlanStep,

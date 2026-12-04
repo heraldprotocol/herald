@@ -18,6 +18,7 @@ import invalidRequest from "./fixtures/trading-api/quote-invalid-request.json" w
 import noRoute from "./fixtures/trading-api/quote-no-route.json" with { type: "json" };
 import planChained from "./fixtures/trading-api/plan-chained-arbitrum-usdc-base-eth.json" with { type: "json" };
 import swapBridge from "./fixtures/trading-api/swap-bridge-arbitrum-base-usdc.json" with { type: "json" };
+import swapRobinhood from "./fixtures/trading-api/swap-bridge-robinhood-usdg-base-usdc.json" with { type: "json" };
 import swapClassic from "./fixtures/trading-api/swap-classic-base-usdc-eth.json" with { type: "json" };
 import unauthorized from "./fixtures/trading-api/quote-unauthorized.json" with { type: "json" };
 import classicQuote from "./fixtures/trading-api/quote-classic-base-usdc-eth.json" with { type: "json" };
@@ -83,7 +84,7 @@ const bridgeRequest: QuoteRequest = {
 describe("quote", () => {
   it("returns a typed CLASSIC quote for a same-chain swap", async () => {
     const { http } = fakeHttp(classicQuote);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
 
     const result = await api.quote({
       tokenInChainId: 8453,
@@ -111,7 +112,7 @@ describe("quote", () => {
 
   it("returns a typed BRIDGE quote for a cross-chain route to another recipient", async () => {
     const { http } = fakeHttp(bridgeQuote);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
 
     const result = await api.quote({
       tokenInChainId: 42_161,
@@ -129,7 +130,7 @@ describe("quote", () => {
       chainId: 42_161,
       destinationChainId: 8453,
       swapper,
-      provider: "ACROSS",
+      bridge: "ACROSS",
       spender: "0xe35e9842fceaCA96570B734083f4a58e8F7C5f2A",
       fillDeadline: 1_796_394_887,
       input: { token: usdcArbitrum, amount: 5_000_000n },
@@ -138,8 +139,8 @@ describe("quote", () => {
   });
 
   it("quotes Robinhood USDG to Base USDC as a single BRIDGE through Robinhood's SpokePool", async () => {
-    const { http } = fakeHttp(robinhoodQuote);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const { http } = fakeHttp(robinhoodQuote, swapRobinhood);
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
 
     const result = await api.quote({
       tokenInChainId: 4663,
@@ -160,11 +161,17 @@ describe("quote", () => {
       input: { token: usdgRobinhood, amount: 5_000_000n },
       output: { token: usdcBase, recipient },
     });
+    const transaction = await api.swap(bridge(result.unwrap()));
+    expect(transaction.unwrap()).toMatchObject({
+      to: "0xD29C85F15DF544bA632C9E25829fd29d767d7978",
+      value: 0n,
+      chainId: 4663,
+    });
   });
 
   it("returns a typed CHAINED quote with its steps for a swap and bridge", async () => {
     const { http } = fakeHttp(chainedQuote);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
 
     const result = await api.quote({
       tokenInChainId: 42_161,
@@ -195,7 +202,7 @@ describe("quote", () => {
 
   it("sends the recorded request with the key, router version, chained actions and agent info", async () => {
     const { http, calls } = fakeHttp(classicQuote);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
 
     await api.quote({
       tokenInChainId: 8453,
@@ -286,7 +293,7 @@ describe("quote errors", () => {
     },
   ])("maps $name to $tag", async ({ fixture, tag, status, errorCode }) => {
     const { http } = fakeHttp(fixture);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
 
     const result = await api.quote(request);
 
@@ -299,10 +306,38 @@ describe("quote errors", () => {
     });
   });
 
+  it("maps a 422 outside Universal Router mode to TradingApiError", async () => {
+    const { http } = fakeHttp(baseSepoliaUniversalRouter);
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
+
+    const result = await api.quote({ ...request, swapSource: undefined });
+
+    expect(result.isErr() && result.error).toMatchObject({
+      _tag: "TradingApiError",
+      status: 422,
+    });
+  });
+
+  it.each([
+    { status: 429, tag: "TradingApiRateLimitedError" },
+    { status: 502, tag: "TradingApiError" },
+  ])("keeps the status of a $status reply whose body isn't JSON", async ({ status, tag }) => {
+    const api = createTradingApi({
+      apiKey: "test-key",
+      decisionOrigin: "human_mediated",
+      http: async () => ({ status, text: async () => "<html>Bad gateway</html>" }),
+    });
+
+    const result = await api.quote(request);
+
+    expect(result.isErr() && result.error).toMatchObject({ _tag: tag, endpoint: "/quote", status });
+  });
+
   it("maps a network failure to TradingApiError", async () => {
     const cause = new TypeError("fetch failed");
     const api = createTradingApi({
       apiKey: "test-key",
+      decisionOrigin: "human_mediated",
       http: async () => {
         throw cause;
       },
@@ -322,7 +357,7 @@ describe("quote errors", () => {
     const { http } = fakeHttp({
       response: { status: 200, body: { routing: "DUTCH_V2", quote: {} } },
     });
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
 
     const result = await api.quote(request);
 
@@ -337,7 +372,7 @@ describe("quote errors", () => {
 describe("swap", () => {
   it("returns Universal Router calldata for a CLASSIC quote, sending the recorded request", async () => {
     const { http, calls } = fakeHttp(classicQuote, swapClassic);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
     const quote = await api.quote({
       tokenInChainId: 8453,
       tokenOutChainId: 8453,
@@ -367,7 +402,7 @@ describe("swap", () => {
 
   it("returns Across SpokePool calldata for a BRIDGE quote", async () => {
     const { http, calls } = fakeHttp(bridgeQuote, swapBridge);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
     const quote = await api.quote({
       tokenInChainId: 42_161,
       tokenOutChainId: 8453,
@@ -394,7 +429,7 @@ describe("swap", () => {
 describe("plan", () => {
   it("returns the steps of a CHAINED quote, sending the recorded request", async () => {
     const { http, calls } = fakeHttp(chainedQuote, planChained);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
     const quote = await api.quote({
       tokenInChainId: 42_161,
       tokenOutChainId: 8453,
@@ -449,7 +484,7 @@ describe("swap and plan errors", () => {
     const { http } = fakeHttp(bridgeQuote, {
       response: { status: 429, body: { errorCode: "Ratelimited", detail: "Too many requests" } },
     });
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
     const quote = await api.quote(bridgeRequest);
 
     const result = await api.swap(bridge(quote.unwrap()));
@@ -469,7 +504,7 @@ describe("swap and plan errors", () => {
       },
     };
     const { http } = fakeHttp(bridgeQuote, empty);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
     const quote = await api.quote(bridgeRequest);
 
     const result = await api.swap(bridge(quote.unwrap()));
@@ -489,7 +524,7 @@ describe("swap and plan errors", () => {
       },
     };
     const { http } = fakeHttp(chainedQuote, insufficientBalance);
-    const api = createTradingApi({ apiKey: "test-key", http });
+    const api = createTradingApi({ apiKey: "test-key", http, decisionOrigin: "human_mediated" });
     const quote = await api.quote({
       tokenInChainId: 42_161,
       tokenOutChainId: 8453,
