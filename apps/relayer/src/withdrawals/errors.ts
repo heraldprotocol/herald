@@ -1,0 +1,93 @@
+import { TaggedError } from "better-result";
+
+export class RouteUnavailableError extends TaggedError("RouteUnavailableError")<{
+  chainName: string;
+  token: string;
+  message: string;
+}> {
+  constructor(args: { chainName: string; token: string; stablecoin: string }) {
+    super({
+      chainName: args.chainName,
+      token: args.token,
+      message: `Herald can only withdraw ${args.stablecoin} to ${args.stablecoin} on ${args.chainName} for now. Pick ${args.stablecoin} as the token.`,
+    });
+  }
+}
+
+export class NotSetUpError extends TaggedError("NotSetUpError")<{
+  chainName: string;
+  message: string;
+}> {
+  constructor(args: { chainName: string }) {
+    super({
+      ...args,
+      message: `The Receiving Address isn't set up on ${args.chainName} yet. Set it up there first, then withdraw.`,
+    });
+  }
+}
+
+export class TransferBelowMinimumError extends TaggedError("TransferBelowMinimumError")<{
+  chainName: string;
+  minimumCents: number;
+  message: string;
+}> {
+  constructor(args: { chainName: string; minimumCents: number; balance: string }) {
+    super({
+      chainName: args.chainName,
+      minimumCents: args.minimumCents,
+      message: `A Transfer must move at least $${(args.minimumCents / 100).toFixed(2)}, and the Agent holds ${args.balance} on ${args.chainName}. Nothing was built.`,
+    });
+  }
+}
+
+export class WithdrawalLimitReachedError extends TaggedError("WithdrawalLimitReachedError")<{
+  limit: number;
+  message: string;
+}> {
+  constructor(args: { limit: number }) {
+    super({
+      ...args,
+      message: `This Agent has made ${args.limit} Withdrawals in the last 24 hours, the most allowed. Nothing was built. Try again later.`,
+    });
+  }
+}
+
+export class WithdrawalNotFoundError extends TaggedError("WithdrawalNotFoundError")<{
+  withdrawalId: string;
+  message: string;
+}> {
+  constructor(args: { withdrawalId: string }) {
+    super({ ...args, message: `This Agent has no Withdrawal with the ID ${args.withdrawalId}.` });
+  }
+}
+
+export class WithdrawalExpiredError extends TaggedError("WithdrawalExpiredError")<{
+  message: string;
+}> {
+  constructor() {
+    super({
+      message:
+        "This Withdrawal expired 30 minutes after it was built, so it can't be approved. Nothing moved. Build a new one.",
+    });
+  }
+}
+
+export class AlreadyApprovedError extends TaggedError("AlreadyApprovedError")<{
+  message: string;
+}> {
+  constructor() {
+    super({ message: "This Withdrawal is already approved. Nothing changed." });
+  }
+}
+
+export class WrongApprovalSignerError extends TaggedError("WrongApprovalSignerError")<{
+  signer: string;
+  message: string;
+}> {
+  constructor(args: { signer: string }) {
+    super({
+      ...args,
+      message: `The Approval isn't a signature by your Signer, ${args.signer}, over this Withdrawal. Nothing moved. Sign it with your Signer.`,
+    });
+  }
+}

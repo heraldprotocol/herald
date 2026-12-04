@@ -39,7 +39,7 @@ function Home() {
             provider ? (
               <>
                 <SignedIn provider={provider} onSignedOut={() => showSession(undefined)} />
-                <Agents providerId={provider.id} />
+                <Agents providerId={provider.id} signer={provider.signer} />
               </>
             ) : (
               <SignIn

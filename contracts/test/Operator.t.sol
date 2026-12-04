@@ -55,6 +55,27 @@ contract OperatorTest is ReceivingAddressTest {
         operator.run(withdrawal, 0, "", signature);
     }
 
+    function test_refusesAWithdrawalWithAnySignedFieldChanged() public {
+        for (uint256 field; field < 10; field++) {
+            Operator.Withdrawal memory withdrawal = _withdrawal(_transfer(BASE_SEPOLIA, 3_000_000));
+            bytes memory signature = _sign(signerKey, withdrawal);
+            _tamper(withdrawal, field);
+
+            vm.expectRevert(Operator.NotSignedByOwner.selector);
+            operator.run(withdrawal, 0, "", signature);
+        }
+        assertEq(IERC20(USDC).balanceOf(address(account)), 5_000_000);
+    }
+
+    function test_refusesAWithdrawalMovedToAnotherAccount() public {
+        Operator.Withdrawal memory withdrawal = _withdrawal(_transfer(BASE_SEPOLIA, 3_000_000));
+        bytes memory signature = _sign(signerKey, withdrawal);
+        withdrawal.account = makeAddr("another account");
+
+        vm.expectRevert();
+        operator.run(withdrawal, 0, "", signature);
+    }
+
     function test_refusesATransferForAnotherChain() public {
         Operator.Withdrawal memory withdrawal = _withdrawal(_transfer(ARBITRUM_SEPOLIA, 3_000_000));
         bytes memory signature = _sign(signerKey, withdrawal);
@@ -147,6 +168,20 @@ contract OperatorTest is ReceivingAddressTest {
         operator.run(withdrawal, 1, "", signature);
 
         assertEq(IERC20(USDC).balanceOf(recipient), 3_000_000);
+    }
+
+    function _tamper(Operator.Withdrawal memory withdrawal, uint256 field) private view {
+        Operator.Transfer memory transfer = withdrawal.transfers[0];
+        if (field == 0) withdrawal.nonce += 1;
+        else if (field == 1) withdrawal.deadline += 1;
+        else if (field == 2) withdrawal.destinationChainId = ARBITRUM_SEPOLIA;
+        else if (field == 3) withdrawal.destinationToken = address(operator);
+        else if (field == 4) withdrawal.recipient = relayer;
+        else if (field == 5) transfer.chainId = ARBITRUM_SEPOLIA;
+        else if (field == 6) transfer.kind = SWAP;
+        else if (field == 7) transfer.token = address(operator);
+        else if (field == 8) transfer.maxAmount += 1;
+        else if (field == 9) transfer.minPrice += 1;
     }
 
     function _transfer(uint256 chainId, uint256 maxAmount) private pure returns (Operator.Transfer memory) {

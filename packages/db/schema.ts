@@ -7,4 +7,6 @@ export {
   providers,
   sessions,
   signInNonces,
+  transfers,
+  withdrawals,
 } from "./lib/schema.ts";

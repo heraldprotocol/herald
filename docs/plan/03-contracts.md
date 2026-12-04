@@ -152,6 +152,8 @@ The Universal Router and bridge (Across SpokePool) addresses differ per chain. T
 
 **Live run on Base Sepolia.** `contracts/script/run-transfer.ts` built a Withdrawal of 20 USDC from Agent index 1's Receiving Address `0x3FA8C6899a322feb654C150BbC98B6c94Eb24d88` to the test Signer's wallet. It signed the Approval with a wallet client set to Ethereum mainnet (chain 1), and the Relayer submitted `run` on Base Sepolia in `0xe5b41179f3a0cd92558923f69df7351f6ba1433d57d3c0b3fcac87333b50d3e1`, using 123,646 gas. The recipient received all 20 USDC, `TransferRan` was emitted, and the Operator contract held nothing afterwards.
 
+**The Relayer's own run** ([#14](https://github.com/heraldprotocol/herald/issues/14)), against a local Relayer Worker with the spike key: the same test Signer's Agent index 1 held 2 USDC on Base Sepolia. The Relayer built a Withdrawal of the whole balance to the Signer's wallet, the Signer approved it with a wallet client set to Ethereum mainnet, and the Withdrawal's Durable Object submitted `run` in [`0x9e8f…7a7c`](https://sepolia.basescan.org/tx/0x9e8ff3e1f73cd4fa4ef2c0bb08594231451456e322551d7628d46c6d292d7a7c), using 106,666 gas. The status went from `Awaiting approval` to `Processing (0/1)` to `Completed`, the Transfer from `Pending` to `Submitted` to `Delivered`, and the recipient received 2 USDC. The Receiving Address and the Operator contract held nothing afterwards.
+
 ## Security rules
 
 - **The Relayer can't move funds.** It holds the Broadcaster role, which only submits what the Signer signed. Without an Approval, the Operator contract pulls nothing.

@@ -161,3 +161,53 @@ export async function submitSetup(
     body: JSON.stringify(body),
   });
 }
+
+export async function balances(cookie: string, agentId: string): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/balances`, {
+    headers: { cookie },
+  });
+}
+
+export async function buildWithdrawal(
+  cookie: string,
+  agentId: string,
+  body: { chainId: number; token: string; recipient: string },
+): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/withdrawals`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function approveWithdrawal(
+  cookie: string,
+  agentId: string,
+  withdrawalId: string,
+  signature: string,
+): Promise<Response> {
+  return exports.default.fetch(
+    `${relayerUrl}/agents/${agentId}/withdrawals/${withdrawalId}/approval`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ signature }),
+    },
+  );
+}
+
+export async function getWithdrawal(
+  cookie: string,
+  agentId: string,
+  withdrawalId: string,
+): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/withdrawals/${withdrawalId}`, {
+    headers: { cookie },
+  });
+}
+
+export async function listWithdrawals(cookie: string, agentId: string): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/withdrawals`, {
+    headers: { cookie },
+  });
+}

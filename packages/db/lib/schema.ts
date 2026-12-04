@@ -92,3 +92,50 @@ export const payments = sqliteTable(
     index("payments_agent_id_settled_at").on(table.agentId, table.settledAt),
   ],
 );
+
+export const withdrawals = sqliteTable(
+  "withdrawals",
+  {
+    id: text("id").primaryKey(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id),
+    status: text("status", {
+      enum: ["awaiting_approval", "processing", "completed", "failed", "expired"],
+    }).notNull(),
+    operator: text("operator").notNull(),
+    account: text("account").notNull(),
+    nonce: text("nonce").notNull(),
+    deadline: integer("deadline").notNull(),
+    destinationChainId: integer("destination_chain_id").notNull(),
+    destinationToken: text("destination_token").notNull(),
+    recipient: text("recipient").notNull(),
+    signature: text("signature"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    approvedAt: integer("approved_at", { mode: "timestamp_ms" }),
+    endedAt: integer("ended_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [index("withdrawals_agent_id_created_at").on(table.agentId, table.createdAt)],
+);
+
+export const transfers = sqliteTable(
+  "transfers",
+  {
+    withdrawalId: text("withdrawal_id")
+      .notNull()
+      .references(() => withdrawals.id),
+    index: integer("index").notNull(),
+    chainId: integer("chain_id").notNull(),
+    kind: integer("kind").notNull(),
+    token: text("token").notNull(),
+    maxAmount: text("max_amount").notNull(),
+    minPrice: text("min_price").notNull(),
+    status: text("status", { enum: ["pending", "submitted", "delivered", "failed"] }).notNull(),
+    attempts: integer("attempts").notNull(),
+    transactionHash: text("transaction_hash"),
+    submittedAt: integer("submitted_at", { mode: "timestamp_ms" }),
+    amount: text("amount"),
+    lastError: text("last_error"),
+  },
+  (table) => [primaryKey({ columns: [table.withdrawalId, table.index] })],
+);

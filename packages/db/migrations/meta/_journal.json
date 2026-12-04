@@ -29,6 +29,13 @@
       "when": 1796414643828,
       "tag": "0003_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796423778040,
+      "tag": "0004_withdrawals",
+      "breakpoints": true
     }
   ]
 }

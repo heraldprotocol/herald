@@ -6,6 +6,7 @@ import { nameRoutes } from "./names/routes.ts";
 import { sessionRoutes } from "./session/routes.ts";
 
 export { RelayerChain } from "./chains/relayer-chain.ts";
+export { WithdrawalRun } from "./withdrawals/withdrawal-run.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 

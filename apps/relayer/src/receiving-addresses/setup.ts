@@ -62,9 +62,9 @@ export type SetupError =
   | TransactionFailedError
   | DatabaseError;
 
-type OwnedAgent = { signer: Address; agentNumber: number; account: Address };
+export type OwnedAgent = { signer: Address; agentNumber: number; account: Address };
 
-type Target = { agent: OwnedAgent; chain: EnabledChain; client: PublicClient };
+export type Target = { agent: OwnedAgent; chain: EnabledChain; client: PublicClient };
 
 const setupLifetimeSeconds = 60n * 60n;
 
@@ -223,7 +223,7 @@ function accountSetup(
   };
 }
 
-async function ownedAgent(
+export async function ownedAgent(
   db: Database,
   provider: Provider,
   agentId: string,
@@ -246,7 +246,7 @@ async function ownedAgent(
   );
 }
 
-async function resolveTarget(
+export async function resolveTarget(
   deps: SetupDeps,
   provider: Provider,
   agentId: string,
@@ -270,7 +270,7 @@ async function resolveTarget(
   });
 }
 
-async function readAccount(
+export async function readAccount(
   env: Env,
   { agent, chain, client }: Target,
 ): Promise<Result<AccountSetupState, ChainUnavailableError>> {

@@ -1,3 +1,4 @@
+import { withdrawalJson } from "@hrld/core/withdrawals";
 import { Result, TaggedError } from "better-result";
 import { isAddress } from "viem";
 import type { Address, Hex } from "viem";
@@ -277,4 +278,121 @@ export async function fetchPayments(
     paymentsResponse,
   );
   return reply.map((body) => body.payments);
+}
+
+const token = z.object({
+  address: z.string(),
+  symbol: z.string().optional(),
+  decimals: z.number().optional(),
+});
+
+const balance = z.object({
+  chainId: z.number(),
+  name: z.string(),
+  environment: z.string(),
+  token: z.object({ address, symbol: z.string(), decimals: z.number() }),
+  amount: z.string().regex(/^\d+$/).transform(BigInt).nullable(),
+});
+
+export type Balance = z.infer<typeof balance>;
+
+export async function fetchBalances(
+  agentId: string,
+): Promise<Result<Array<Balance>, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/balances`,
+    { method: "GET" },
+    z.object({ balances: z.array(balance) }),
+  );
+  return reply.map((body) => body.balances);
+}
+
+const transferStatus = z.enum(["pending", "submitted", "delivered", "failed"]);
+
+export type TransferStatus = z.infer<typeof transferStatus>;
+
+const withdrawalStatus = z.enum([
+  "awaiting_approval",
+  "processing",
+  "completed",
+  "failed",
+  "expired",
+]);
+
+export type WithdrawalStatus = z.infer<typeof withdrawalStatus>;
+
+const withdrawal = z.object({
+  id: z.string(),
+  agentId: z.string(),
+  status: withdrawalStatus,
+  transfersEnded: z.number(),
+  operator: address,
+  approval: withdrawalJson,
+  createdAt: z.string(),
+  approvedAt: z.string().nullable(),
+  endedAt: z.string().nullable(),
+  transfers: z.array(
+    z.object({
+      index: z.number(),
+      chainId: z.number(),
+      chainName: z.string().nullable(),
+      explorer: z.string().nullable(),
+      kind: z.enum(["BRIDGE", "TRANSFER", "SWAP"]),
+      token,
+      maxAmount: z.string(),
+      status: transferStatus,
+      attempts: z.number(),
+      amount: z.string().nullable(),
+      transactionHash: z.string().nullable(),
+      error: z.string().nullable(),
+    }),
+  ),
+});
+
+export type WithdrawalView = z.infer<typeof withdrawal>;
+
+const withdrawalResponse = z.object({ withdrawal });
+
+export async function fetchWithdrawals(
+  agentId: string,
+): Promise<Result<Array<WithdrawalView>, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/withdrawals`,
+    { method: "GET" },
+    z.object({ withdrawals: z.array(withdrawal) }),
+  );
+  return reply.map((body) => body.withdrawals);
+}
+
+export async function buildWithdrawal(
+  agentId: string,
+  request: { chainId: number; token: Address; recipient: Address },
+): Promise<Result<WithdrawalView, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/withdrawals`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(request),
+    },
+    withdrawalResponse,
+  );
+  return reply.map((body) => body.withdrawal);
+}
+
+export async function approveWithdrawal(
+  agentId: string,
+  withdrawalId: string,
+  signature: Hex,
+): Promise<Result<WithdrawalView, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/withdrawals/${encodeURIComponent(withdrawalId)}/approval`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ signature }),
+    },
+    withdrawalResponse,
+  );
+  return reply.map((body) => body.withdrawal);
 }
