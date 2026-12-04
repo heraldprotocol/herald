@@ -39,7 +39,7 @@ A Receiving Address receives funds on every chain from the start. To send funds 
 1. The Relayer deploys the account through the platform's factory and pays for it. The Signer does nothing.
 2. The Signer signs 3 messages on that chain, one time. The wallet switches network first.
    1. Allow the chain's stablecoin `approve` function.
-   2. Let the Signer use it.
+   2. Let the Signer sign calls to it and the Relayer submit them.
    3. Give the Operator contract a standing allowance on the stablecoin.
 3. The Relayer submits all three and pays the gas.
 

@@ -42,6 +42,7 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 | [adr/0006](../adr/0006-worker-tests-run-in-the-workers-runtime.md)     | Worker tests run in the Workers runtime under `vp test`                                        |
 | [adr/0007](../adr/0007-deep-modules-enforced-by-dependency-cruiser.md) | Package boundaries are enforced by dependency-cruiser                                          |
 | [adr/0008](../adr/0008-agent-names-resolve-through-ccip-read.md)       | Agent names resolve through our own CCIP-Read gateway                                          |
+| [adr/0009](../adr/0009-factory-address-is-chain-independent.md)        | The factory's address depends only on its init code and a fixed salt                           |
 
 ## Decided at a glance
 
