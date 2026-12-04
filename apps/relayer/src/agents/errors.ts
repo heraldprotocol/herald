@@ -31,7 +31,7 @@ export class DailyLimitReachedError extends TaggedError("DailyLimitReachedError"
   constructor(args: { limit: number }) {
     super({
       ...args,
-      message: `Your network has created ${args.limit} Agents today, the most allowed per day. Nothing was created. Try again tomorrow (UTC).`,
+      message: `Your IP address has created ${args.limit} Agents today, the most allowed per day. Nothing was created. Try again tomorrow (UTC).`,
     });
   }
 }
@@ -43,7 +43,7 @@ export class RateLimitedError extends TaggedError("RateLimitedError")<{
   constructor(args: { scope: "ip" | "signer" }) {
     super({
       ...args,
-      message: `Too many Agent creations from this ${args.scope === "ip" ? "network" : "Signer"} in the last minute. Nothing was created. Wait a minute and retry.`,
+      message: `Too many Agent creations from this ${args.scope === "ip" ? "IP address" : "Signer"} in the last minute. Nothing was created. Wait a minute and retry.`,
     });
   }
 }
@@ -56,6 +56,17 @@ export class RateLimiterUnavailableError extends TaggedError("RateLimiterUnavail
     super({
       ...args,
       message: "The Rate Limiting binding failed, so the Agent was not created. Retry shortly.",
+    });
+  }
+}
+
+export class AgentCreationConflictError extends TaggedError("AgentCreationConflictError")<{
+  message: string;
+}> {
+  constructor() {
+    super({
+      message:
+        "Another Agent was being created for you at the same time, so this one was not created. Retry.",
     });
   }
 }

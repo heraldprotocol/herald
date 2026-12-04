@@ -62,6 +62,11 @@ function present(error: CreateAgentError | DatabaseError): Failure {
       code: "agent_limit_reached",
       message: e.message,
     }),
+    AgentCreationConflictError: (e): Failure => ({
+      status: 409,
+      code: "agent_creation_conflict",
+      message: e.message,
+    }),
     DailyLimitReachedError: (e): Failure => ({
       status: 429,
       code: "daily_limit_reached",
@@ -125,12 +130,9 @@ export const agentRoutes = new Hono<{ Bindings: Env }>()
   })
   .get("/names/:label", async (c) => {
     const candidate = c.req.param("label");
-    const checked = await checkName(database(c.env.DB), candidate);
+    const checked = await checkName(deps(c.env), candidate);
     if (checked.isOk()) {
-      return c.json(
-        { label: checked.value, name: `${checked.value}.${c.env.ENS_PARENT}`, available: true },
-        200,
-      );
+      return c.json({ ...checked.value, available: true }, 200);
     }
     if (checked.error._tag === "DatabaseError") {
       return fail(c, checked.error);

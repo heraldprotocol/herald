@@ -4,15 +4,17 @@ import { predictReceivingAddress } from "@hrld/core/receiving-addresses";
 import type { Turnstile, TurnstileError } from "@hrld/core/turnstile";
 import { agents, dailyCounters } from "@hrld/db/schema";
 import { Result } from "better-result";
-import { and, asc, count, eq, lt, sql } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { getAddress } from "viem";
 import type { Address } from "viem";
 import { query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import type { Provider } from "../session/sessions.ts";
 import { readLimits } from "../limits.ts";
+import type { Limits } from "../limits.ts";
 import { sha256Hex } from "../session/secrets.ts";
 import {
+  AgentCreationConflictError,
   AgentLimitReachedError,
   AgentNameTakenError,
   DailyLimitReachedError,
@@ -26,6 +28,7 @@ export type CreateAgentError =
   | AgentNameError
   | AgentNameTakenError
   | AgentLimitReachedError
+  | AgentCreationConflictError
   | DailyLimitReachedError
   | RateLimitedError
   | RateLimiterUnavailableError
@@ -52,8 +55,8 @@ export async function createAgent(
     yield* Result.await(withinBurstLimit(deps.burstLimits.ip, "ip", remoteIp));
     const label = yield* checkAgentLabel(input.label);
     const limits = yield* Result.await(readLimits(db));
-    const number = yield* Result.await(agentCount(db, provider.id));
-    if (number >= limits.agents_per_provider) {
+    const agentNumber = yield* Result.await(agentCount(db, provider.id));
+    if (agentNumber >= limits.agents_per_provider) {
       return Result.err(new AgentLimitReachedError({ limit: limits.agents_per_provider }));
     }
     const ipCounter = {
@@ -69,33 +72,33 @@ export async function createAgent(
     }
     yield* Result.await(nameIsFree(db, label));
     yield* Result.await(deps.turnstile.verify(input.turnstileToken ?? "", input.remoteIp));
-    const agent = {
+    const agent: NewAgent = {
       id: crypto.randomUUID(),
       providerId: provider.id,
-      number,
-      name: label,
+      agentNumber,
+      label,
       receivingAddress: predictReceivingAddress({
         factory: deps.factory,
         signer: getAddress(provider.signer),
-        agentNumber: number,
+        agentNumber,
       }),
       createdAt: now,
     };
-    yield* Result.await(storeAgent(db, agent, ipCounter));
-    return Result.ok(present(deps.ensParent, agent));
+    yield* Result.await(storeAgent(db, agent, limits, ipCounter));
+    return Result.ok(present(deps.ensParent, { ...agent, name: label }));
   });
 }
 
 export type NameCheckError = AgentNameError | AgentNameTakenError | DatabaseError;
 
 export async function checkName(
-  db: Database,
+  deps: Deps,
   candidate: string,
-): Promise<Result<string, NameCheckError>> {
+): Promise<Result<{ label: string; name: string }, NameCheckError>> {
   return Result.gen(async function* () {
     const label = yield* checkAgentLabel(candidate);
-    yield* Result.await(nameIsFree(db, label));
-    return Result.ok(label);
+    yield* Result.await(nameIsFree(deps.db, label));
+    return Result.ok({ label, name: agentName(deps.ensParent, label) });
   });
 }
 
@@ -141,6 +144,22 @@ async function nameIsFree(
 
 type DailyCounter = { counter: string; key: string; day: string };
 
+type NewAgent = {
+  id: string;
+  providerId: string;
+  agentNumber: number;
+  label: string;
+  receivingAddress: Address;
+  createdAt: Date;
+};
+
+type StoreAgentError =
+  | AgentNameTakenError
+  | AgentLimitReachedError
+  | AgentCreationConflictError
+  | DailyLimitReachedError
+  | DatabaseError;
+
 async function dailyCount(
   db: Database,
   counter: DailyCounter,
@@ -163,27 +182,63 @@ async function dailyCount(
 
 async function storeAgent(
   db: Database,
-  agent: typeof agents.$inferInsert,
+  agent: NewAgent,
+  limits: Limits,
   counter: DailyCounter,
-): Promise<Result<void, AgentNameTakenError | DatabaseError>> {
+): Promise<Result<void, StoreAgentError>> {
+  const d1 = db.$client;
   const stored = await query("store an Agent and count its creation", () =>
-    db.batch([
-      db.insert(agents).values(agent),
-      db
-        .insert(dailyCounters)
-        .values({ ...counter, count: 1 })
-        .onConflictDoUpdate({
-          target: [dailyCounters.counter, dailyCounters.key, dailyCounters.day],
-          set: { count: sql`${dailyCounters.count} + 1` },
-        }),
-      db.delete(dailyCounters).where(lt(dailyCounters.day, counter.day)),
+    d1.batch([
+      d1
+        .prepare(
+          `INSERT INTO agents (id, provider_id, number, name, receiving_address, created_at)
+          SELECT ?1, ?2, ?3, ?4, ?5, ?6
+          WHERE coalesce(
+            (SELECT count FROM daily_counters WHERE counter = ?7 AND key = ?8 AND day = ?9),
+            0
+          ) < ?10`,
+        )
+        .bind(
+          agent.id,
+          agent.providerId,
+          agent.agentNumber,
+          agent.label,
+          agent.receivingAddress,
+          agent.createdAt.getTime(),
+          counter.counter,
+          counter.key,
+          counter.day,
+          limits.agent_creations_per_ip_per_day,
+        ),
+      d1
+        .prepare(
+          `INSERT INTO daily_counters (counter, key, day, count)
+          SELECT ?1, ?2, ?3, 1 WHERE EXISTS (SELECT 1 FROM agents WHERE id = ?4)
+          ON CONFLICT (counter, key, day) DO UPDATE SET count = count + 1`,
+        )
+        .bind(counter.counter, counter.key, counter.day, agent.id),
+      d1
+        .prepare("DELETE FROM daily_counters WHERE counter = ?1 AND day < ?2")
+        .bind(counter.counter, counter.day),
     ]),
   );
   if (stored.isOk()) {
-    return Result.ok(undefined);
+    const [inserted] = stored.value;
+    return inserted?.meta.changes === 1
+      ? Result.ok(undefined)
+      : Result.err(new DailyLimitReachedError({ limit: limits.agent_creations_per_ip_per_day }));
   }
-  const free = await nameIsFree(db, agent.name);
-  return free.andThen(() => Result.err(stored.error));
+  return Result.gen(async function* () {
+    yield* Result.await(nameIsFree(db, agent.label));
+    const agentCountNow = yield* Result.await(agentCount(db, agent.providerId));
+    if (agentCountNow >= limits.agents_per_provider) {
+      return Result.err(new AgentLimitReachedError({ limit: limits.agents_per_provider }));
+    }
+    if (agentCountNow > agent.agentNumber) {
+      return Result.err(new AgentCreationConflictError());
+    }
+    return Result.err(stored.error);
+  });
 }
 
 async function agentCount(
@@ -203,7 +258,11 @@ function present(
   return {
     id: agent.id,
     label: agent.name,
-    name: `${agent.name}.${ensParent}`,
+    name: agentName(ensParent, agent.name),
     receivingAddress: getAddress(agent.receivingAddress),
   };
+}
+
+function agentName(ensParent: string, label: string): string {
+  return `${label}.${ensParent}`;
 }

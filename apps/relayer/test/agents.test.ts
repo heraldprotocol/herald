@@ -346,6 +346,47 @@ describe("the daily cap on Agent creations per IP", () => {
   });
 });
 
+describe("concurrent creations", () => {
+  test("never let an IP past its daily cap", async () => {
+    fakeTurnstile();
+    await setLimit("agent_creations_per_ip_per_day", 2);
+    const ip = newIp();
+    const cookies = await Promise.all([1, 2, 3, 4, 5].map(() => signedInCookie()));
+
+    const responses = await Promise.all(
+      cookies.map((cookie) => createAgent(cookie, { label: newLabel() }, ip)),
+    );
+
+    expect(responses.map((response) => response.status).toSorted((a, b) => a - b)).toEqual([
+      201, 201, 429, 429, 429,
+    ]);
+  });
+
+  test("from one Provider never pass the cap, and a lost race asks for a retry", async () => {
+    fakeTurnstile();
+    const cookie = await signedInCookie();
+
+    const responses = await Promise.all(
+      [1, 2, 3, 4, 5].map(() => createAgent(cookie, { label: newLabel() })),
+    );
+
+    const codes = await Promise.all(
+      responses
+        .filter((response) => response.status !== 201)
+        .map(async (response) => {
+          const body: { error: { code: string } } = await response.json();
+          return body.error.code;
+        }),
+    );
+    for (const code of codes) {
+      expect(["agent_limit_reached", "agent_creation_conflict"]).toContain(code);
+    }
+    const { agents }: { agents: Array<unknown> } = await (await listAgents(cookie)).json();
+    expect(agents.length).toBeLessThanOrEqual(3);
+    expect(agents).toHaveLength(responses.length - codes.length);
+  });
+});
+
 async function setLimit(name: string, value: number) {
   await env.DB.prepare("UPDATE limit_settings SET value = ? WHERE name = ?")
     .bind(value, name)
