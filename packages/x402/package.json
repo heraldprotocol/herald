@@ -1,6 +1,6 @@
 {
   "name": "@hrld/x402",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Accept x402 Payments on every supported chain into one Herald Receiving Address.",
   "license": "MIT",
   "repository": {
@@ -27,7 +27,14 @@
     "build": "vp pack",
     "prepublishOnly": "vp run build"
   },
+  "dependencies": {
+    "@x402/core": "catalog:",
+    "zod": "catalog:"
+  },
   "devDependencies": {
+    "@hrld/core": "workspace:*",
+    "@total-typescript/shoehorn": "catalog:",
+    "@x402/evm": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }

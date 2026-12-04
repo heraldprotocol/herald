@@ -30,19 +30,19 @@ Returns a stock `HTTPFacilitatorClient` pointed at the platform's Facilitator, w
 
 It has no `env` argument. The Facilitator's `GET /supported` lists mainnet and testnet networks together. The network ID on each Payment (`eip155:8453` is Base, `eip155:84532` is Base Sepolia) tells it which Environment a Payment belongs to.
 
-## `accepts({ name, price, env, facilitator?, scheme? })`
+## `accepts({ name, price, env, facilitator, scheme? })`
 
-| Argument      | Required        | Meaning                                                                                                            |
-| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `name`        | Yes             | The Agent name, for example `"agent001.xhrld.eth"`. Whose Receiving Address to use                                 |
-| `price`       | Yes             | USD price per request, for example `"$0.01"`. The same on every chain                                              |
-| `env`         | Yes, no default | `"mainnet"` or `"testnet"`. Picks which chains to list, so a Provider never goes live on testnet chains by mistake |
-| `facilitator` | No              | One facilitator client or an array. Defaults to the platform's                                                     |
-| `scheme`      | No              | `"exact"` (default) or `"upto"`                                                                                    |
+| Argument      | Required        | Meaning                                                                                                                                                             |
+| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | Yes             | The Agent name, for example `"agent001.xhrld.eth"`. Whose Receiving Address to use                                                                                  |
+| `price`       | Yes             | USD price per request, for example `"$0.01"`. The same on every chain                                                                                               |
+| `env`         | Yes, no default | `"mainnet"` or `"testnet"`. Picks which chains to list, so a Provider never goes live on testnet chains by mistake                                                  |
+| `facilitator` | Yes             | One facilitator client or an array, the same value passed to `x402ResourceServer`. No default ([ADR-0011](../adr/0011-accepts-takes-the-facilitator-explicitly.md)) |
+| `scheme`      | No              | `"exact"` (default) or `"upto"`                                                                                                                                     |
 
 ### What it does
 
-1. Asks the platform's API for the Agent, by name, once per process. The API answers with the Receiving Address and the chains its ENS records cover in that Environment. The Provider's server needs no Ethereum RPC. See [ADR-0002](../adr/0002-accepts-filtered-by-facilitator.md).
+1. Asks the platform's API for the Agent, by name, once per process: the Relayer's public `GET /names/<name>`. The API answers with the Receiving Address and the chains its ENS records cover in each Environment. The Provider's server needs no Ethereum RPC. See [ADR-0002](../adr/0002-accepts-filtered-by-facilitator.md).
 2. Calls `getSupported()` on each facilitator, once per process.
 3. Returns one payment option for each chain that is in all three:
    - the platform's chains for `env`
