@@ -8,10 +8,10 @@ Each Worker reads the same names locally from its `.dev.vars` and when deployed 
 
 ## Facilitator: `apps/facilitator/.dev.vars`, Worker `herald-facilitator`
 
-| Variable                  | Value                                   |
-| ------------------------- | --------------------------------------- |
-| `RPC_<CHAIN>`             | RPC URL for each Payment chain          |
-| `FACILITATOR_KEY_<CHAIN>` | The Facilitator's gas key on that chain |
+| Variable          | Value                                              |
+| ----------------- | -------------------------------------------------- |
+| `RPC_<CHAIN>`     | RPC URL for each Payment chain                     |
+| `FACILITATOR_KEY` | The Facilitator's gas key, the same on every chain |
 
 ## Relayer: `apps/relayer/.dev.vars`, Worker `herald-relayer`
 
