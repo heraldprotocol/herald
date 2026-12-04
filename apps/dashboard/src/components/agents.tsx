@@ -3,6 +3,7 @@ import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BotIcon, CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { PaymentLog } from "@/components/payment-log";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,32 +36,39 @@ export function Agents({ providerId }: { providerId: string }) {
   const agentsKey = ["agents", providerId];
   const agents = useQuery({ queryKey: agentsKey, queryFn: fetchAgents });
 
+  const list = agents.data?.isOk() ? agents.data.value : [];
+
   return (
-    <Card className="w-full max-w-xl">
-      <CardHeader>
-        <CardTitle>Agents</CardTitle>
-        <CardDescription>
-          Each Agent has an Agent name and one Receiving Address, the same on every chain. Nothing
-          is deployed until your first Withdrawal on a chain.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        {agents.data === undefined ? (
-          <Spinner />
-        ) : (
-          agents.data.match({
-            ok: (list) => <AgentList agents={list} />,
-            err: (error) => (
-              <Alert variant="destructive">
-                <AlertTitle>Couldn’t load your Agents</AlertTitle>
-                <AlertDescription>{error.message}</AlertDescription>
-              </Alert>
-            ),
-          })
-        )}
-        <CreateAgent agentsKey={agentsKey} />
-      </CardContent>
-    </Card>
+    <>
+      <Card className="w-full max-w-xl">
+        <CardHeader>
+          <CardTitle>Agents</CardTitle>
+          <CardDescription>
+            Each Agent has an Agent name and one Receiving Address, the same on every chain. Nothing
+            is deployed until your first Withdrawal on a chain.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          {agents.data === undefined ? (
+            <Spinner />
+          ) : (
+            agents.data.match({
+              ok: (list) => <AgentList agents={list} />,
+              err: (error) => (
+                <Alert variant="destructive">
+                  <AlertTitle>Couldn’t load your Agents</AlertTitle>
+                  <AlertDescription>{error.message}</AlertDescription>
+                </Alert>
+              ),
+            })
+          )}
+          <CreateAgent agentsKey={agentsKey} />
+        </CardContent>
+      </Card>
+      {list.map((agent) => (
+        <PaymentLog key={agent.id} agent={agent} />
+      ))}
+    </>
   );
 }
 

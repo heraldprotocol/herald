@@ -155,3 +155,38 @@ export async function createAgent(input: {
   );
   return reply.map((body) => body.agent);
 }
+
+const payment = z.object({
+  chain: z
+    .object({
+      chainId: z.number(),
+      name: z.string(),
+      environment: z.enum(["mainnet", "testnet"]),
+      explorer: z.string(),
+    })
+    .nullable(),
+  buyer: z.string(),
+  amount: z.string(),
+  token: z.object({
+    address: z.string(),
+    symbol: z.string().optional(),
+    decimals: z.number().optional(),
+  }),
+  transactionHash: z.string(),
+  settledAt: z.string(),
+});
+
+export type Payment = z.infer<typeof payment>;
+
+const paymentsResponse = z.object({ payments: z.array(payment) });
+
+export async function fetchPayments(
+  agentId: string,
+): Promise<Result<Array<Payment>, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/payments`,
+    { method: "GET" },
+    paymentsResponse,
+  );
+  return reply.map((body) => body.payments);
+}

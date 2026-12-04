@@ -3,6 +3,7 @@ export {
   apiKeys,
   dailyCounters,
   limitSettings,
+  payments,
   providers,
   sessions,
   signInNonces,

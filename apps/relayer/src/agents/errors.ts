@@ -70,3 +70,15 @@ export class AgentCreationConflictError extends TaggedError("AgentCreationConfli
     });
   }
 }
+
+export class AgentNotFoundError extends TaggedError("AgentNotFoundError")<{
+  agentId: string;
+  message: string;
+}> {
+  constructor(args: { agentId: string }) {
+    super({
+      ...args,
+      message: `You have no Agent with the ID ${args.agentId}.`,
+    });
+  }
+}

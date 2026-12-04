@@ -13,6 +13,8 @@ Standard x402 facilitator API, built on the stock `@x402/core` facilitator and i
 | `POST /settle`   | API key | Sends the Payment, pays the gas, records it                  |
 | `GET /health`    | None    | Liveness                                                     |
 
+The API key travels as `Authorization: Bearer <key>`. A missing or unknown key gets `401`. A Payment the rules below refuse gets a stock x402 answer with `isValid: false` or `success: false`, and `invalidReason` or `errorReason` set to `pay_to_not_a_receiving_address` or `unsupported_network`.
+
 ## Rules
 
 - **Only for the key's own Provider.** The Facilitator settles a Payment only if its `payTo` is the Receiving Address of one of the Agents of the Provider that owns the API key. Nobody can use the platform's gas to settle Payments to other addresses.

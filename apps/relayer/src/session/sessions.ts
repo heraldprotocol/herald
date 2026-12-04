@@ -1,3 +1,4 @@
+import { hashApiKey } from "@hrld/core/api-keys";
 import { apiKeys, providers, sessions, signInNonces } from "@hrld/db/schema";
 import type { Turnstile, TurnstileError } from "@hrld/core/turnstile";
 import { Result } from "better-result";
@@ -149,7 +150,7 @@ async function createProvider(
 ): Promise<Result<{ provider: Provider; apiKey: string | undefined }, DatabaseError>> {
   const provider = { id: crypto.randomUUID(), signer };
   const apiKey = `hrld_${randomToken(32)}`;
-  const hash = await sha256Hex(apiKey);
+  const hash = hashApiKey(apiKey);
   const created = await query("create a Provider and its API key", () =>
     db.batch([
       db.insert(providers).values({ ...provider, createdAt: now }),
