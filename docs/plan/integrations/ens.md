@@ -39,7 +39,7 @@ For comparison, onchain records in a PermissionedResolver measured 238k to 255k 
 
 viem follows CCIP-Read by default, so clients need no special code. The contract in `contracts/src/OffchainResolver.sol` follows [ensdomains/offchain-resolver](https://github.com/ensdomains/offchain-resolver), last updated in 2024, with an owner who can change the gateway URL and the signers.
 
-ENSv2's Universal Resolver follows the wildcard. Its `findResolver` walks the registries from the root and keeps the nearest ancestor's resolver, so `<label>.xhrld.eth` with no registry entry of its own uses `xhrld.eth`'s resolver. On 2026-12-05 a Sepolia fork, after `setResolver` from the owner of `xhrld.eth`, resolved `test-agent.xhrld.eth` with `getEnsAddress` to the same address for Base Sepolia, Arbitrum Sepolia and Arc testnet, and to nothing with no `coinType` or the default EVM coinType.
+ENSv2's Universal Resolver follows the wildcard. Its `findResolver` walks the registries from the root and keeps the nearest ancestor's resolver, so `<label>.xhrld.eth` with no registry entry of its own uses `xhrld.eth`'s resolver. On 2026-12-05 on Sepolia, `getEnsAddress` resolved `test-agent.xhrld.eth` through the Universal Resolver to `0xbD71501FFB76D8Bc2729A33cC383a5abfdA12Daa` for Base Sepolia, Arbitrum Sepolia and Arc testnet, and to nothing with no `coinType` or the default EVM coinType. Rerun the check with `contracts/script/resolve-agent.ts`.
 
 The Universal Resolver calls the gateway through its batch gateway, which viem runs locally (`x-batch-gateway:true`). The gateway answers only `addr(node)` and `addr(node, coinType)`. Any other record, such as `text`, gets a 404, which viem's non-strict reads return as `null`.
 
@@ -59,7 +59,7 @@ Gas, measured on 2026-12-05:
 | Step                                | Sepolia                                                                                                                       | Ethereum                                                                        |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Deploy the resolver through CreateX | 6,570,997 gas used ([tx](https://sepolia.etherscan.io/tx/0xbac5c018272ae510b5b40e895b9ffca58a9f8a68d88a57294d7326f1d309e89a)) | 1,034,115 estimated, about 0.00065 ETH or $1.02 at 0.63 gwei and $1,554 per ETH |
-| `setResolver` on `xhrld.eth`        | 41,620 gas used on a fork, 41,993 estimated                                                                                   | About the same, about $0.04                                                     |
+| `setResolver` on `xhrld.eth`        | 41,620 gas used ([tx](https://sepolia.etherscan.io/tx/0x50e551efda48c50332f76476056b9cdb3fd66f3d782a792fcedeccf27791b93d))    | About the same, about $0.04                                                     |
 
 The same deploy calldata estimates 1,034,115 gas on Ethereum and 6,677,635 on Sepolia. The cause of the gap isn't known. The mainnet deploy is just over the $1 first expected.
 
