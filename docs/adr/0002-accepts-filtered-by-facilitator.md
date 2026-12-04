@@ -5,7 +5,7 @@
 ## Considered Options
 
 - **Fixed list of every platform chain:** rejected. It crashes with any facilitator that lacks one chain.
-- **Resolving the Agent name through ENS inside `accepts()`:** rejected to keep it simple for developers. The Provider's server would need an Ethereum RPC. The platform's API reads ENS instead.
+- **Resolving the Agent name through ENS inside `accepts()`:** rejected to keep it simple for developers. The Provider's server would need an Ethereum RPC. The platform's API answers from its own records instead.
 - **`env` on `createFacilitator` too:** rejected. Facilitators list mainnet and testnet together, and two settings that must match will eventually disagree. `env` lives only in `accepts()`, where it's required.
 
 ## Consequences

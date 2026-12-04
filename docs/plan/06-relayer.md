@@ -6,13 +6,14 @@ The Relayer carries out everything for Providers except Payments: creating Agent
 
 | Task              | Details                                                                                                                                                                                                                           |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent creation    | Checks the name, computes the Receiving Address with the factory's `predict`, writes the ENS records ([integrations/ens.md](./integrations/ens.md))                                                                               |
-| Name lookup       | Answers `accepts()` with an Agent's Receiving Address and chains, read from ENS and cached                                                                                                                                        |
+| Agent creation    | Checks the name, computes the Receiving Address with the factory's `predict`, and stores the Agent. No transaction ([integrations/ens.md](./integrations/ens.md))                                                                 |
+| Name lookup       | Answers `accepts()` with an Agent's Receiving Address and chains, from D1                                                                                                                                                         |
+| ENS gateway       | Answers CCIP-Read lookups for `<name>.xhrld.eth` from D1 and signs each answer ([integrations/ens.md](./integrations/ens.md#how-agent-names-resolve))                                                                             |
 | Account setup     | Deploys the account through the factory on a chain's first use, then submits the Signer's 3 setup meta-transactions as Broadcaster ([02-accounts-signers.md](./02-accounts-signers.md#setting-up-a-receiving-address-on-a-chain)) |
 | Quotes and routes | Gets Uniswap Trading API quotes for every Transfer and shows the expected output                                                                                                                                                  |
 | Withdrawals       | Builds the Withdrawal for the Signer to approve, then calls the Operator contract's `run` on each chain with that chain's route                                                                                                   |
 | Tracking          | Follows each bridge until it fills or is refunded, then runs the final Transfer on the destination chain                                                                                                                          |
-| Paying            | Ethereum gas for ENS records, and gas for deploys, setup and every Transfer                                                                                                                                                       |
+| Paying            | Gas for deploys, setup and every Transfer                                                                                                                                                                                         |
 
 ## Routing
 
@@ -74,4 +75,4 @@ The platform pays every cost and has no revenue yet, so it limits what it sponso
 
 ## Keys
 
-The Relayer has one EVM key. It's the Broadcaster on every Receiving Address, and it's fixed in the factory, so its address is the same on every chain. Its nonce on each chain lives in its own Durable Object, separate from the Facilitator's keys. It also pays Ethereum and Sepolia gas for ENS records.
+The Relayer has one EVM key. It's the Broadcaster on every Receiving Address, and it's fixed in the factory, so its address is the same on every chain. Its nonce on each chain lives in its own Durable Object, separate from the Facilitator's keys. The ENS gateway signs with a separate key that holds no funds.
