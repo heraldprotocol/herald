@@ -176,7 +176,12 @@ describe("refusing a sign-in", () => {
     const response = await signIn(wallet, "turnstile-fail");
 
     expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ error: { code: "turnstile_failed" } });
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "turnstile_failed",
+        message: "The bot check failed (invalid-input-response). Complete it again and retry.",
+      },
+    });
     expect(turnstile.checks).toEqual([
       { secret: "turnstile-test-secret", response: "turnstile-fail" },
     ]);

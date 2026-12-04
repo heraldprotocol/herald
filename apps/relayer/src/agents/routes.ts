@@ -79,10 +79,10 @@ function present(error: CreateAgentError | DatabaseError): Failure {
       code: "unavailable",
       message: "The Relayer is unavailable right now. Retry shortly.",
     }),
-    TurnstileFailedError: (): Failure => ({
+    TurnstileFailedError: (e): Failure => ({
       status: 403,
       code: "turnstile_failed",
-      message: "The bot check failed. Complete it again and retry.",
+      message: `The bot check failed (${e.errorCodes.join(", ") || "no error code"}). Complete it again and retry.`,
     }),
     TurnstileUnavailableError: (): Failure => ({
       status: 503,
