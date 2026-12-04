@@ -105,9 +105,7 @@ const withdrawal = buildWithdrawal({
   ],
 });
 
-const signature = await signerOnMainnet.signTypedData(
-  withdrawalTypedData(withdrawal, operator),
-);
+const signature = await signerOnMainnet.signTypedData(withdrawalTypedData(withdrawal, operator));
 log(`Approval signed by ${signerAccount.address} on chain ${mainnet.id}`);
 
 const recipientBefore = await balanceOf(withdrawal.recipient);
