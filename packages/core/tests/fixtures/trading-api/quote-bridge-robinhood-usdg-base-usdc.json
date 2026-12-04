@@ -1,0 +1,84 @@
+{
+  "path": "/quote",
+  "request": {
+    "headers": {
+      "content-type": "application/json",
+      "x-universal-router-version": "2.1.2",
+      "x-agent-info": "{\"integration_name\":\"swap-integration\",\"decision_origin\":\"human_mediated\",\"version\":\"1.6.0\"}",
+      "x-chained-actions-enabled": "true"
+    },
+    "body": {
+      "type": "EXACT_INPUT",
+      "routingPreference": "BEST_PRICE",
+      "amount": "5000000",
+      "tokenInChainId": 4663,
+      "tokenOutChainId": 8453,
+      "tokenIn": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+      "tokenOut": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "swapper": "0x1111111111111111111111111111111111111111",
+      "recipient": "0x2222222222222222222222222222222222222222",
+      "slippageTolerance": 0.5
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "requestId": "d14b6dec7b6cf631aa8291ceb52f9a9c",
+      "routing": "BRIDGE",
+      "isTokenApprovalApplicable": true,
+      "permitData": null,
+      "quote": {
+        "quoteId": "ebe9488b-eb0a-4353-a88d-705bb9f4b8be",
+        "chainId": 4663,
+        "destinationChainId": 8453,
+        "swapper": "0x1111111111111111111111111111111111111111",
+        "tradeType": "EXACT_INPUT",
+        "input": {
+          "amount": "5000000",
+          "token": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+          "maximumAmount": "5000000"
+        },
+        "output": {
+          "amount": "4994246",
+          "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "recipient": "0x2222222222222222222222222222222222222222",
+          "minimumAmount": "4994246"
+        },
+        "quoteTimestamp": 1796387687,
+        "estimatedFillTimeMs": 1000,
+        "gasPrice": "30087000",
+        "maxFeePerGas": "30087000",
+        "maxPriorityFeePerGas": "0",
+        "gasFee": "2427930639000",
+        "gasUseEstimate": "250000",
+        "gasFeeUSD": "0.0118983017643361265",
+        "exclusiveRelayer": "0x394311A6Aaa0D8E3411D8b62DE4578D41322d1bD",
+        "exclusivityDeadline": 3,
+        "fillDeadline": 1796394887,
+        "gasEstimates": [
+          {
+            "type": "eip1559",
+            "strategy": {
+              "limitInflationFactor": 1.15,
+              "priceInflationFactor": 1,
+              "percentileThresholdFor1559Fee": 25,
+              "minPriorityFeeGwei": 1,
+              "maxPriorityFeeGwei": 1.8,
+              "baseFeeMultiplier": 1.05,
+              "baseFeeHistoryWindow": 100,
+              "minPriorityFeeRatioOfBaseFee": 0.2,
+              "thresholdToInflateLastBlockBaseFee": 0
+            },
+            "gasLimit": "287500",
+            "gasFee": "8650012500000",
+            "maxPriorityFeePerGas": "0",
+            "maxFeePerGas": "30087000"
+          }
+        ],
+        "priceDifference": 0.11508,
+        "provider": "ACROSS",
+        "approvalSpender": "0xD29C85F15DF544bA632C9E25829fd29d767d7978"
+      }
+    }
+  }
+}

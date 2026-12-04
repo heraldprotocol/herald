@@ -1,0 +1,31 @@
+{
+  "path": "/quote",
+  "request": {
+    "headers": {
+      "content-type": "application/json",
+      "x-universal-router-version": "2.1.2",
+      "x-agent-info": "{\"integration_name\":\"swap-integration\",\"decision_origin\":\"human_mediated\",\"version\":\"1.6.0\"}",
+      "x-chained-actions-enabled": "true"
+    },
+    "body": {
+      "type": "EXACT_INPUT",
+      "routingPreference": "BEST_PRICE",
+      "amount": "1000000",
+      "tokenInChainId": 84532,
+      "tokenOutChainId": 84532,
+      "tokenIn": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "tokenOut": "0x0000000000000000000000000000000000000000",
+      "swapper": "0x1111111111111111111111111111111111111111",
+      "slippageTolerance": 5,
+      "swapSource": "UNIVERSAL_ROUTER"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "errorCode": "UnprocessableEntity",
+      "detail": "no balance-swap route available for this pair",
+      "requestId": "457449de4367d9d22d2c7d6f1ebb1b09"
+    }
+  }
+}

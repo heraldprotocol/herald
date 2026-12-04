@@ -1,0 +1,145 @@
+{
+  "path": "/quote",
+  "request": {
+    "headers": {
+      "content-type": "application/json",
+      "x-universal-router-version": "2.1.2",
+      "x-agent-info": "{\"integration_name\":\"swap-integration\",\"decision_origin\":\"human_mediated\",\"version\":\"1.6.0\"}",
+      "x-chained-actions-enabled": "true"
+    },
+    "body": {
+      "type": "EXACT_INPUT",
+      "routingPreference": "BEST_PRICE",
+      "amount": "5000000",
+      "tokenInChainId": 42161,
+      "tokenOutChainId": 8453,
+      "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      "tokenOut": "0x0000000000000000000000000000000000000000",
+      "swapper": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+      "recipient": "0x2222222222222222222222222222222222222222",
+      "slippageTolerance": 0.5
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "requestId": "bd7864a52931699fb9d2afd45aa35e77",
+      "routing": "CHAINED",
+      "isTokenApprovalApplicable": false,
+      "quote": {
+        "tokenInChainId": 42161,
+        "tokenOutChainId": 8453,
+        "swapper": "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D",
+        "input": {
+          "amount": "5000000",
+          "token": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+          "maximumAmount": "5000000"
+        },
+        "output": {
+          "amount": "3151846289081285",
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0x2222222222222222222222222222222222222222",
+          "minimumAmount": "3136087057635878"
+        },
+        "tradeType": "EXACT_INPUT",
+        "quoteId": "268dcb77-3762-4824-b8a1-9c1082503d1c",
+        "gasEstimates": [
+          {
+            "type": "eip1559",
+            "strategy": {
+              "limitInflationFactor": 1.15,
+              "priceInflationFactor": 1,
+              "percentileThresholdFor1559Fee": 25,
+              "minPriorityFeeGwei": 1,
+              "maxPriorityFeeGwei": 1.8,
+              "baseFeeMultiplier": 1.05,
+              "baseFeeHistoryWindow": 100,
+              "minPriorityFeeRatioOfBaseFee": 0.2,
+              "thresholdToInflateLastBlockBaseFee": 0
+            },
+            "gasLimit": "69269",
+            "gasFee": "2094694560000",
+            "maxPriorityFeePerGas": "0",
+            "maxFeePerGas": "30240000"
+          },
+          {
+            "type": "eip1559",
+            "strategy": {
+              "limitInflationFactor": 1.15,
+              "priceInflationFactor": 1,
+              "percentileThresholdFor1559Fee": 25,
+              "minPriorityFeeGwei": 1,
+              "maxPriorityFeeGwei": 1.8,
+              "baseFeeMultiplier": 1.05,
+              "baseFeeHistoryWindow": 100,
+              "minPriorityFeeRatioOfBaseFee": 0.2,
+              "thresholdToInflateLastBlockBaseFee": 0
+            },
+            "gasLimit": "300000",
+            "gasFee": "9072000000000",
+            "maxPriorityFeePerGas": "0",
+            "maxFeePerGas": "30240000"
+          },
+          {
+            "type": "eip1559",
+            "strategy": {
+              "limitInflationFactor": 1.15,
+              "priceInflationFactor": 1,
+              "percentileThresholdFor1559Fee": 25,
+              "minPriorityFeeGwei": 1,
+              "maxPriorityFeeGwei": 1.8,
+              "baseFeeMultiplier": 1.05,
+              "baseFeeHistoryWindow": 100,
+              "minPriorityFeeRatioOfBaseFee": 0.2,
+              "thresholdToInflateLastBlockBaseFee": 0
+            },
+            "gasLimit": "1200000",
+            "gasFee": "1940556600000",
+            "maxPriorityFeePerGas": "0",
+            "maxFeePerGas": "30168000"
+          }
+        ],
+        "timeEstimateMs": 23500,
+        "gasUseEstimate": "1491322",
+        "gasFeeUsd": "0.06428732312406583",
+        "gasFeeQuote": "4476588480000",
+        "gasFee": "13107251160000",
+        "protocols": ["V2", "V3", "V4", "UNISWAPX_V2"],
+        "hooksOptions": "V4_HOOKS_INCLUSIVE",
+        "steps": [
+          {
+            "stepType": "APPROVAL_TXN",
+            "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "tokenInChainId": 42161
+          },
+          {
+            "stepType": "APPROVAL_PERMIT",
+            "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "tokenInChainId": 42161
+          },
+          {
+            "stepType": "CLASSIC",
+            "tokenIn": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "tokenInChainId": 42161,
+            "tokenOut": "0x0000000000000000000000000000000000000000",
+            "tokenOutChainId": 42161,
+            "slippage": 0.5,
+            "priceDifference": 0.02
+          },
+          {
+            "stepType": "BRIDGE",
+            "tokenIn": "0x0000000000000000000000000000000000000000",
+            "tokenInChainId": 42161,
+            "tokenOut": "0x0000000000000000000000000000000000000000",
+            "tokenOutChainId": 8453,
+            "priceDifference": 0.10724,
+            "bridgeProvider": "ACROSS"
+          }
+        ],
+        "slippageTolerance": 0.5,
+        "compoundSlippage": 0.5,
+        "priceDifference": 0.127219
+      }
+    }
+  }
+}
