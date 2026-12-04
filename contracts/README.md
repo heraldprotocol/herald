@@ -1,6 +1,6 @@
 # Contracts
 
-Foundry project for the factory and the Operator contract ([docs/plan/03-contracts.md](../docs/plan/03-contracts.md)). Solidity 0.8.35.
+Foundry project for the factory and the Operator contract ([docs/plan/03-contracts.md](../docs/plan/03-contracts.md)), and the offchain resolver behind Agent names ([docs/plan/integrations/ens.md](../docs/plan/integrations/ens.md)). Solidity 0.8.35.
 
 Dependencies come from [Soldeer](https://soldeer.xyz), not git submodules, because this repo uses SHA-256 git objects and cannot add SHA-1 submodules. `soldeer.lock` pins them and `dependencies/` is not committed.
 
@@ -24,6 +24,8 @@ RELAYER_PRIVATE_KEY=0x...    # deploys accounts and submits setup meta-transacti
 SIGNER_PRIVATE_KEY=0x...     # a test Signer, signs only
 FACTORY_ADDRESS=0x...
 OPERATOR_ADDRESS=0x...       # the Operator contract that each account approves
+SEPOLIA_RPC_URL=https://...  # deploys the offchain resolver and checks Agent names
+ENS_GATEWAY_SIGNER_ADDRESS=0x...   # the address of the Relayer's ENS_GATEWAY_SIGNER_KEY
 ```
 
 ```sh
@@ -36,3 +38,20 @@ AGENT_INDEX=1 vpx script/run-transfer.ts                                       #
 Both TypeScript scripts are spike scripts for one test Signer, using `AGENT_INDEX` (default 0). `setup-account.ts` approves `OPERATOR_ADDRESS`. Agent index 0 of the test Signer approved a placeholder before the Operator contract existed, so the live `TRANSFER` uses index 1. `run-transfer.ts` signs the Approval with a wallet client set to Ethereum mainnet and pays the Signer's own wallet.
 
 The Withdrawal digest tests read the shared fixtures in `packages/core/tests/fixtures/withdrawals/`, which the TypeScript tests in `@hrld/core` also check.
+
+## The offchain resolver
+
+The offchain resolver is deployed once per Environment, with the gateway URL for that Environment. The deployer becomes its owner. Then the owner of `xhrld.eth` points the name at it through ENSv2's ETHRegistry, and `resolve-agent.ts` checks an Agent name through the Universal Resolver:
+
+```sh
+ENS_GATEWAY_URL='https://herald-relayer.luckzivanius.workers.dev/ens/testnet/{sender}/{data}.json' \
+  forge script script/DeployOffchainResolver.s.sol --rpc-url sepolia --broadcast
+cast send 0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4 'setResolver(uint256,address)' \
+  $(cast call 0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4 'findTokenId(string)(uint256)' xhrld --rpc-url sepolia) \
+  <resolver address> --rpc-url sepolia --account <owner of xhrld.eth>
+AGENT_NAME=test-agent.xhrld.eth RECEIVING_ADDRESS=0x... vpx script/resolve-agent.ts
+```
+
+Set `RESOLVER_ADDRESS` to check a resolver through the Universal Resolver's `resolveWithResolver` before `xhrld.eth` points at it.
+
+The resolver tests read the gateway answers signed by `@hrld/core` in `packages/core/tests/fixtures/ens-gateway/`, so the contract and the gateway must agree on the signature.
