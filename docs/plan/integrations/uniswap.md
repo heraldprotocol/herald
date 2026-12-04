@@ -85,7 +85,7 @@ From `/supported_chains`:
 
 ### `UNIVERSAL_ROUTER` calldata
 
-Send `swapSource: "UNIVERSAL_ROUTER"` on `/swap` as well as on `/quote`. Without it on `/swap`, the same quote returns calldata whose V3 swap has `payerIsUser = true` and pulls the exact amount from the swapper through Permit2. With it, `amountIn` is the Universal Router's `CONTRACT_BALANCE` sentinel (2^255) and `payerIsUser = false`, so the router swaps whatever it holds. In this mode the `/quote` response has `permitData: null`, and the `/swap` transaction has no `from`. The client sends `swapSource` on `/swap` whenever the quote was asked for with it.
+Send `swapSource: "UNIVERSAL_ROUTER"` on `/swap` as well as on `/quote`. Without it on `/swap`, the same quote returns calldata whose swap has `payerIsUser = true` and pulls the exact amount from the swapper through Permit2 (seen on a V3 route). With it, the input amount is the Universal Router's `CONTRACT_BALANCE` sentinel (2^255) and `payerIsUser = false`, so the router swaps whatever it holds. In this mode the `/quote` response has `permitData: null`, and the `/swap` transaction has no `from`. The client sends `swapSource` on `/swap` whenever the quote was asked for with it.
 
 ### Bridge targets
 
