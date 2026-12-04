@@ -20,10 +20,7 @@ const lookupParams = z.object({
   file: z
     .string()
     .regex(/^0x[0-9a-fA-F]*\.json$/)
-    .transform((value): Hex => {
-      const data = value.slice(0, -".json".length);
-      return isHex(data) ? data : "0x";
-    }),
+    .transform((value): Hex => `0x${value.slice("0x".length, -".json".length)}`),
 });
 
 function signerKey(value: string): Hex {

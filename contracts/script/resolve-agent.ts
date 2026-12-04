@@ -8,6 +8,7 @@ import {
   isAddress,
   parseAbi,
   toHex,
+  zeroAddress,
 } from "viem";
 import type { Address } from "viem";
 import { getEnsAddress, namehash, packetToBytes } from "viem/ens";
@@ -18,6 +19,7 @@ process.loadEnvFile(new URL("../.env", import.meta.url));
 const universalResolverAbi = parseAbi([
   "function resolveWithResolver(address resolver, bytes name, bytes data, string[] gateways) view returns (bytes)",
 ]);
+const ethAddrAbi = parseAbi(["function addr(bytes32 node) view returns (address)"]);
 const addrAbi = parseAbi(["function addr(bytes32 node, uint256 coinType) view returns (bytes)"]);
 
 function env(name: string): string {
@@ -50,16 +52,21 @@ async function resolve(coinType: bigint | undefined): Promise<string | null> {
     args: [
       pinnedResolver,
       toHex(packetToBytes(name)),
-      encodeFunctionData({
-        abi: addrAbi,
-        functionName: "addr",
-        args: [namehash(name), coinType ?? 60n],
-      }),
+      coinType === undefined
+        ? encodeFunctionData({ abi: ethAddrAbi, functionName: "addr", args: [namehash(name)] })
+        : encodeFunctionData({
+            abi: addrAbi,
+            functionName: "addr",
+            args: [namehash(name), coinType],
+          }),
       ["x-batch-gateway:true"],
     ],
   });
-  const [address] = decodeAbiParameters([{ type: "bytes" }], answer);
-  return address === "0x" ? null : getAddress(address);
+  const [address] = decodeAbiParameters(
+    [{ type: coinType === undefined ? "address" : "bytes" }],
+    answer,
+  );
+  return address === "0x" || address === zeroAddress ? null : getAddress(address);
 }
 
 let failed = false;

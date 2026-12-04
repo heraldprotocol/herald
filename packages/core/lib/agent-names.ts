@@ -147,7 +147,7 @@ export function checkAgentLabel(label: string): Result<string, AgentNameError> {
   if (reservedLabels.has(label)) {
     return Result.err(new AgentNameReservedError({ label }));
   }
-  if (/^0x[0-9a-f]+$/.test(label)) {
+  if (label.startsWith("0x") && /^[0-9a-f]+$/.test(label.slice(2).replaceAll("-", ""))) {
     return Result.err(new AgentNameLooksLikeAddressError({ label }));
   }
   return Result.ok(label);

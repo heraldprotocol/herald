@@ -83,7 +83,7 @@ describe("checkAgentLabel", () => {
     },
   );
 
-  it.each(["0xabc", "0x1234", "0xdeadbeef", "0x" + "a".repeat(30)])(
+  it.each(["0xabc", "0x1234", "0xdeadbeef", "0x" + "a".repeat(30), "0xdead-beef", "0x12-34-56"])(
     "refuses %s because it looks like 0x and hex",
     (label) => {
       const checked = checkAgentLabel(label);

@@ -61,7 +61,7 @@ Gas, measured on 2026-12-05:
 | Deploy the resolver through CreateX | 6,570,997 gas used ([tx](https://sepolia.etherscan.io/tx/0xbac5c018272ae510b5b40e895b9ffca58a9f8a68d88a57294d7326f1d309e89a)) | 1,034,115 estimated, about 0.00065 ETH or $1.02 at 0.63 gwei and $1,554 per ETH |
 | `setResolver` on `xhrld.eth`        | 41,620 gas used on a fork, 41,993 estimated                                                                                   | About the same, about $0.04                                                     |
 
-The same deploy estimates 1,034,115 gas on Ethereum and 6,677,635 on Sepolia, because Sepolia charges more for contract creation. The mainnet deploy is just over the $1 first expected.
+The same deploy calldata estimates 1,034,115 gas on Ethereum and 6,677,635 on Sepolia. The cause of the gap isn't known. The mainnet deploy is just over the $1 first expected.
 
 ## Address records per chain
 
