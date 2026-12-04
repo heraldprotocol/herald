@@ -318,6 +318,13 @@
       "source": "benjitaylor/skills",
       "sourceType": "github"
     },
+    "swap-integration": {
+      "commit": "989dbafd07009769826f8692fe09b2cb2f686a24",
+      "computedHash": "c58861fe7f0528fa0bc035e265cd9f778780ae370367736388ffcb92719579b5",
+      "skillPath": "packages/plugins/uniswap-trading/skills/swap-integration/SKILL.md",
+      "source": "Uniswap/uniswap-ai",
+      "sourceType": "github"
+    },
     "tdd": {
       "commit": "58af1d77d729302e277e034758973e42561a63f8",
       "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c",
