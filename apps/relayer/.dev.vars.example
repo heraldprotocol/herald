@@ -1,1 +1,6 @@
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+ENS_GATEWAY_SIGNER_KEY=
+RELAYER_KEY=
+RPC_BASE_SEPOLIA=https://sepolia.base.org
+RPC_ARBITRUM_SEPOLIA=https://sepolia-rollup.arbitrum.io/rpc
+RPC_ARC_TESTNET=https://rpc.testnet.arc.io

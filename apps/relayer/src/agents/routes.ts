@@ -8,6 +8,7 @@ import { getAddress } from "viem";
 import { z } from "zod";
 import { database } from "../database.ts";
 import type { DatabaseError } from "../database.ts";
+import { receivingAddressRoutes } from "../receiving-addresses/routes.ts";
 import { signedIn } from "../session/signed-in.ts";
 import { checkName, createAgent, listAgents } from "./agents.ts";
 import type { CreateAgentError } from "./agents.ts";
@@ -191,4 +192,5 @@ export const agentRoutes = new Hono<{ Bindings: Env }>()
       }
       return c.json({ agent: created.value }, 201);
     },
-  );
+  )
+  .route("/", receivingAddressRoutes);

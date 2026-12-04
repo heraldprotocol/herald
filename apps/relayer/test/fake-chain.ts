@@ -1,0 +1,509 @@
+import { predictReceivingAddress } from "@hrld/core/receiving-addresses";
+import {
+  decodeFunctionData,
+  encodeAbiParameters,
+  encodeEventTopics,
+  erc20Abi,
+  getAddress,
+  hashTypedData,
+  isAddressEqual,
+  keccak256,
+  maxUint256,
+  parseAbi,
+  parseTransaction,
+  recoverAddress,
+  recoverTransactionAddress,
+  toHex,
+  zeroAddress,
+} from "viem";
+import type { Address, Hex, TransactionSerializedEIP1559 } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { vi } from "vite-plus/test";
+import { z } from "zod";
+
+export const relayerKey = "0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba";
+
+export const relayer = privateKeyToAccount(relayerKey).address;
+
+export const factory: Address = "0x7FEd8668A3Af9abE2039C111A25f69dfdE1dE392";
+
+export const operator: Address = "0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0";
+
+export const testnetRpcUrls = {
+  84_532: "https://base-sepolia.rpc.test/",
+  421_614: "https://arbitrum-sepolia.rpc.test/",
+  5_042_002: "https://arc-testnet.rpc.test/",
+};
+
+const stablecoins = new Map<number, Address>([
+  [84_532, "0x036CbD53842c5426634e7929541eC2318f3dCF7e"],
+  [421_614, "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d"],
+  [5_042_002, "0x3600000000000000000000000000000000000000"],
+]);
+
+const factoryAbi = parseAbi([
+  "function deploy(address signer, uint256 agentIndex) returns (address)",
+]);
+
+const accountAbi = parseAbi([
+  "struct TxParams { address requester; address target; uint256 value; uint256 gasLimit; bytes32 operationType; bytes4 executionSelector; bytes executionParams; }",
+  "struct PaymentDetails { address recipient; uint256 nativeTokenAmount; address erc20TokenAddress; uint256 erc20TokenAmount; }",
+  "struct TxRecord { uint256 txId; uint256 releaseTime; uint8 status; TxParams params; bytes32 message; bytes32 resultHash; PaymentDetails payment; }",
+  "struct MetaTxParams { uint256 chainId; uint256 nonce; address handlerContract; bytes4 handlerSelector; uint8 action; uint256 deadline; uint256 maxGasPrice; address signer; }",
+  "struct MetaTransaction { TxRecord txRecord; MetaTxParams params; bytes32 message; bytes signature; bytes data; }",
+  "function guardConfigBatchRequestAndApprove(MetaTransaction metaTx) returns (uint256)",
+  "function roleConfigBatchRequestAndApprove(MetaTransaction metaTx) returns (uint256)",
+  "function requestAndApproveExecution(MetaTransaction metaTx) returns (uint256)",
+  "struct FunctionPermission { bytes4 functionSelector; uint16 grantedActionsBitmap; bytes4[] handlerForSelectors; }",
+  "function getSignerNonce(address signer) view returns (uint256)",
+  "function getFunctionWhitelistTargets(bytes4 functionSelector) view returns (address[])",
+  "function getActiveRolePermissions(bytes32 roleHash) view returns (FunctionPermission[])",
+  "event TransactionEvent(uint256 indexed txId, bytes4 indexed functionHash, uint8 status, address indexed requester, address target, bytes32 operationType, bytes32 resultHash)",
+]);
+
+const approveSelector: Hex = "0x095ea7b3";
+
+const ownerRole = keccak256(toHex("OWNER_ROLE"));
+
+const broadcasterRole = keccak256(toHex("BROADCASTER_ROLE"));
+
+type Step = 1 | 2 | 3;
+
+function handlerStep(handler: string): Step | undefined {
+  switch (handler) {
+    case "guardConfigBatchRequestAndApprove":
+      return 1;
+    case "roleConfigBatchRequestAndApprove":
+      return 2;
+    case "requestAndApproveExecution":
+      return 3;
+    default:
+      return undefined;
+  }
+}
+
+type Account = {
+  owner: Address;
+  signerNonce: bigint;
+  configured: Set<number>;
+  allowance: bigint;
+};
+
+export type SentTransaction = {
+  relayerNonce: number;
+  kind: "deploy" | "setup";
+  account: Address;
+  step?: Step;
+  signerNonce?: bigint;
+  succeeded: boolean;
+};
+
+type Receipt = {
+  status: boolean;
+  logs: Array<{ address: Address; topics: Array<Hex>; data: Hex }>;
+};
+
+const rpcRequest = z.object({
+  id: z.union([z.number(), z.string()]),
+  method: z.string(),
+  params: z.array(z.unknown()).default([]),
+});
+
+const callParams = z
+  .tuple([z.object({ to: z.string(), data: z.string(), from: z.string().optional() })])
+  .rest(z.unknown());
+
+class RpcError extends Error {}
+
+const relayerNonces = new Map<number, number>();
+
+export class FakeChain {
+  readonly sent: Array<SentTransaction> = [];
+  readonly rejectedNonces: Array<number> = [];
+  readonly firstRelayerNonce: number;
+  readonly failingInnerCalls = new Set<Step>();
+  #accounts = new Map<Address, Account>();
+  #receipts = new Map<Hex, Receipt>();
+
+  readonly chainId: number;
+
+  constructor(chainId: number) {
+    this.chainId = chainId;
+    this.firstRelayerNonce = relayerNonces.get(chainId) ?? 0;
+  }
+
+  get relayerNonce(): number {
+    return relayerNonces.get(this.chainId) ?? 0;
+  }
+
+  get stablecoin(): Address {
+    return stablecoins.get(this.chainId)!;
+  }
+
+  isDeployed(account: Address): boolean {
+    return this.#accounts.has(getAddress(account));
+  }
+
+  allowance(account: Address): bigint {
+    return this.#accounts.get(getAddress(account))?.allowance ?? 0n;
+  }
+
+  deployDirectly(signer: Address, agentNumber: number): Address {
+    const account = predictReceivingAddress({ factory, signer, agentNumber });
+    this.#accounts.set(account, {
+      owner: signer,
+      signerNonce: 0n,
+      configured: new Set(),
+      allowance: 0n,
+    });
+    return account;
+  }
+
+  setUpDirectly(signer: Address, agentNumber: number): Address {
+    const account = this.deployDirectly(signer, agentNumber);
+    const state = this.#accounts.get(account)!;
+    state.signerNonce = 3n;
+    state.configured = new Set([1, 2]);
+    state.allowance = maxUint256;
+    return account;
+  }
+
+  useSignerNonce(account: Address): void {
+    this.#accounts.get(getAddress(account))!.signerNonce += 1n;
+  }
+
+  handle(method: string, params: Array<unknown>) {
+    switch (method) {
+      case "eth_chainId":
+        return toHex(this.chainId);
+      case "eth_blockNumber":
+        return toHex(1000 + this.sent.length);
+      case "eth_getBlockByNumber":
+        return {
+          number: toHex(1000 + this.sent.length),
+          hash: keccak256(toHex(this.sent.length)),
+          timestamp: toHex(Math.floor(Date.now() / 1000)),
+          baseFeePerGas: toHex(1_000_000n),
+          gasLimit: toHex(30_000_000n),
+          gasUsed: "0x0",
+          transactions: [],
+        };
+      case "eth_maxPriorityFeePerGas":
+        return toHex(1000n);
+      case "eth_getCode": {
+        const address = z.string().parse(params[0]);
+        return this.isDeployed(getAddress(address)) ? "0x363d3d373d3d3d363d73" : "0x";
+      }
+      case "eth_getTransactionCount":
+        return toHex(this.relayerNonce);
+      case "eth_call":
+        return this.#call(callParams.parse(params)[0]);
+      case "eth_sendRawTransaction":
+        return this.#sendRaw(z.string().parse(params[0]));
+      case "eth_getTransactionReceipt":
+        return this.#receipt(z.string().parse(params[0]));
+      default:
+        throw new RpcError(`The fake chain doesn't support ${method}.`);
+    }
+  }
+
+  #call({ to, data, from }: { to: string; data: string; from?: string }): Hex {
+    if (isAddressEqual(getAddress(to), this.stablecoin)) {
+      const { functionName, args } = decodeFunctionData({ abi: erc20Abi, data: hex(data) });
+      if (functionName !== "allowance") {
+        throw new RpcError(`The fake stablecoin doesn't support ${functionName}.`);
+      }
+      const [owner, spender] = args;
+      const allowance = isAddressEqual(spender, operator) ? this.allowance(owner) : 0n;
+      return encodeAbiParameters([{ type: "uint256" }], [allowance]);
+    }
+    const account = this.#accounts.get(getAddress(to));
+    if (!account) {
+      return "0x";
+    }
+    if (!from || !isAddressEqual(getAddress(from), relayer)) {
+      throw new RpcError("execution reverted: NoPermission");
+    }
+    const call = decodeFunctionData({ abi: accountAbi, data: hex(data) });
+    switch (call.functionName) {
+      case "getSignerNonce": {
+        const nonce = isAddressEqual(call.args[0], account.owner) ? account.signerNonce : 0n;
+        return encodeAbiParameters([{ type: "uint256" }], [nonce]);
+      }
+      case "getFunctionWhitelistTargets": {
+        const targets =
+          account.configured.has(1) && call.args[0] === approveSelector ? [this.stablecoin] : [];
+        return encodeAbiParameters([{ type: "address[]" }], [targets]);
+      }
+      case "getActiveRolePermissions": {
+        const bitmap =
+          call.args[0] === ownerRole ? 1 << 3 : call.args[0] === broadcasterRole ? 1 << 6 : 0;
+        const permissions =
+          account.configured.has(2) && bitmap !== 0
+            ? [
+                {
+                  functionSelector: approveSelector,
+                  grantedActionsBitmap: bitmap,
+                  handlerForSelectors: [approveSelector],
+                },
+              ]
+            : [];
+        return encodeAbiParameters(
+          [
+            {
+              type: "tuple[]",
+              components: [
+                { name: "functionSelector", type: "bytes4" },
+                { name: "grantedActionsBitmap", type: "uint16" },
+                { name: "handlerForSelectors", type: "bytes4[]" },
+              ],
+            },
+          ],
+          [permissions],
+        );
+      }
+      default:
+        throw new RpcError(`The fake account doesn't support calling ${call.functionName}.`);
+    }
+  }
+
+  async #sendRaw(raw: string): Promise<Hex> {
+    if (!raw.startsWith("0x02")) {
+      throw new RpcError("The fake chain only takes EIP-1559 transactions.");
+    }
+    const serializedTransaction: TransactionSerializedEIP1559 = `0x02${hex(raw).slice(4)}`;
+    const transaction = parseTransaction(serializedTransaction);
+    const from = await recoverTransactionAddress({ serializedTransaction });
+    if (transaction.chainId !== this.chainId) {
+      throw new RpcError("invalid chain id");
+    }
+    if (transaction.nonce !== this.relayerNonce) {
+      this.rejectedNonces.push(transaction.nonce ?? -1);
+      throw new RpcError(
+        `nonce too low: next nonce ${this.relayerNonce}, tx nonce ${transaction.nonce}`,
+      );
+    }
+    const relayerNonce = this.relayerNonce;
+    relayerNonces.set(this.chainId, relayerNonce + 1);
+    const hash = keccak256(serializedTransaction);
+    const to = getAddress(transaction.to ?? zeroAddress);
+    const data = transaction.data ?? "0x";
+    if (isAddressEqual(to, factory)) {
+      const { args } = decodeFunctionData({ abi: factoryAbi, data });
+      const [signer, agentNumber] = args;
+      const account = predictReceivingAddress({
+        factory,
+        signer,
+        agentNumber: Number(agentNumber),
+      });
+      const succeeded = !this.isDeployed(account);
+      if (succeeded) {
+        this.deployDirectly(signer, Number(agentNumber));
+      }
+      this.sent.push({ relayerNonce, kind: "deploy", account, succeeded });
+      this.#receipts.set(hash, { status: succeeded, logs: [] });
+      return hash;
+    }
+    const receipt = await this.#runMetaTransaction(to, from, data, relayerNonce);
+    this.#receipts.set(hash, receipt);
+    return hash;
+  }
+
+  async #runMetaTransaction(
+    to: Address,
+    from: Address,
+    data: Hex,
+    relayerNonce: number,
+  ): Promise<Receipt> {
+    const account = this.#accounts.get(to);
+    const decoded = decodeFunctionData({ abi: accountAbi, data });
+    const step = handlerStep(decoded.functionName);
+    if (
+      !account ||
+      step === undefined ||
+      (decoded.functionName !== "guardConfigBatchRequestAndApprove" &&
+        decoded.functionName !== "roleConfigBatchRequestAndApprove" &&
+        decoded.functionName !== "requestAndApproveExecution")
+    ) {
+      this.sent.push({ relayerNonce, kind: "setup", account: to, succeeded: false });
+      return { status: false, logs: [] };
+    }
+    const [metaTx] = decoded.args;
+    const digest = hashTypedData({
+      domain: { name: "Bloxchain", version: "1.1.0", chainId: this.chainId, verifyingContract: to },
+      types: {
+        MetaTransaction: [
+          { name: "txRecord", type: "MetaTxRecord" },
+          { name: "params", type: "MetaTxParams" },
+          { name: "data", type: "bytes" },
+        ],
+        MetaTxRecord: [
+          { name: "txId", type: "uint256" },
+          { name: "params", type: "TxParams" },
+          { name: "payment", type: "PaymentDetails" },
+        ],
+        TxParams: [
+          { name: "requester", type: "address" },
+          { name: "target", type: "address" },
+          { name: "value", type: "uint256" },
+          { name: "gasLimit", type: "uint256" },
+          { name: "operationType", type: "bytes32" },
+          { name: "executionSelector", type: "bytes4" },
+          { name: "executionParams", type: "bytes" },
+        ],
+        MetaTxParams: [
+          { name: "chainId", type: "uint256" },
+          { name: "nonce", type: "uint256" },
+          { name: "handlerContract", type: "address" },
+          { name: "handlerSelector", type: "bytes4" },
+          { name: "action", type: "uint8" },
+          { name: "deadline", type: "uint256" },
+          { name: "maxGasPrice", type: "uint256" },
+          { name: "signer", type: "address" },
+        ],
+        PaymentDetails: [
+          { name: "recipient", type: "address" },
+          { name: "nativeTokenAmount", type: "uint256" },
+          { name: "erc20TokenAddress", type: "address" },
+          { name: "erc20TokenAmount", type: "uint256" },
+        ],
+      },
+      primaryType: "MetaTransaction",
+      message: {
+        txRecord: {
+          txId: metaTx.txRecord.txId,
+          params: metaTx.txRecord.params,
+          payment: metaTx.txRecord.payment,
+        },
+        params: metaTx.params,
+        data: metaTx.data,
+      },
+    });
+    const signer = await recoverAddress({ hash: digest, signature: metaTx.signature }).catch(
+      () => zeroAddress,
+    );
+    const valid =
+      isAddressEqual(from, relayer) &&
+      metaTx.params.chainId === BigInt(this.chainId) &&
+      isAddressEqual(metaTx.params.handlerContract, to) &&
+      metaTx.params.nonce === account.signerNonce &&
+      isAddressEqual(metaTx.params.signer, account.owner) &&
+      isAddressEqual(signer, account.owner) &&
+      metaTx.params.deadline > BigInt(Math.floor(Date.now() / 1000));
+    this.sent.push({
+      relayerNonce,
+      kind: "setup",
+      account: to,
+      step,
+      signerNonce: metaTx.params.nonce,
+      succeeded: valid,
+    });
+    if (!valid) {
+      return { status: false, logs: [] };
+    }
+    account.signerNonce += 1n;
+    const innerSucceeded =
+      !this.failingInnerCalls.delete(step) &&
+      (step === 3 ? account.configured.has(1) && account.configured.has(2) : true);
+    if (innerSucceeded && step !== 3) {
+      account.configured.add(step);
+    } else if (innerSucceeded) {
+      account.allowance = maxUint256;
+    }
+    return {
+      status: true,
+      logs: [
+        {
+          address: to,
+          topics: encodeEventTopics({
+            abi: accountAbi,
+            eventName: "TransactionEvent",
+            args: {
+              txId: account.signerNonce,
+              functionHash: "0x00000000",
+              requester: account.owner,
+            },
+          }).filter((topic): topic is Hex => typeof topic === "string"),
+          data: encodeAbiParameters(
+            [{ type: "uint8" }, { type: "address" }, { type: "bytes32" }, { type: "bytes32" }],
+            [
+              innerSucceeded ? 5 : 6,
+              metaTx.txRecord.params.target,
+              metaTx.txRecord.params.operationType,
+              `0x${"00".repeat(32)}`,
+            ],
+          ),
+        },
+      ],
+    };
+  }
+
+  #receipt(hash: string) {
+    const receipt = this.#receipts.get(hex(hash));
+    if (!receipt) {
+      return null;
+    }
+    return {
+      transactionHash: hash,
+      transactionIndex: "0x0",
+      blockHash: keccak256(hex(hash)),
+      blockNumber: toHex(1000),
+      from: relayer,
+      to: null,
+      cumulativeGasUsed: "0x1",
+      gasUsed: "0x1",
+      effectiveGasPrice: "0x1",
+      contractAddress: null,
+      logs: receipt.logs.map((log, index) => ({
+        ...log,
+        logIndex: toHex(index),
+        blockHash: keccak256(hex(hash)),
+        blockNumber: toHex(1000),
+        transactionHash: hash,
+        transactionIndex: "0x0",
+        removed: false,
+      })),
+      logsBloom: `0x${"00".repeat(256)}`,
+      status: receipt.status ? "0x1" : "0x0",
+      type: "0x2",
+    };
+  }
+}
+
+function hex(value: string): Hex {
+  if (!/^0x[0-9a-fA-F]*$/.test(value)) {
+    throw new RpcError(`${value} is not hex`);
+  }
+  return `0x${value.slice(2)}`;
+}
+
+export function fakeChains(): Record<number, FakeChain> {
+  const chains = Object.fromEntries(
+    Object.keys(testnetRpcUrls).map((chainId) => [chainId, new FakeChain(Number(chainId))]),
+  );
+  const byUrl = new Map(
+    Object.entries(testnetRpcUrls).map(([chainId, url]) => [url, chains[chainId]]),
+  );
+  const previous = globalThis.fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const chain = byUrl.get(request.url);
+    if (!chain) {
+      return previous(input, init);
+    }
+    const { id, method, params } = rpcRequest.parse(await request.json());
+    try {
+      return Response.json({ jsonrpc: "2.0", id, result: await chain.handle(method, params) });
+    } catch (error) {
+      if (!(error instanceof RpcError)) {
+        throw error;
+      }
+      return Response.json({
+        jsonrpc: "2.0",
+        id,
+        error: { code: -32_000, message: error.message },
+      });
+    }
+  });
+  return chains;
+}

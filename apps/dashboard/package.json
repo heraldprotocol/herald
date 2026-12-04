@@ -12,6 +12,7 @@
   "dependencies": {
     "@base-ui/react": "catalog:",
     "@fontsource-variable/geist": "catalog:",
+    "@hrld/core": "workspace:*",
     "@marsidev/react-turnstile": "catalog:",
     "@rainbow-me/rainbowkit": "catalog:",
     "@tanstack/react-query": "catalog:",

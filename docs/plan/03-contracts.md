@@ -79,6 +79,15 @@ Step 3 approves the Operator contract (`OPERATOR_ADDRESS`). Steps 1 and 2 don't 
   | 2, role batch  | `0x4114b84721d9f8348b21ee2faac8285ed8732eb134651a853dbfd25b1906bcb6` | 1,202,133  |
   | 3, `approve`   | `0x84bd30719af0b4d9a73ce0137b49f41eda571db67e32e96ecb53b4effa9174aa` | 468,952    |
 
+- **The Relayer's own run** ([#13](https://github.com/heraldprotocol/herald/issues/13)), against a local Relayer Worker with the spike key: a fresh Signer `0x845bf2aF2416d2687230939F9253011197836A60` created Agent index 0, Receiving Address `0x35C32bb2997845EC5Da9d5f9a6152B7C57Aca84a`. A Payment of 1 USDC landed before the deploy ([`0x3b9a…b5ee`](https://sepolia.basescan.org/tx/0x3b9a68e6f5de4e8913019ad9370298a3539a1217b6f098d9987c97e772c1b5ee)) and was in the account afterwards. The status went from "not deployed" to "set up", and the Operator contract holds the maximum USDC allowance:
+
+  | Step           | Transaction                                                          | Gas        |
+  | -------------- | -------------------------------------------------------------------- | ---------- |
+  | Account deploy | `0xd56c88320dd477912a2385814eaca1240d2d0b9b90a4495dea73dee0497dca6a` | 16,090,111 |
+  | 1, guard batch | `0xb73862a878209c108a7193e0c212fb6bca7f180b942d1cf05b33121b3dea8d6a` | 1,243,133  |
+  | 2, role batch  | `0x0027e72b6a64f972eb8654eaaf985abe660fc5a2760a543115c0f3f59a455f91` | 1,201,701  |
+  | 3, `approve`   | `0xb22599cb704c2de38e68bdd927dfae74ae831ed922edc9f54269ca4476b808ce` | 468,508    |
+
 - An Agent that moves to a new Operator version signs one more `requestAndApproveExecution` for the new spender on each chain.
 
 ## The Operator contract

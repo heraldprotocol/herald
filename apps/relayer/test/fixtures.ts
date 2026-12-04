@@ -123,3 +123,41 @@ export async function checkName(cookie: string, label: string): Promise<Response
 export function newLabel(): string {
   return `agent-${crypto.randomUUID().slice(0, 8)}`;
 }
+
+export async function chainSetups(cookie: string, agentId: string): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/chains`, { headers: { cookie } });
+}
+
+export async function deployOn(
+  cookie: string,
+  agentId: string,
+  chainId: number,
+): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/chains/${chainId}/deploy`, {
+    method: "POST",
+    headers: { cookie },
+  });
+}
+
+export async function requestSetup(
+  cookie: string,
+  agentId: string,
+  chainId: number,
+): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/chains/${chainId}/setup`, {
+    headers: { cookie },
+  });
+}
+
+export async function submitSetup(
+  cookie: string,
+  agentId: string,
+  chainId: number,
+  body: { nonce: string; deadline: string; signatures: Array<string> },
+): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/chains/${chainId}/setup`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify(body),
+  });
+}

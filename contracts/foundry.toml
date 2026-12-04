@@ -12,6 +12,7 @@ fs_permissions = [
   { access = "read", path = "../packages/core/tests/fixtures/withdrawals" },
   { access = "read", path = "../packages/core/tests/fixtures/ens-gateway" },
   { access = "read", path = "../packages/core/tests/fixtures/receiving-addresses" },
+  { access = "read", path = "../packages/core/tests/fixtures/account-setup" },
 ]
 
 [rpc_endpoints]

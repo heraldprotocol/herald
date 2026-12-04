@@ -37,7 +37,7 @@ AGENT_INDEX=1 vpx script/run-transfer.ts                                       #
 
 Both TypeScript scripts are spike scripts for one test Signer, using `AGENT_INDEX` (default 0). `setup-account.ts` approves `OPERATOR_ADDRESS`. Agent index 0 of the test Signer approved a placeholder before the Operator contract existed, so the live `TRANSFER` uses index 1. `run-transfer.ts` signs the Approval with a wallet client set to Ethereum mainnet and pays the Signer's own wallet.
 
-The Withdrawal digest tests read the shared fixtures in `packages/core/tests/fixtures/withdrawals/`, which the TypeScript tests in `@hrld/core` also check.
+The Withdrawal digest tests read the shared fixtures in `packages/core/tests/fixtures/withdrawals/`, which the TypeScript tests in `@hrld/core` also check. `AccountSetupMessages.t.sol` reads `packages/core/tests/fixtures/account-setup/`: on the Base Sepolia fork, the account must compute the same 3 setup digests as `@hrld/core`, and the Relayer's calldata from `@hrld/core` must set the account up.
 
 ## The offchain resolver
 

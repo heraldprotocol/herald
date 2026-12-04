@@ -4,6 +4,7 @@ export {
   type Network,
   type Token,
   chains,
+  enabledChains,
   enabledEnvironments,
   findChain,
 } from "./lib/environments.ts";

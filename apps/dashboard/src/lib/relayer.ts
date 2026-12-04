@@ -1,4 +1,6 @@
 import { Result, TaggedError } from "better-result";
+import { isAddress } from "viem";
+import type { Address, Hex } from "viem";
 import { z } from "zod";
 
 const provider = z.object({ id: z.string(), signer: z.string() });
@@ -154,6 +156,92 @@ export async function createAgent(input: {
     agentResponse,
   );
   return reply.map((body) => body.agent);
+}
+
+const chainStatus = z.enum(["not_deployed", "deployed", "set_up", "unavailable"]);
+
+export type ChainStatus = z.infer<typeof chainStatus>;
+
+const chainSetup = z.object({
+  chainId: z.number(),
+  name: z.string(),
+  environment: z.string(),
+  status: chainStatus,
+});
+
+export type ChainSetup = z.infer<typeof chainSetup>;
+
+const address = z.custom<Address>((value) => typeof value === "string" && isAddress(value));
+
+const setupRequestResponse = z.object({
+  chain: chainSetup,
+  setup: z.object({
+    chainId: z.number(),
+    account: address,
+    signer: address,
+    stablecoin: address,
+    operator: address,
+    nonce: z.string().regex(/^\d+$/).transform(BigInt),
+    deadline: z.string().regex(/^\d+$/).transform(BigInt),
+    steps: z.array(z.union([z.literal(1), z.literal(2), z.literal(3)])),
+  }),
+});
+
+export type SetupRequest = z.infer<typeof setupRequestResponse>;
+
+export async function fetchChainSetups(
+  agentId: string,
+): Promise<Result<Array<ChainSetup>, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/chains`,
+    { method: "GET" },
+    z.object({ chains: z.array(chainSetup) }),
+  );
+  return reply.map((body) => body.chains);
+}
+
+export async function deployReceivingAddress(
+  agentId: string,
+  chainId: number,
+): Promise<Result<ChainSetup, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/chains/${chainId}/deploy`,
+    { method: "POST" },
+    z.object({ chain: chainSetup }),
+  );
+  return reply.map((body) => body.chain);
+}
+
+export async function requestSetup(
+  agentId: string,
+  chainId: number,
+): Promise<Result<SetupRequest, RelayerError>> {
+  return call(
+    `/agents/${encodeURIComponent(agentId)}/chains/${chainId}/setup`,
+    { method: "GET" },
+    setupRequestResponse,
+  );
+}
+
+export async function submitSetup(
+  agentId: string,
+  chainId: number,
+  signed: { nonce: bigint; deadline: bigint; signatures: Array<Hex> },
+): Promise<Result<ChainSetup, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/chains/${chainId}/setup`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        nonce: signed.nonce.toString(),
+        deadline: signed.deadline.toString(),
+        signatures: signed.signatures,
+      }),
+    },
+    z.object({ chain: chainSetup }),
+  );
+  return reply.map((body) => body.chain);
 }
 
 const payment = z.object({
