@@ -27,7 +27,7 @@ Settle each Payment on the Buyer's chain, and combine the funds later in one Wit
 1. The Provider connects its EVM wallet. That wallet is its Signer.
 2. The Signer signs a signup message.
 3. The Provider picks an Agent name, for example `agent001`.
-4. The platform computes the Agent's Receiving Address, writes `agent001.xhrld.eth` to ENS with that address for every supported chain, and issues an API key.
+4. The platform computes the Agent's Receiving Address, issues `agent001.xhrld.eth`, which resolves through ENS to that address for every supported chain, and issues an API key.
 
 Nothing is deployed on any chain yet, and the Provider pays nothing. Details: [02-accounts-signers.md](./02-accounts-signers.md).
 
@@ -88,7 +88,6 @@ Every route comes from the Uniswap Trading API. Cross-chain routes bridge throug
 | Cost                                                                 | Paid by     |
 | -------------------------------------------------------------------- | ----------- |
 | Gas to settle each Payment                                           | Facilitator |
-| Writing each Agent's ENS records on Ethereum                         | Relayer     |
 | Deploying a Receiving Address on a chain, the first time it's needed | Relayer     |
 | Submitting the one-time setup on each chain                          | Relayer     |
 | Gas for every Transfer of a Withdrawal                               | Relayer     |

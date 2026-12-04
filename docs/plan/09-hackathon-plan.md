@@ -36,7 +36,7 @@ Each step ends with something that works on its own.
 
    This is the riskiest step, so do it first.
 
-2. **ENSv2.** Register `xhrld.eth` on Sepolia and mainnet, write one Agent's records, and resolve them per chain with viem.
+2. **ENS.** Register `xhrld.eth` on Sepolia and mainnet, deploy the offchain resolver and set it on `xhrld.eth`, serve one Agent from the Relayer's gateway, and resolve it per chain with viem.
 3. **Signup and dashboard shell.** Connect a wallet, sign up, create an Agent, and show its name and Receiving Address.
 4. **Facilitator and SDK.** `/supported`, `/verify` and `/settle` on the testnet chains, plus `accepts()` and `createFacilitator()`. The example API takes Payments from Base Sepolia, Arbitrum Sepolia and Arc testnet.
 5. **Direct Withdrawals.** Account setup, the Approval, and the Operator contract's `TRANSFER`. Scenario 1 works end to end on testnet.
@@ -64,7 +64,8 @@ If time runs out, cut from the bottom. Keep step 2 (ENS), steps 5 and 6 (Bloxcha
 | Cross-chain Withdrawals can't be tested on testnet             | Late surprises on mainnet                              | Run scenario 3 on mainnet with $5 early in step 7                                                                                                                         |
 | Uniswap API won't quote tiny amounts, or gas exceeds a $1 swap | Scenario 2 looks bad                                   | Demo with $5                                                                                                                                                              |
 | Thin liquidity on Arc, Robinhood or Monad                      | Swaps there quote badly                                | Withdraw into Base or Arbitrum in the demo                                                                                                                                |
-| ENSv2 write API is new                                         | Agent creation slips                                   | Do step 2 early. Fall back to the offchain-resolver approach in [integrations/ens.md](./integrations/ens.md) if writes block                                              |
+| ENSv2's Universal Resolver doesn't follow our wildcard lookup  | Agent names don't resolve                              | Do step 2 early on Sepolia. If the wildcard fails, register each Agent as a subname pointing at the same resolver, which costs gas per Agent again                        |
+| Offchain names score lower with ENS prize judges               | Miss the ENS prize                                     | Re-read the ENS prize text on day one. If it wants onchain records, the measured cost is about $0.16 per Agent ([integrations/ens.md](./integrations/ens.md#costs))       |
 | Unaudited contracts on mainnet                                 | Funds at risk                                          | Demo amounts only, banner on mainnet                                                                                                                                      |
 | Prize rules change                                             | Wrong focus                                            | Re-read the rules on day one                                                                                                                                              |
 

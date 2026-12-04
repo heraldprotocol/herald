@@ -24,13 +24,13 @@ A Provider can create up to 3 Agents. Each one is a separate seller with its own
 
 1. The Provider picks a name. The platform checks it against the [name rules](./integrations/ens.md#name-rules).
 2. The platform computes the Agent's Receiving Address from the Signer's wallet and the Agent's number (0, 1 or 2). The address is the same on every chain ([03-contracts.md](./03-contracts.md#the-factory)).
-3. The Relayer writes `<name>.xhrld.eth` to ENS, with that address recorded for every chain in the Environment ([integrations/ens.md](./integrations/ens.md)).
+3. The Relayer stores the Agent. From then on `<name>.xhrld.eth` resolves to that address for every chain in the Environment, through the Relayer's ENS gateway ([integrations/ens.md](./integrations/ens.md)).
 
 The Agent can take Payments right away. No account is deployed on any chain yet.
 
 Agent names never change and are never reused. A rename would silently break every `accepts()` call that uses the old name.
 
-Agent creation costs the platform Ethereum gas for the ENS records, so it's limited to 3 Agents per Provider and rate limited. See [integrations/cloudflare.md](./integrations/cloudflare.md).
+Agent creation sends no transaction, but names are first come, first served and never reused, so it's limited to 3 Agents per Provider and rate limited to stop squatting. See [integrations/cloudflare.md](./integrations/cloudflare.md).
 
 ## Setting up a Receiving Address on a chain
 

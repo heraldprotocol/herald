@@ -26,7 +26,7 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 | File                                                       | What it covers                                                                        |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | [integrations/bloxchain.md](./integrations/bloxchain.md)   | Bloxchain accounts: roles, meta-transactions, limits, addresses, audit status         |
-| [integrations/ens.md](./integrations/ens.md)               | ENSv2: `xhrld.eth`, Agent name records per chain, name rules                          |
+| [integrations/ens.md](./integrations/ens.md)               | ENSv2: `xhrld.eth`, the CCIP-Read gateway, records per chain, name rules              |
 | [integrations/uniswap.md](./integrations/uniswap.md)       | Trading API: swaps, cross-chain routes, swapping from a contract, terms, prize notes  |
 | [integrations/x402.md](./integrations/x402.md)             | Schemes, default tokens per chain, `/supported`, how stock servers check facilitators |
 | [integrations/cloudflare.md](./integrations/cloudflare.md) | Workers, Durable Objects, D1, Turnstile, rate limiting                                |
@@ -38,10 +38,10 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 | [adr/0001](../adr/0001-receiving-addresses-are-bloxchain-accounts.md)  | Receiving Addresses are Bloxchain accounts deployed by our own factory, lazily per chain       |
 | [adr/0002](../adr/0002-accepts-filtered-by-facilitator.md)             | `accepts()` looks up the Agent by name and lists only what the Provider's facilitators support |
 | [adr/0003](../adr/0003-one-approval-per-withdrawal-via-operator.md)    | One Approval per Withdrawal, carried out by our Operator contract                              |
-| [adr/0004](../adr/0004-agent-names-on-ensv2.md)                        | Agent names are onchain ENSv2 records under `xhrld.eth`                                        |
 | [adr/0005](../adr/0005-workers-configured-with-cf.md)                  | Workers are configured with `cf` and `cloudflare.config.ts`, not Wrangler                      |
 | [adr/0006](../adr/0006-worker-tests-run-in-the-workers-runtime.md)     | Worker tests run in the Workers runtime under `vp test`                                        |
 | [adr/0007](../adr/0007-deep-modules-enforced-by-dependency-cruiser.md) | Package boundaries are enforced by dependency-cruiser                                          |
+| [adr/0008](../adr/0008-agent-names-resolve-through-ccip-read.md)       | Agent names resolve through our own CCIP-Read gateway                                          |
 
 ## Decided at a glance
 
@@ -54,7 +54,7 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 - **Schemes:** `exact` by default, `upto` where a facilitator supports it.
 - **Withdrawals:** one Approval, a single EIP-712 signature valid for 30 minutes on every chain it touches. Each source chain bridges to the Agent's own address on the destination chain, then one final transfer or swap pays the recipient. Our Operator contract checks the signature, the recipient and the minimum price onchain.
 - **Routes:** Uniswap Trading API only, for direct transfers, swaps and cross-chain bridges (Across underneath).
-- **Gas:** the Facilitator pays for Payments. The Relayer pays for ENS records, account deploys, account setup and Withdrawals.
+- **Gas:** the Facilitator pays for Payments. The Relayer pays for account deploys, account setup and Withdrawals. Agent names cost no gas.
 - **Revenue:** none for the hackathon. Uniswap's `integratorFees` is the lever for later.
 - **Limits:** $1 minimum per Transfer, 10 Withdrawals per Agent per day, one Transfer per chain, 3 Agents per Provider, Agent creation behind Turnstile and rate limits.
 - **Stack:** TypeScript and Vite+. Hono on Cloudflare Workers, Durable Objects, D1 with Drizzle, TanStack Start with shadcn/ui, Foundry for the factory and the Operator contract, viem and `@bloxchain/sdk`.
