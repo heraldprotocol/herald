@@ -3,10 +3,12 @@ import type { Token } from "@hrld/core/environments";
 import {
   buildWithdrawal,
   TransferKind,
+  transferKind,
+  transferKindName,
   withdrawalToJson,
   withdrawalTypedData,
 } from "@hrld/core/withdrawals";
-import type { Withdrawal, WithdrawalJson } from "@hrld/core/withdrawals";
+import type { TransferKindName, Withdrawal, WithdrawalJson } from "@hrld/core/withdrawals";
 import { agents, transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
@@ -46,7 +48,7 @@ export type WithdrawalView = {
   status: WithdrawalStatus;
   transfersEnded: number;
   operator: Address;
-  approval: WithdrawalJson;
+  message: WithdrawalJson;
   createdAt: string;
   approvedAt: string | null;
   endedAt: string | null;
@@ -58,7 +60,7 @@ export type TransferView = {
   chainId: number;
   chainName: string | null;
   explorer: string | null;
-  kind: keyof typeof TransferKind;
+  kind: TransferKindName;
   token: Token | { address: string };
   maxAmount: string;
   status: TransferStatus;
@@ -255,15 +257,11 @@ export async function approveWithdrawal(
   return Result.gen(async function* () {
     const row = yield* Result.await(ownedWithdrawal(deps.db, provider, agentId, withdrawalId));
     const now = deps.now();
-    const nowSeconds = Math.floor(now.getTime() / 1000);
-    if (
-      row.status === "expired" ||
-      (row.status === "awaiting_approval" && nowSeconds > row.deadline)
-    ) {
-      return Result.err(new WithdrawalExpiredError());
+    if (row.status === "expired" || pastDeadline(row, now)) {
+      return Result.err(new WithdrawalExpiredError({ withdrawalId: row.id }));
     }
     if (row.status !== "awaiting_approval") {
-      return Result.err(new AlreadyApprovedError());
+      return Result.err(new AlreadyApprovedError({ withdrawalId: row.id }));
     }
     const transferRows = yield* Result.await(readTransfers(deps.db, [row.id]));
     const signer = getAddress(provider.signer);
@@ -286,12 +284,16 @@ export async function approveWithdrawal(
       ),
     );
     if (approved.length === 0) {
-      return Result.err(new AlreadyApprovedError());
+      return Result.err(new AlreadyApprovedError({ withdrawalId: row.id }));
     }
     const view = yield* Result.await(loadWithdrawal(deps, provider, agentId, withdrawalId));
     await wakeRun(deps.env, row.id, now.getTime());
     return Result.ok(view);
   });
+}
+
+export function pastDeadline(row: WithdrawalRow, now: Date): boolean {
+  return row.status === "awaiting_approval" && Math.floor(now.getTime() / 1000) > row.deadline;
 }
 
 export function withdrawalOf(row: WithdrawalRow, transferRows: Array<TransferRow>): Withdrawal {
@@ -329,28 +331,18 @@ export async function readTransfers(
 }
 
 async function wakeRun(env: Env, withdrawalId: string, at: number): Promise<void> {
-  const woken = await Result.tryPromise(() => wakeWithdrawalRun(env, withdrawalId, at));
+  const woken = await wakeWithdrawalRun(env, withdrawalId, at);
   if (woken.isErr()) {
-    console.error(`Couldn't wake the run of Withdrawal ${withdrawalId}.`, woken.error);
+    console.error(woken.error.message, woken.error.cause);
   }
 }
 
 function kindOf(value: number): TransferKind {
-  const kinds: ReadonlyArray<TransferKind> = Object.values(TransferKind);
-  const known = kinds.find((kind) => kind === value);
+  const known = transferKind(value);
   if (known === undefined) {
     throw new Error(`Transfer kind ${value} in D1 isn't a known kind.`);
   }
   return known;
-}
-
-function kindName(value: number): keyof typeof TransferKind {
-  const names: Array<keyof typeof TransferKind> = ["BRIDGE", "TRANSFER", "SWAP"];
-  const name = names.find((candidate) => TransferKind[candidate] === value);
-  if (name === undefined) {
-    throw new Error(`Transfer kind ${value} in D1 isn't a known kind.`);
-  }
-  return name;
 }
 
 async function ownedWithdrawal(
@@ -454,9 +446,7 @@ async function storeWithdrawal(
 }
 
 function present(row: WithdrawalRow, transferRows: Array<TransferRow>, now: Date): WithdrawalView {
-  const expired =
-    row.status === "awaiting_approval" && Math.floor(now.getTime() / 1000) > row.deadline;
-  const status = expired ? "expired" : row.status;
+  const status = pastDeadline(row, now) ? "expired" : row.status;
   const ended = status === "completed" || status === "failed";
   return {
     id: row.id,
@@ -466,7 +456,7 @@ function present(row: WithdrawalRow, transferRows: Array<TransferRow>, now: Date
       (transfer) => transfer.status === "delivered" || (ended && transfer.status === "failed"),
     ).length,
     operator: getAddress(row.operator),
-    approval: withdrawalToJson(withdrawalOf(row, transferRows)),
+    message: withdrawalToJson(withdrawalOf(row, transferRows)),
     createdAt: row.createdAt.toISOString(),
     approvedAt: row.approvedAt?.toISOString() ?? null,
     endedAt: row.endedAt?.toISOString() ?? null,
@@ -485,7 +475,7 @@ function presentTransfer(transfer: TransferRow): TransferView {
     chainId: transfer.chainId,
     chainName: found?.chain.name ?? null,
     explorer: found?.chain.explorer ?? null,
-    kind: kindName(transfer.kind),
+    kind: transferKindName(kindOf(transfer.kind)),
     token,
     maxAmount: transfer.maxAmount,
     status: transfer.status,

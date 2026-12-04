@@ -31,8 +31,9 @@ type WithdrawalBody = {
     id: string;
     status: string;
     transfersEnded: number;
+    endedAt: string | null;
     operator: `0x${string}`;
-    approval: WithdrawalJson;
+    message: WithdrawalJson;
     transfers: Array<{
       status: string;
       attempts: number;
@@ -137,7 +138,7 @@ describe("building a Withdrawal", () => {
       status: "awaiting_approval",
       transfersEnded: 0,
       operator,
-      approval: {
+      message: {
         account: agent.receivingAddress,
         nonce: expect.stringMatching(/^\d+$/),
         deadline: "1796553000",
@@ -182,7 +183,7 @@ describe("building a Withdrawal", () => {
       await buildWithdrawal(cookie, agent.id, directWithdrawal(recipient))
     ).json();
 
-    expect(first.withdrawal.approval.nonce).not.toBe(second.withdrawal.approval.nonce);
+    expect(first.withdrawal.message.nonce).not.toBe(second.withdrawal.message.nonce);
   });
 });
 
@@ -337,7 +338,7 @@ async function built(cookie: string, agentId: string, recipient: string) {
 
 async function sign(wallet: PrivateKeyAccount, withdrawal: WithdrawalBody["withdrawal"]) {
   return wallet.signTypedData(
-    withdrawalTypedData(withdrawalJson.parse(withdrawal.approval), withdrawal.operator),
+    withdrawalTypedData(withdrawalJson.parse(withdrawal.message), withdrawal.operator),
   );
 }
 
@@ -480,6 +481,66 @@ describe("approving a Withdrawal", () => {
     expect(chain.balanceOf(recipient)).toBe(0n);
   });
 
+  test("retries a Transfer the Operator contract refuses, and delivers once funds arrive", async () => {
+    const { cookie, agent, wallet, chain } = await fundedAgent(1_500_000n);
+    const recipient = newWallet().address;
+    const withdrawal = await built(cookie, agent.id, recipient);
+    chain.setBalance(agent.receivingAddress, 0n);
+
+    await approveWithdrawal(cookie, agent.id, withdrawal.id, await sign(wallet, withdrawal));
+
+    const refused = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.transfers[0]?.status === "failed",
+    );
+    expect(refused.status).toBe("processing");
+    expect(refused.transfers[0]?.error).toMatch(/^The Operator contract refused the Transfer: /);
+    expect(chain.runs).toEqual([]);
+    chain.fund(agent.receivingAddress, 1_200_000n);
+    const completed = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.status === "completed",
+    );
+    expect(completed.transfers).toEqual([
+      expect.objectContaining({ status: "delivered", attempts: 2, amount: "1200000" }),
+    ]);
+    expect(chain.balanceOf(recipient)).toBe(1_200_000n);
+  });
+
+  test("fails a Transfer whose transaction never confirms after the deadline", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { cookie, agent, wallet, chain } = await fundedAgent();
+    const withdrawal = await built(cookie, agent.id, newWallet().address);
+    chain.holdReceipts = true;
+    await approveWithdrawal(cookie, agent.id, withdrawal.id, await sign(wallet, withdrawal));
+    await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+
+    vi.setSystemTime(new Date("2026-12-06T10:32:01Z"));
+    const ended = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.status === "failed",
+    );
+
+    expect(ended.transfers).toEqual([
+      expect.objectContaining({
+        status: "failed",
+        error: "The transaction never confirmed before the deadline.",
+      }),
+    ]);
+  });
+
   test("expires 30 minutes after it was built when nobody approves it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
@@ -492,10 +553,11 @@ describe("approving a Withdrawal", () => {
       cookie,
       agent.id,
       withdrawal.id,
-      (seen) => seen.status === "expired",
+      (seen) => seen.endedAt !== null,
     );
     const approval = await approveWithdrawal(cookie, agent.id, withdrawal.id, signature);
 
+    expect(expired).toMatchObject({ status: "expired", endedAt: "2026-12-06T10:30:01.000Z" });
     expect(expired.transfers).toEqual([expect.objectContaining({ status: "pending" })]);
     expect(approval.status).toBe(410);
     expect(await approval.json()).toMatchObject({ error: { code: "withdrawal_expired" } });
@@ -542,7 +604,7 @@ describe("approving a Withdrawal", () => {
     const withdrawal = await built(cookie, agent.id, newWallet().address);
     const tampered = {
       ...withdrawal,
-      approval: { ...withdrawal.approval, recipient: newWallet().address },
+      message: { ...withdrawal.message, recipient: newWallet().address },
     };
 
     const response = await approveWithdrawal(

@@ -62,9 +62,9 @@ export type SetupError =
   | TransactionFailedError
   | DatabaseError;
 
-export type OwnedAgent = { signer: Address; agentNumber: number; account: Address };
+type OwnedAgent = { signer: Address; agentNumber: number; account: Address };
 
-export type Target = { agent: OwnedAgent; chain: EnabledChain; client: PublicClient };
+type Target = { agent: OwnedAgent; chain: EnabledChain; client: PublicClient };
 
 const setupLifetimeSeconds = 60n * 60n;
 

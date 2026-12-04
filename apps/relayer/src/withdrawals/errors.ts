@@ -62,10 +62,12 @@ export class WithdrawalNotFoundError extends TaggedError("WithdrawalNotFoundErro
 }
 
 export class WithdrawalExpiredError extends TaggedError("WithdrawalExpiredError")<{
+  withdrawalId: string;
   message: string;
 }> {
-  constructor() {
+  constructor(args: { withdrawalId: string }) {
     super({
+      ...args,
       message:
         "This Withdrawal expired 30 minutes after it was built, so it can't be approved. Nothing moved. Build a new one.",
     });
@@ -73,10 +75,11 @@ export class WithdrawalExpiredError extends TaggedError("WithdrawalExpiredError"
 }
 
 export class AlreadyApprovedError extends TaggedError("AlreadyApprovedError")<{
+  withdrawalId: string;
   message: string;
 }> {
-  constructor() {
-    super({ message: "This Withdrawal is already approved. Nothing changed." });
+  constructor(args: { withdrawalId: string }) {
+    super({ ...args, message: "This Withdrawal is already approved. Nothing changed." });
   }
 }
 
@@ -88,6 +91,42 @@ export class WrongApprovalSignerError extends TaggedError("WrongApprovalSignerEr
     super({
       ...args,
       message: `The Approval isn't a signature by your Signer, ${args.signer}, over this Withdrawal. Nothing moved. Sign it with your Signer.`,
+    });
+  }
+}
+
+export class RunNotSentError extends TaggedError("RunNotSentError")<{
+  chainId: number;
+  reason: string;
+  message: string;
+}> {
+  constructor(args: { chainId: number; reason: string }) {
+    super({
+      ...args,
+      message: `The Relayer couldn't send run on chain ${args.chainId}: ${args.reason}`,
+    });
+  }
+}
+
+export class RunRefusedError extends TaggedError("RunRefusedError")<{
+  chainId: number;
+  reason: string;
+  message: string;
+}> {
+  constructor(args: { chainId: number; reason: string }) {
+    super({ ...args, message: `The Operator contract refused the Transfer: ${args.reason}` });
+  }
+}
+
+export class WithdrawalRunUnavailableError extends TaggedError("WithdrawalRunUnavailableError")<{
+  withdrawalId: string;
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { withdrawalId: string; cause: unknown }) {
+    super({
+      ...args,
+      message: `The Durable Object that runs Withdrawal ${args.withdrawalId} couldn't be woken.`,
     });
   }
 }

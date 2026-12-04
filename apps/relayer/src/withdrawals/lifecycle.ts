@@ -9,7 +9,8 @@ import { chainClient, findEnabledChain, relayerAccount } from "../chains/clients
 import { sendAsRelayer } from "../chains/relayer-chain.ts";
 import { database, query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
-import { readTransfers, withdrawalOf } from "./withdrawals.ts";
+import { RunNotSentError, RunRefusedError } from "./errors.ts";
+import { pastDeadline, readTransfers, withdrawalOf } from "./withdrawals.ts";
 import type { TransferRow, WithdrawalRow } from "./withdrawals.ts";
 
 const receiptPollMs = 2000;
@@ -20,7 +21,7 @@ const longestRetryMs = 60_000;
 
 const confirmationMarginSeconds = 120;
 
-type Step = { next: number | undefined; ended: boolean; delivered: boolean };
+type TransferProgress = { next: number | undefined; ended: boolean; delivered: boolean };
 
 export async function advanceWithdrawal(
   env: Env,
@@ -37,33 +38,34 @@ export async function advanceWithdrawal(
     if (!row) {
       return Result.ok(undefined);
     }
-    const nowSeconds = Math.floor(now.getTime() / 1000);
-    if (row.status === "awaiting_approval") {
-      if (nowSeconds <= row.deadline) {
-        return Result.ok((row.deadline + 1) * 1000);
-      }
+    if (pastDeadline(row, now)) {
       yield* Result.await(endWithdrawal(db, row.id, "awaiting_approval", "expired", now));
       return Result.ok(undefined);
+    }
+    if (row.status === "awaiting_approval") {
+      return Result.ok((row.deadline + 1) * 1000);
     }
     if (row.status !== "processing" || row.signature === null || !isHex(row.signature)) {
       return Result.ok(undefined);
     }
     const transferRows = yield* Result.await(readTransfers(db, [row.id]));
     const withdrawal = withdrawalOf(row, transferRows);
-    const steps: Array<Step> = [];
+    const progress: Array<TransferProgress> = [];
     for (const transfer of transferRows) {
-      steps.push(
+      progress.push(
         yield* Result.await(
           advanceTransfer(env, db, { row, withdrawal, signature: row.signature, transfer, now }),
         ),
       );
     }
-    if (steps.every((step) => step.ended)) {
-      const status = steps.every((step) => step.delivered) ? "completed" : "failed";
+    if (progress.every((transfer) => transfer.ended)) {
+      const status = progress.every((transfer) => transfer.delivered) ? "completed" : "failed";
       yield* Result.await(endWithdrawal(db, row.id, "processing", status, now));
       return Result.ok(undefined);
     }
-    const wakes = steps.flatMap((step) => (step.next === undefined ? [] : [step.next]));
+    const wakes = progress.flatMap((transfer) =>
+      transfer.next === undefined ? [] : [transfer.next],
+    );
     return Result.ok(wakes.length === 0 ? undefined : Math.min(...wakes));
   });
 }
@@ -84,7 +86,7 @@ async function advanceTransfer(
     transfer: TransferRow;
     now: Date;
   },
-): Promise<Result<Step, DatabaseError>> {
+): Promise<Result<TransferProgress, DatabaseError>> {
   const nowSeconds = Math.floor(now.getTime() / 1000);
   const nowMs = now.getTime();
   const operator = getAddress(row.operator);
@@ -148,7 +150,11 @@ async function advanceTransfer(
   const attempts = transfer.attempts + 1;
   if (sent.isErr()) {
     return (
-      await updateTransfer(db, transfer, { status: "failed", attempts, lastError: sent.error })
+      await updateTransfer(db, transfer, {
+        status: "failed",
+        attempts,
+        lastError: sent.error.message,
+      })
     ).map(() => ({ next: retryAt(nowMs, attempts, row.deadline), ended: false, delivered: false }));
   }
   return (
@@ -165,17 +171,17 @@ async function advanceTransfer(
 async function submitRun(
   env: Env,
   { chainId, operator, data }: { chainId: number; operator: Address; data: Hex },
-): Promise<Result<Hex, string>> {
+): Promise<Result<Hex, RunNotSentError | RunRefusedError>> {
   const chain = findEnabledChain(env, chainId);
   const client = chain && chainClient(env, chain);
   if (!client) {
-    return Result.err(`No RPC is configured for chain ${chainId}.`);
+    return Result.err(new RunNotSentError({ chainId, reason: "no RPC is configured for it" }));
   }
   const estimate = await Result.tryPromise(() =>
     client.estimateGas({ account: relayerAccount(env).address, to: operator, data }),
   );
   if (estimate.isErr()) {
-    return Result.err(`The Operator contract refused the Transfer: ${reason(estimate.error)}`);
+    return Result.err(new RunRefusedError({ chainId, reason: reason(estimate.error) }));
   }
   const sent = await sendAsRelayer(env, {
     chainId,
@@ -183,7 +189,7 @@ async function submitRun(
     data,
     gas: (estimate.value * 5n) / 4n,
   });
-  return sent.mapError((error) => error.message);
+  return sent.mapError((error) => new RunNotSentError({ chainId, reason: error.reason }));
 }
 
 function reason(error: unknown): string {

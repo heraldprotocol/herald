@@ -1,5 +1,5 @@
 import { predictReceivingAddress } from "@hrld/core/receiving-addresses";
-import { hashWithdrawal, operatorAbi, TransferKind } from "@hrld/core/withdrawals";
+import { hashWithdrawal, operatorAbi, TransferKind, transferKind } from "@hrld/core/withdrawals";
 import {
   decodeFunctionData,
   encodeAbiParameters,
@@ -193,6 +193,10 @@ export class FakeChain {
 
   fund(account: Address, amount: bigint): void {
     this.#balances.set(getAddress(account), this.balanceOf(account) + amount);
+  }
+
+  setBalance(account: Address, amount: bigint): void {
+    this.#balances.set(getAddress(account), amount);
   }
 
   balanceOf(account: Address): bigint {
@@ -634,8 +638,7 @@ export class FakeChain {
 }
 
 function kindOf(value: number): TransferKind {
-  const kinds: Array<TransferKind> = Object.values(TransferKind);
-  return kinds.find((kind) => kind === value) ?? TransferKind.BRIDGE;
+  return transferKind(value) ?? TransferKind.BRIDGE;
 }
 
 function hex(value: string): Hex {

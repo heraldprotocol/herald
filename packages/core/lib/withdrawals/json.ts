@@ -1,8 +1,8 @@
 import { getAddress, isAddress } from "viem";
 import type { Address } from "viem";
 import { z } from "zod";
-import { TransferKind } from "./withdrawal.ts";
-import type { Withdrawal } from "./withdrawal.ts";
+import { transferKind } from "./withdrawal.ts";
+import type { TransferKind, Withdrawal } from "./withdrawal.ts";
 
 const uint = z
   .string()
@@ -14,13 +14,11 @@ const address = z
   .refine((value) => isAddress(value, { strict: false }), "Expected an address")
   .transform((value): Address => getAddress(value));
 
-const kinds: ReadonlyArray<TransferKind> = Object.values(TransferKind);
-
 const kind = z
   .number()
   .int()
   .transform((value, context): TransferKind => {
-    const known = kinds.find((candidate) => candidate === value);
+    const known = transferKind(value);
     if (known === undefined) {
       context.addIssue({ code: "custom", message: `Unknown Transfer kind ${value}` });
       return z.NEVER;

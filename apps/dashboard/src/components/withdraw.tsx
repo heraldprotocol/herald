@@ -87,7 +87,7 @@ export function Withdraw({ agent, signer }: { agent: Agent; signer: string }) {
         </CardTitle>
         <CardDescription>
           Move the Agent’s balance on one chain to any address on that chain. Your Signer approves
-          it with one signature, on whatever network your wallet is on. Herald pays the gas.
+          it with one signature, whichever chain your wallet is on. Herald pays the gas.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -174,7 +174,7 @@ function WithdrawForm({
       const signature = yield* Result.await(
         Result.tryPromise({
           try: () =>
-            signTypedDataAsync(withdrawalTypedData(withdrawal.approval, withdrawal.operator)),
+            signTypedDataAsync(withdrawalTypedData(withdrawal.message, withdrawal.operator)),
           catch: (cause) => new ApprovalDeclinedError({ cause }),
         }),
       );
@@ -298,7 +298,7 @@ function Review({
   onApprove: () => void;
   onCancel: () => void;
 }) {
-  const deadline = new Date(Number(withdrawal.approval.deadline) * 1000);
+  const deadline = new Date(Number(withdrawal.message.deadline) * 1000);
   return (
     <div className="flex flex-col gap-4">
       <Table>
@@ -315,13 +315,13 @@ function Review({
           <TableRow>
             <TableCell>To</TableCell>
             <TableCell className="text-right font-mono break-all">
-              {withdrawal.approval.recipient}
+              {withdrawal.message.recipient}
             </TableCell>
           </TableRow>
           <TableRow>
             <TableCell>From</TableCell>
             <TableCell className="text-right font-mono break-all">
-              {withdrawal.approval.account}
+              {withdrawal.message.account}
             </TableCell>
           </TableRow>
           <TableRow>

@@ -327,7 +327,7 @@ const withdrawal = z.object({
   status: withdrawalStatus,
   transfersEnded: z.number(),
   operator: address,
-  approval: withdrawalJson,
+  message: withdrawalJson,
   createdAt: z.string(),
   approvedAt: z.string().nullable(),
   endedAt: z.string().nullable(),
