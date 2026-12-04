@@ -40,7 +40,7 @@ dependency-cruiser parses with swc, because it cannot read TypeScript 7.0's API 
 
 Tests import Vitest from `vite-plus/test` and never use `as`. Partial fixtures use `@total-typescript/shoehorn` (`fromPartial`, `fromAny`), which lint forbids outside test files.
 
-One package's fixtures are read from outside it: the Foundry tests in `contracts/` read `packages/core/tests/fixtures/withdrawals/`, so the Solidity and TypeScript Withdrawal encodings must reproduce the same digests. Core owns the encoding, so it owns the fixtures. Foundry reads them through `fs_permissions` in `contracts/foundry.toml`, which dependency-cruiser doesn't see. Don't import them from another package.
+One package's fixtures are read from outside it: the Foundry tests in `contracts/` read `packages/core/tests/fixtures/withdrawals/`, `ens-gateway/` and `receiving-addresses/`, so the Solidity and TypeScript code must agree on Withdrawal digests, gateway signatures and predicted Receiving Addresses. Core owns the encoding, so it owns the fixtures. Foundry reads them through `fs_permissions` in `contracts/foundry.toml`, which dependency-cruiser doesn't see. Don't import them from another package.
 
 ### Worker integration tests
 

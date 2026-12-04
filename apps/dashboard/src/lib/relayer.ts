@@ -99,3 +99,59 @@ export async function signOut(): Promise<Result<void, RelayerError>> {
   const reply = await call("/session", { method: "DELETE" }, z.unknown());
   return reply.map(() => undefined);
 }
+
+const agent = z.object({
+  id: z.string(),
+  label: z.string(),
+  name: z.string(),
+  receivingAddress: z.string(),
+});
+
+export type Agent = z.infer<typeof agent>;
+
+const agentsResponse = z.object({ agents: z.array(agent) });
+
+const agentResponse = z.object({ agent });
+
+const nameCheckResponse = z.discriminatedUnion("available", [
+  z.object({ available: z.literal(true), label: z.string(), name: z.string() }),
+  z.object({
+    available: z.literal(false),
+    label: z.string(),
+    error: z.object({ code: z.string(), message: z.string() }),
+  }),
+]);
+
+export type NameCheck = z.infer<typeof nameCheckResponse>;
+
+export async function fetchAgents(): Promise<Result<Array<Agent>, RelayerError>> {
+  const reply = await call("/agents", { method: "GET" }, agentsResponse);
+  return reply.map((body) => body.agents);
+}
+
+export async function checkAgentName(
+  label: string,
+  signal: AbortSignal,
+): Promise<Result<NameCheck, RelayerError>> {
+  return call(
+    `/agents/names/${encodeURIComponent(label)}`,
+    { method: "GET", signal },
+    nameCheckResponse,
+  );
+}
+
+export async function createAgent(input: {
+  label: string;
+  turnstileToken: string;
+}): Promise<Result<Agent, RelayerError>> {
+  const reply = await call(
+    "/agents",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    agentResponse,
+  );
+  return reply.map((body) => body.agent);
+}

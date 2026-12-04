@@ -1,0 +1,36 @@
+{
+  "source": "ReceivingAddressFactory.predict, called on Base Sepolia",
+  "factory": "0x7FEd8668A3Af9abE2039C111A25f69dfdE1dE392",
+  "cases": [
+    {
+      "signer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "agentNumber": 0,
+      "receivingAddress": "0x57d6AaDe4e468E247070fD17aE4393EE1a1f2EfE"
+    },
+    {
+      "signer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "agentNumber": 1,
+      "receivingAddress": "0x47eDa89772DcB40FF378385182BE60742ae394F9"
+    },
+    {
+      "signer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "agentNumber": 2,
+      "receivingAddress": "0x85F87013aEeE326Cb2F4dd78eef3607166C19b60"
+    },
+    {
+      "signer": "0x000000000000000000000000000000000000dEaD",
+      "agentNumber": 0,
+      "receivingAddress": "0x3D4B795C8152357921d9E3B097d2926C6CBA5dd1"
+    },
+    {
+      "signer": "0x000000000000000000000000000000000000dEaD",
+      "agentNumber": 1,
+      "receivingAddress": "0xC2CBEe7e59cBb125f9bD758266630d7d0437B266"
+    },
+    {
+      "signer": "0x000000000000000000000000000000000000dEaD",
+      "agentNumber": 2,
+      "receivingAddress": "0x238B409E229720829f198105Bc8dc590811cB5BD"
+    }
+  ]
+}

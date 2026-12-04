@@ -11,6 +11,7 @@ cbor_metadata = false
 fs_permissions = [
   { access = "read", path = "../packages/core/tests/fixtures/withdrawals" },
   { access = "read", path = "../packages/core/tests/fixtures/ens-gateway" },
+  { access = "read", path = "../packages/core/tests/fixtures/receiving-addresses" },
 ]
 
 [rpc_endpoints]

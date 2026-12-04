@@ -10,11 +10,10 @@ import type { Hex } from "viem";
 import { z } from "zod";
 import { database } from "../database.ts";
 import type { DatabaseError } from "../database.ts";
+import { sessionCookie } from "./cookie.ts";
 import type { NotSignedInError } from "./errors.ts";
 import { currentProvider, endSession, issueNonce, sessionLifetimeMs, signIn } from "./sessions.ts";
 import type { SignInError } from "./sessions.ts";
-
-const sessionCookie = "herald_session";
 
 const signInBody = z.object({
   message: z.string().min(1).max(4096),

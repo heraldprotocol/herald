@@ -15,6 +15,13 @@
       "when": 1796404082583,
       "tag": "0001_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796407164572,
+      "tag": "0002_limits",
+      "breakpoints": true
     }
   ]
 }
