@@ -54,53 +54,33 @@ const accountAbi = parseAbi([
   "function guardConfigBatchRequestAndApprove(MetaTransaction metaTx) returns (uint256)",
   "function roleConfigBatchRequestAndApprove(MetaTransaction metaTx) returns (uint256)",
   "function requestAndApproveExecution(MetaTransaction metaTx) returns (uint256)",
+  "struct FunctionPermission { bytes4 functionSelector; uint16 grantedActionsBitmap; bytes4[] handlerForSelectors; }",
   "function getSignerNonce(address signer) view returns (uint256)",
+  "function getFunctionWhitelistTargets(bytes4 functionSelector) view returns (address[])",
+  "function getActiveRolePermissions(bytes32 roleHash) view returns (FunctionPermission[])",
   "event TransactionEvent(uint256 indexed txId, bytes4 indexed functionHash, uint8 status, address indexed requester, address target, bytes32 operationType, bytes32 resultHash)",
 ]);
 
-const metaTransactionTypes = {
-  MetaTransaction: [
-    { name: "txRecord", type: "MetaTxRecord" },
-    { name: "params", type: "MetaTxParams" },
-    { name: "data", type: "bytes" },
-  ],
-  MetaTxRecord: [
-    { name: "txId", type: "uint256" },
-    { name: "params", type: "TxParams" },
-    { name: "payment", type: "PaymentDetails" },
-  ],
-  TxParams: [
-    { name: "requester", type: "address" },
-    { name: "target", type: "address" },
-    { name: "value", type: "uint256" },
-    { name: "gasLimit", type: "uint256" },
-    { name: "operationType", type: "bytes32" },
-    { name: "executionSelector", type: "bytes4" },
-    { name: "executionParams", type: "bytes" },
-  ],
-  MetaTxParams: [
-    { name: "chainId", type: "uint256" },
-    { name: "nonce", type: "uint256" },
-    { name: "handlerContract", type: "address" },
-    { name: "handlerSelector", type: "bytes4" },
-    { name: "action", type: "uint8" },
-    { name: "deadline", type: "uint256" },
-    { name: "maxGasPrice", type: "uint256" },
-    { name: "signer", type: "address" },
-  ],
-  PaymentDetails: [
-    { name: "recipient", type: "address" },
-    { name: "nativeTokenAmount", type: "uint256" },
-    { name: "erc20TokenAddress", type: "address" },
-    { name: "erc20TokenAmount", type: "uint256" },
-  ],
-} as const;
+const approveSelector: Hex = "0x095ea7b3";
 
-const handlerSteps = {
-  guardConfigBatchRequestAndApprove: 1,
-  roleConfigBatchRequestAndApprove: 2,
-  requestAndApproveExecution: 3,
-} as const;
+const ownerRole = keccak256(toHex("OWNER_ROLE"));
+
+const broadcasterRole = keccak256(toHex("BROADCASTER_ROLE"));
+
+type Step = 1 | 2 | 3;
+
+function handlerStep(handler: string): Step | undefined {
+  switch (handler) {
+    case "guardConfigBatchRequestAndApprove":
+      return 1;
+    case "roleConfigBatchRequestAndApprove":
+      return 2;
+    case "requestAndApproveExecution":
+      return 3;
+    default:
+      return undefined;
+  }
+}
 
 type Account = {
   owner: Address;
@@ -113,7 +93,7 @@ export type SentTransaction = {
   relayerNonce: number;
   kind: "deploy" | "setup";
   account: Address;
-  step?: 1 | 2 | 3;
+  step?: Step;
   signerNonce?: bigint;
   succeeded: boolean;
 };
@@ -141,6 +121,7 @@ export class FakeChain {
   readonly sent: Array<SentTransaction> = [];
   readonly rejectedNonces: Array<number> = [];
   readonly firstRelayerNonce: number;
+  readonly failingInnerCalls = new Set<Step>();
   #accounts = new Map<Address, Account>();
   #receipts = new Map<Hex, Receipt>();
 
@@ -240,15 +221,50 @@ export class FakeChain {
     if (!account) {
       return "0x";
     }
-    const { functionName, args } = decodeFunctionData({ abi: accountAbi, data: hex(data) });
-    if (functionName !== "getSignerNonce") {
-      throw new RpcError(`The fake account doesn't support calling ${functionName}.`);
-    }
     if (!from || !isAddressEqual(getAddress(from), relayer)) {
       throw new RpcError("execution reverted: NoPermission");
     }
-    const nonce = isAddressEqual(args[0], account.owner) ? account.signerNonce : 0n;
-    return encodeAbiParameters([{ type: "uint256" }], [nonce]);
+    const call = decodeFunctionData({ abi: accountAbi, data: hex(data) });
+    switch (call.functionName) {
+      case "getSignerNonce": {
+        const nonce = isAddressEqual(call.args[0], account.owner) ? account.signerNonce : 0n;
+        return encodeAbiParameters([{ type: "uint256" }], [nonce]);
+      }
+      case "getFunctionWhitelistTargets": {
+        const targets =
+          account.configured.has(1) && call.args[0] === approveSelector ? [this.stablecoin] : [];
+        return encodeAbiParameters([{ type: "address[]" }], [targets]);
+      }
+      case "getActiveRolePermissions": {
+        const bitmap =
+          call.args[0] === ownerRole ? 1 << 3 : call.args[0] === broadcasterRole ? 1 << 6 : 0;
+        const permissions =
+          account.configured.has(2) && bitmap !== 0
+            ? [
+                {
+                  functionSelector: approveSelector,
+                  grantedActionsBitmap: bitmap,
+                  handlerForSelectors: [approveSelector],
+                },
+              ]
+            : [];
+        return encodeAbiParameters(
+          [
+            {
+              type: "tuple[]",
+              components: [
+                { name: "functionSelector", type: "bytes4" },
+                { name: "grantedActionsBitmap", type: "uint16" },
+                { name: "handlerForSelectors", type: "bytes4[]" },
+              ],
+            },
+          ],
+          [permissions],
+        );
+      }
+      default:
+        throw new RpcError(`The fake account doesn't support calling ${call.functionName}.`);
+    }
   }
 
   async #sendRaw(raw: string): Promise<Hex> {
@@ -301,15 +317,57 @@ export class FakeChain {
   ): Promise<Receipt> {
     const account = this.#accounts.get(to);
     const decoded = decodeFunctionData({ abi: accountAbi, data });
-    if (!account || decoded.functionName === "getSignerNonce") {
+    const step = handlerStep(decoded.functionName);
+    if (
+      !account ||
+      step === undefined ||
+      (decoded.functionName !== "guardConfigBatchRequestAndApprove" &&
+        decoded.functionName !== "roleConfigBatchRequestAndApprove" &&
+        decoded.functionName !== "requestAndApproveExecution")
+    ) {
       this.sent.push({ relayerNonce, kind: "setup", account: to, succeeded: false });
       return { status: false, logs: [] };
     }
-    const step = handlerSteps[decoded.functionName];
     const [metaTx] = decoded.args;
     const digest = hashTypedData({
       domain: { name: "Bloxchain", version: "1.1.0", chainId: this.chainId, verifyingContract: to },
-      types: metaTransactionTypes,
+      types: {
+        MetaTransaction: [
+          { name: "txRecord", type: "MetaTxRecord" },
+          { name: "params", type: "MetaTxParams" },
+          { name: "data", type: "bytes" },
+        ],
+        MetaTxRecord: [
+          { name: "txId", type: "uint256" },
+          { name: "params", type: "TxParams" },
+          { name: "payment", type: "PaymentDetails" },
+        ],
+        TxParams: [
+          { name: "requester", type: "address" },
+          { name: "target", type: "address" },
+          { name: "value", type: "uint256" },
+          { name: "gasLimit", type: "uint256" },
+          { name: "operationType", type: "bytes32" },
+          { name: "executionSelector", type: "bytes4" },
+          { name: "executionParams", type: "bytes" },
+        ],
+        MetaTxParams: [
+          { name: "chainId", type: "uint256" },
+          { name: "nonce", type: "uint256" },
+          { name: "handlerContract", type: "address" },
+          { name: "handlerSelector", type: "bytes4" },
+          { name: "action", type: "uint8" },
+          { name: "deadline", type: "uint256" },
+          { name: "maxGasPrice", type: "uint256" },
+          { name: "signer", type: "address" },
+        ],
+        PaymentDetails: [
+          { name: "recipient", type: "address" },
+          { name: "nativeTokenAmount", type: "uint256" },
+          { name: "erc20TokenAddress", type: "address" },
+          { name: "erc20TokenAmount", type: "uint256" },
+        ],
+      },
       primaryType: "MetaTransaction",
       message: {
         txRecord: {
@@ -345,8 +403,9 @@ export class FakeChain {
     }
     account.signerNonce += 1n;
     const innerSucceeded =
-      step === 3 ? account.configured.has(1) && account.configured.has(2) : true;
-    if (step !== 3) {
+      !this.failingInnerCalls.delete(step) &&
+      (step === 3 ? account.configured.has(1) && account.configured.has(2) : true);
+    if (innerSucceeded && step !== 3) {
       account.configured.add(step);
     } else if (innerSucceeded) {
       account.allowance = maxUint256;

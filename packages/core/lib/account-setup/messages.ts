@@ -25,23 +25,24 @@ export type AccountSetup = {
   operator: Address;
   nonce: bigint;
   deadline: bigint;
+  steps: ReadonlyArray<SetupStep>;
 };
 
 export type SetupSubmission = { step: SetupStep; to: Address; data: Hex; gas: bigint };
 
 const bloxchainVersion = "1.1.0";
 
-const signMetaRequestAndApprove = 3;
+export const signMetaRequestAndApprove = 3;
 
-const executeMetaRequestAndApprove = 6;
+export const executeMetaRequestAndApprove = 6;
 
 const approveSignature = "approve(address,uint256)";
 
-const approveSelector = toFunctionSelector(approveSignature);
+export const approveSelector = toFunctionSelector(approveSignature);
 
-const ownerRole = keccak256(toHex("OWNER_ROLE"));
+export const ownerRole = keccak256(toHex("OWNER_ROLE"));
 
-const broadcasterRole = keccak256(toHex("BROADCASTER_ROLE"));
+export const broadcasterRole = keccak256(toHex("BROADCASTER_ROLE"));
 
 const actionsParameters = parseAbiParameters("(uint8 actionType, bytes data)[]");
 
@@ -117,7 +118,7 @@ const noPayment = {
   erc20TokenAmount: 0n,
 };
 
-function bit(action: number): number {
+export function bit(action: number): number {
   return 1 << action;
 }
 
@@ -189,12 +190,6 @@ function call(step: SetupStep, setup: AccountSetup): Call {
   }
 }
 
-const allSteps: ReadonlyArray<SetupStep> = [1, 2, 3];
-
-export function remainingSetupSteps(signerNonce: bigint): Array<SetupStep> {
-  return allSteps.slice(signerNonce >= 2n ? 2 : Number(signerNonce));
-}
-
 function handlerSelector(handler: Handler["name"]): Hex {
   const item = handlersAbi.find(
     (entry): entry is Handler => entry.type === "function" && entry.name === handler,
@@ -256,7 +251,7 @@ export type SetupMessage = {
 };
 
 export function setupMessages(setup: AccountSetup): Array<SetupMessage> {
-  return remainingSetupSteps(setup.nonce).map((step, index) => {
+  return setup.steps.map((step, index) => {
     const nonce = setup.nonce + BigInt(index);
     return { step, nonce, typedData: typedData(setup, step, nonce) };
   });

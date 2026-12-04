@@ -83,7 +83,10 @@ function fail(c: Context, error: SetupError) {
     error._tag === "ChainUnavailableError" ||
     error._tag === "TransactionFailedError"
   ) {
-    console.error(error.message, "reason" in error ? error.reason : error.cause);
+    console.error(
+      error.message,
+      "failure" in error ? `${error.failure}: ${error.detail}` : error.cause,
+    );
   }
   const { status, code, message } = present(error);
   return c.json({ error: { code, message } }, status);

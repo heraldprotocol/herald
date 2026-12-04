@@ -44,7 +44,7 @@ const setupBody = z.object({
     operator: address,
     nonce: z.string(),
     deadline: z.string(),
-    steps: z.array(z.number()),
+    steps: z.array(z.union([z.literal(1), z.literal(2), z.literal(3)])),
   }),
 });
 
@@ -134,6 +134,24 @@ describe("deploying the account on a chain", () => {
   });
 });
 
+describe("deploying the same account twice at once", () => {
+  test("deploys it once and reports it deployed to both requests", async () => {
+    fakeTurnstile();
+    const chains = fakeChains();
+    const { cookie, agent } = await newAgent();
+
+    const responses = await Promise.all([
+      deployOn(cookie, agent.id, baseSepolia),
+      deployOn(cookie, agent.id, baseSepolia),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    const deploys = chains[baseSepolia].sent.filter((sent) => sent.succeeded);
+    expect(deploys).toHaveLength(1);
+    expect(await statusOn(cookie, agent.id, baseSepolia)).toBe("deployed");
+  });
+});
+
 describe("setting up the account on a chain", () => {
   test("the Signer's 3 messages are submitted in nonce order and leave the Operator the stablecoin allowance", async () => {
     fakeTurnstile();
@@ -200,6 +218,36 @@ describe("setting up the account on a chain", () => {
       transactions: [],
     });
     expect(chains[baseSepolia].sent).toEqual([]);
+  });
+
+  test("after an inner call failed, asks again for the steps that didn't take effect", async () => {
+    fakeTurnstile();
+    const chains = fakeChains();
+    const chain = chains[baseSepolia];
+    const { cookie, agent, wallet } = await newAgent();
+    await deployOn(cookie, agent.id, baseSepolia);
+    chain.failingInnerCalls.add(1);
+    const failed = await submitSetup(
+      cookie,
+      agent.id,
+      baseSepolia,
+      await signSetup(cookie, agent.id, baseSepolia, wallet),
+    );
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toMatchObject({ error: { code: "transaction_failed" } });
+
+    const retry = setupBody.parse(await (await requestSetup(cookie, agent.id, baseSepolia)).json());
+    const response = await submitSetup(
+      cookie,
+      agent.id,
+      baseSepolia,
+      await signSetup(cookie, agent.id, baseSepolia, wallet),
+    );
+
+    expect(retry.setup).toMatchObject({ nonce: "1", steps: [1, 2, 3] });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ chain: { status: "set_up" } });
+    expect(chain.allowance(getAddress(agent.receivingAddress))).toBe(maxUint256);
   });
 
   test("refuses messages signed by a wallet other than the Agent's Signer and submits nothing", async () => {

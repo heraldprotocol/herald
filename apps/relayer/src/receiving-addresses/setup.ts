@@ -1,13 +1,13 @@
 import {
   checkSetupSignatures,
   deploySubmission,
-  remainingSetupSteps,
-  setupStatus,
+  readAccountSetup,
   setupStepCompleted,
   setupSubmissions,
 } from "@hrld/core/account-setup";
 import type {
   AccountSetup,
+  AccountSetupState,
   SetupSignatureError,
   SetupStatus,
   SetupStep,
@@ -16,7 +16,7 @@ import { enabledChains } from "@hrld/core/environments";
 import { agents } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, eq } from "drizzle-orm";
-import { erc20Abi, getAddress, parseAbi } from "viem";
+import { getAddress } from "viem";
 import type { Address, Hex, PublicClient } from "viem";
 import { chainClient, findEnabledChain, relayerAccount } from "../chains/clients.ts";
 import type { EnabledChain } from "../chains/clients.ts";
@@ -34,6 +34,7 @@ import {
   SetupDeadlineError,
   TransactionFailedError,
 } from "./errors.ts";
+import type { TransactionFailure } from "./errors.ts";
 
 export type SetupDeps = { db: Database; env: Env; now: () => Date };
 
@@ -44,7 +45,7 @@ export type ChainSetup = {
   status: SetupStatus | "unavailable";
 };
 
-export type SetupRequest = Omit<AccountSetup, "nonce" | "deadline"> & {
+export type SetupRequest = Omit<AccountSetup, "nonce" | "deadline" | "steps"> & {
   nonce: string;
   deadline: string;
   steps: Array<SetupStep>;
@@ -63,8 +64,6 @@ export type SetupError =
 
 type OwnedAgent = { signer: Address; agentNumber: number; account: Address };
 
-type AccountState = { deployed: boolean; allowance: bigint; nonce: bigint };
-
 type Target = { agent: OwnedAgent; chain: EnabledChain; client: PublicClient };
 
 const setupLifetimeSeconds = 60n * 60n;
@@ -74,8 +73,6 @@ const deadlineMarginSeconds = 60n;
 const confirmationTimeoutMs = 90_000;
 
 const confirmationPollMs = 1000;
-
-const accountAbi = parseAbi(["function getSignerNonce(address signer) view returns (uint256)"]);
 
 export async function listChainSetups(
   deps: SetupDeps,
@@ -90,7 +87,7 @@ export async function listChainSetups(
         const state = client
           ? await readAccount(deps.env, { agent, chain, client })
           : Result.err(new ChainUnavailableError({ chainName: chain.name, cause: "no RPC" }));
-        return present(chain, state.isOk() ? setupStatus(state.value) : "unavailable");
+        return present(chain, state.isOk() ? state.value.status : "unavailable");
       }),
     );
     return Result.ok(setups);
@@ -106,22 +103,26 @@ export async function deployAccount(
   return Result.gen(async function* () {
     const target = yield* Result.await(resolveTarget(deps, provider, agentId, chainId));
     const before = yield* Result.await(readAccount(deps.env, target));
-    if (before.deployed) {
-      return Result.ok({ chain: present(target.chain, setupStatus(before)), transaction: null });
+    if (before.status !== "not_deployed") {
+      return Result.ok({ chain: present(target.chain, before.status), transaction: null });
     }
-    const transaction = yield* Result.await(
-      submit(deps.env, target, "deploy the Receiving Address", {
-        chainId: target.chain.chainId,
-        ...deploySubmission({
-          factory: getAddress(deps.env.FACTORY_ADDRESS),
-          signer: target.agent.signer,
-          agentNumber: target.agent.agentNumber,
-          gas: target.chain.deployGas,
-        }),
+    const deployed = await submit(deps.env, target, "deploy the Receiving Address", {
+      chainId: target.chain.chainId,
+      ...deploySubmission({
+        factory: getAddress(deps.env.FACTORY_ADDRESS),
+        signer: target.agent.signer,
+        agentNumber: target.agent.agentNumber,
+        gas: target.chain.deployGas,
       }),
-    );
+    });
     const after = yield* Result.await(readAccount(deps.env, target));
-    return Result.ok({ chain: present(target.chain, setupStatus(after)), transaction });
+    if (deployed.isErr() && after.status === "not_deployed") {
+      return Result.err(deployed.error);
+    }
+    return Result.ok({
+      chain: present(target.chain, after.status),
+      transaction: deployed.isOk() ? deployed.value : null,
+    });
   });
 }
 
@@ -134,23 +135,17 @@ export async function requestSetup(
   return Result.gen(async function* () {
     const target = yield* Result.await(resolveTarget(deps, provider, agentId, chainId));
     const state = yield* Result.await(readAccount(deps.env, target));
-    if (!state.deployed) {
+    if (state.status === "not_deployed") {
       return Result.err(new NotDeployedError({ chainName: target.chain.name }));
     }
-    const status = setupStatus(state);
-    const setup = accountSetup(
-      deps.env,
-      target,
-      state.nonce,
-      nowSeconds(deps) + setupLifetimeSeconds,
-    );
+    const setup = accountSetup(deps.env, target, state, nowSeconds(deps) + setupLifetimeSeconds);
     return Result.ok({
-      chain: present(target.chain, status),
+      chain: present(target.chain, state.status),
       setup: {
         ...setup,
         nonce: setup.nonce.toString(),
         deadline: setup.deadline.toString(),
-        steps: status === "set_up" ? [] : remainingSetupSteps(state.nonce),
+        steps: [...setup.steps],
       },
     });
   });
@@ -166,10 +161,10 @@ export async function submitSetup(
   return Result.gen(async function* () {
     const target = yield* Result.await(resolveTarget(deps, provider, agentId, chainId));
     const state = yield* Result.await(readAccount(deps.env, target));
-    if (!state.deployed) {
+    if (state.status === "not_deployed") {
       return Result.err(new NotDeployedError({ chainName: target.chain.name }));
     }
-    if (setupStatus(state) === "set_up") {
+    if (state.status === "set_up") {
       return Result.ok({ chain: present(target.chain, "set_up"), transactions: [] });
     }
     if (state.nonce !== signed.nonce) {
@@ -182,7 +177,7 @@ export async function submitSetup(
     ) {
       return Result.err(new SetupDeadlineError());
     }
-    const setup = accountSetup(deps.env, target, signed.nonce, signed.deadline);
+    const setup = accountSetup(deps.env, target, state, signed.deadline);
     yield* Result.await(checkSetupSignatures(setup, signed.signatures));
     const transactions: Array<Hex> = [];
     for (const submission of setupSubmissions(setup, signed.signatures)) {
@@ -198,7 +193,7 @@ export async function submitSetup(
       transactions.push(hash);
     }
     const after = yield* Result.await(readAccount(deps.env, target));
-    return Result.ok({ chain: present(target.chain, setupStatus(after)), transactions });
+    return Result.ok({ chain: present(target.chain, after.status), transactions });
   });
 }
 
@@ -210,15 +205,21 @@ function nowSeconds(deps: SetupDeps): bigint {
   return BigInt(Math.floor(deps.now().getTime() / 1000));
 }
 
-function accountSetup(env: Env, target: Target, nonce: bigint, deadline: bigint): AccountSetup {
+function accountSetup(
+  env: Env,
+  target: Target,
+  state: AccountSetupState,
+  deadline: bigint,
+): AccountSetup {
   return {
     chainId: target.chain.chainId,
     account: target.agent.account,
     signer: target.agent.signer,
     stablecoin: target.chain.stablecoin,
     operator: getAddress(env.OPERATOR_ADDRESS),
-    nonce,
+    nonce: state.nonce,
     deadline,
+    steps: state.steps,
   };
 }
 
@@ -272,30 +273,16 @@ async function resolveTarget(
 async function readAccount(
   env: Env,
   { agent, chain, client }: Target,
-): Promise<Result<AccountState, ChainUnavailableError>> {
+): Promise<Result<AccountSetupState, ChainUnavailableError>> {
   return Result.tryPromise({
-    try: async () => {
-      const [code, allowance] = await Promise.all([
-        client.getCode({ address: agent.account }),
-        client.readContract({
-          address: chain.stablecoin,
-          abi: erc20Abi,
-          functionName: "allowance",
-          args: [agent.account, getAddress(env.OPERATOR_ADDRESS)],
-        }),
-      ]);
-      const deployed = code !== undefined && code !== "0x";
-      const nonce = deployed
-        ? await client.readContract({
-            address: agent.account,
-            abi: accountAbi,
-            functionName: "getSignerNonce",
-            args: [agent.signer],
-            account: relayerAccount(env).address,
-          })
-        : 0n;
-      return { deployed, allowance, nonce };
-    },
+    try: () =>
+      readAccountSetup(client, {
+        account: agent.account,
+        signer: agent.signer,
+        stablecoin: chain.stablecoin,
+        operator: getAddress(env.OPERATOR_ADDRESS),
+        reader: relayerAccount(env).address,
+      }),
     catch: (cause) => new ChainUnavailableError({ chainName: chain.name, cause }),
   });
 }
@@ -308,16 +295,21 @@ async function submit(
   account?: Address,
 ): Promise<Result<Hex, TransactionFailedError>> {
   const sent = await sendAsRelayer(env, transaction);
-  if (!sent.sent) {
+  if (sent.isErr()) {
     return Result.err(
-      new TransactionFailedError({ chainName: chain.name, action, reason: sent.reason }),
+      new TransactionFailedError({
+        chainName: chain.name,
+        action,
+        failure: "not_sent",
+        detail: sent.error.reason,
+      }),
     );
   }
-  const confirmed = await confirm(client, sent.hash, account);
-  return confirmed.isOk()
-    ? Result.ok(sent.hash)
+  const failure = await confirm(client, sent.value, account);
+  return failure === undefined
+    ? Result.ok(sent.value)
     : Result.err(
-        new TransactionFailedError({ chainName: chain.name, action, reason: confirmed.error }),
+        new TransactionFailedError({ chainName: chain.name, action, failure, detail: sent.value }),
       );
 }
 
@@ -325,20 +317,20 @@ async function confirm(
   client: PublicClient,
   hash: Hex,
   account: Address | undefined,
-): Promise<Result<void, string>> {
+): Promise<TransactionFailure | undefined> {
   const giveUpAt = Date.now() + confirmationTimeoutMs;
   while (Date.now() < giveUpAt) {
     const receipt = await Result.tryPromise(() => client.getTransactionReceipt({ hash }));
     if (receipt.isOk()) {
       if (receipt.value.status !== "success") {
-        return Result.err(`${hash} reverted`);
+        return "reverted";
       }
       if (account && !setupStepCompleted(receipt.value.logs, account)) {
-        return Result.err(`${hash} ran, but the account's inner call failed`);
+        return "inner_call_failed";
       }
-      return Result.ok(undefined);
+      return undefined;
     }
     await scheduler.wait(confirmationPollMs);
   }
-  return Result.err(`${hash} wasn't confirmed within ${confirmationTimeoutMs / 1000} seconds`);
+  return "unconfirmed";
 }

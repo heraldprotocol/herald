@@ -8,7 +8,7 @@ import {
   setupStepCompleted,
   setupSubmissions,
 } from "../account-setup.ts";
-import type { AccountSetup } from "../account-setup.ts";
+import type { AccountSetup, SetupStep } from "../account-setup.ts";
 import receipt from "./fixtures/account-setup/approve-receipt-base-sepolia.json" with { type: "json" };
 import fixture from "./fixtures/account-setup/messages.json" with { type: "json" };
 
@@ -21,7 +21,7 @@ function hex(value: string): Hex {
 
 const signer = privateKeyToAccount(keccak256(toHex("signer")));
 
-function setupAt(nonce: number): AccountSetup {
+function setupAt(nonce: number, steps: Array<SetupStep> = [1, 2, 3]): AccountSetup {
   return {
     chainId: fixture.chainId,
     account: getAddress(fixture.account),
@@ -30,6 +30,7 @@ function setupAt(nonce: number): AccountSetup {
     operator: getAddress(fixture.operator),
     nonce: BigInt(nonce),
     deadline: BigInt(fixture.deadline),
+    steps,
   };
 }
 
@@ -46,22 +47,28 @@ describe("setupMessages", () => {
     ).toEqual(fixture.messages.map(({ step, nonce, digest }) => ({ step, nonce, digest })));
   });
 
-  it.each([
-    [1, [2, 3]],
-    [2, [3]],
-    [5, [3]],
-  ])("after the Signer's nonce reaches %i, builds only steps %j", (nonce, steps) => {
-    const messages = setupMessages(setupAt(nonce));
+  it("continues an interrupted setup with the digests the account expects", () => {
+    const messages = setupMessages(setupAt(1, [2, 3]));
 
-    expect(messages.map(({ step }) => step)).toEqual(steps);
+    expect(
+      messages.map(({ step, nonce, typedData }) => ({
+        step,
+        nonce: nonce.toString(),
+        digest: hashTypedData(typedData),
+      })),
+    ).toEqual(
+      fixture.messages.slice(1).map(({ step, nonce, digest }) => ({ step, nonce, digest })),
+    );
   });
 
-  it("continues an interrupted setup with the digests the account expects", () => {
-    const messages = setupMessages(setupAt(1));
+  it("numbers the remaining steps from the Signer's current nonce", () => {
+    const messages = setupMessages(setupAt(4, [1, 2, 3]));
 
-    expect(messages.map(({ typedData }) => hashTypedData(typedData))).toEqual(
-      fixture.messages.slice(1).map(({ digest }) => digest),
-    );
+    expect(messages.map(({ step, nonce }) => [step, nonce])).toEqual([
+      [1, 4n],
+      [2, 5n],
+      [3, 6n],
+    ]);
   });
 });
 

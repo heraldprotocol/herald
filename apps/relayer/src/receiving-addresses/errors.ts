@@ -69,13 +69,21 @@ export class SetupDeadlineError extends TaggedError("SetupDeadlineError")<{
   }
 }
 
+export type TransactionFailure = "not_sent" | "reverted" | "inner_call_failed" | "unconfirmed";
+
 export class TransactionFailedError extends TaggedError("TransactionFailedError")<{
   chainName: string;
   action: string;
-  reason: string;
+  failure: TransactionFailure;
+  detail: string;
   message: string;
 }> {
-  constructor(args: { chainName: string; action: string; reason: string }) {
+  constructor(args: {
+    chainName: string;
+    action: string;
+    failure: TransactionFailure;
+    detail: string;
+  }) {
     super({
       ...args,
       message: `The Relayer's transaction to ${args.action} on ${args.chainName} failed. Retry. Steps that already went through are kept.`,

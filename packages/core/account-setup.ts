@@ -7,14 +7,14 @@ export {
   type SetupSubmission,
   WrongSetupSignerError,
   checkSetupSignatures,
-  remainingSetupSteps,
   setupMessages,
   setupSubmissions,
 } from "./lib/account-setup/messages.ts";
 export {
+  type AccountSetupState,
   type DeploySubmission,
   type SetupStatus,
   deploySubmission,
-  setupStatus,
-} from "./lib/account-setup/deploy.ts";
+  readAccountSetup,
+} from "./lib/account-setup/chain.ts";
 export { type Log, setupStepCompleted } from "./lib/account-setup/outcome.ts";

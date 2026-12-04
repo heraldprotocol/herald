@@ -28,10 +28,39 @@ const statusLabels: Record<ChainStatus, string> = {
   unavailable: "Unavailable",
 };
 
-class WalletError extends TaggedError("WalletError")<{ cause: unknown; message: string }> {}
+class NotTheSignerError extends TaggedError("NotTheSignerError")<{
+  signer: string;
+  message: string;
+}> {
+  constructor(args: { signer: string }) {
+    super({ ...args, message: `Connect your Signer, ${args.signer}, to sign the setup.` });
+  }
+}
 
-function wallet<T>(run: () => Promise<T>, message: string) {
-  return Result.tryPromise({ try: run, catch: (cause) => new WalletError({ cause, message }) });
+class NetworkSwitchDeclinedError extends TaggedError("NetworkSwitchDeclinedError")<{
+  chainName: string;
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { chainName: string; cause: unknown }) {
+    super({
+      ...args,
+      message: `The wallet didn’t switch to ${args.chainName}. Switch it and try again.`,
+    });
+  }
+}
+
+class SetupSignatureDeclinedError extends TaggedError("SetupSignatureDeclinedError")<{
+  step: number;
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { step: number; cause: unknown }) {
+    super({
+      ...args,
+      message: `The wallet didn’t sign setup message ${args.step} of 3. Try again.`,
+    });
+  }
 }
 
 export function ReceivingAddressSetup({ agentId }: { agentId: string }) {
@@ -96,29 +125,24 @@ function ChainRow({
         return Result.ok(undefined);
       }
       if (!address || !isAddressEqual(address, requested.setup.signer)) {
-        return Result.err(
-          new WalletError({
-            cause: address,
-            message: `Connect your Signer, ${requested.setup.signer}, to sign the setup.`,
-          }),
-        );
+        return Result.err(new NotTheSignerError({ signer: requested.setup.signer }));
       }
       setProgress(`Switching to ${chain.name}`);
       yield* Result.await(
-        wallet(
-          () => switchChainAsync({ chainId: walletChain.id }),
-          `The wallet didn’t switch to ${chain.name}. Switch it and try again.`,
-        ),
+        Result.tryPromise({
+          try: () => switchChainAsync({ chainId: walletChain.id }),
+          catch: (cause) => new NetworkSwitchDeclinedError({ chainName: chain.name, cause }),
+        }),
       );
       const signatures: Array<Hex> = [];
       for (const { step, typedData } of setupMessages(requested.setup)) {
         setProgress(`Sign message ${step} of 3`);
         signatures.push(
           yield* Result.await(
-            wallet(
-              () => signTypedDataAsync(typedData),
-              "The wallet didn’t sign the setup message. Try again.",
-            ),
+            Result.tryPromise({
+              try: () => signTypedDataAsync(typedData),
+              catch: (cause) => new SetupSignatureDeclinedError({ step, cause }),
+            }),
           ),
         );
       }

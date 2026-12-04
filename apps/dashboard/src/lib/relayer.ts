@@ -183,6 +183,7 @@ const setupRequestResponse = z.object({
     operator: address,
     nonce: z.string().regex(/^\d+$/).transform(BigInt),
     deadline: z.string().regex(/^\d+$/).transform(BigInt),
+    steps: z.array(z.union([z.literal(1), z.literal(2), z.literal(3)])),
   }),
 });
 
