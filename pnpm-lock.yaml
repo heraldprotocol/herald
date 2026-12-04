@@ -362,9 +362,6 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
-      shadcn:
-        specifier: 'catalog:'
-        version: 4.24.0(supports-color@10.2.2)
       tw-animate-css:
         specifier: 'catalog:'
         version: 1.4.0
@@ -399,6 +396,9 @@ importers:
       cf:
         specifier: 'catalog:'
         version: 1.0.0-rc.7(@types/node@26.6.11)(bufferutil@4.2.0)(utf-8-validate@5.0.10)
+      shadcn:
+        specifier: 'catalog:'
+        version: 4.24.0(supports-color@10.2.2)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5

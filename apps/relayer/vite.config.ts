@@ -1,8 +1,7 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { migrationsDir } from "@hrld/db/migrations";
 import { defineConfig } from "vite-plus";
-
-const migrationsDir = new URL("../../packages/db/migrations", import.meta.url).pathname;
 
 export default defineConfig(async () => ({
   plugins: [

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./schema": "./schema.ts"
+    "./schema": "./schema.ts",
+    "./migrations": "./migrations.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate"
