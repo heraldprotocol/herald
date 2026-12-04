@@ -141,6 +141,8 @@ The Universal Router and bridge (Across SpokePool) addresses differ per chain. T
 | ------------ | -------------------------------------------- | -------------------------------------------------------------------- | ------- |
 | Base Sepolia | `0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0` | `0xec707305ccf07351ac621c923497740005bcf77a5c02c694288b2ad1a8e74e18` | 722,395 |
 
+**Live run on Base Sepolia.** `contracts/script/run-transfer.ts` built a Withdrawal of 20 USDC from Agent index 1's Receiving Address `0x3FA8C6899a322feb654C150BbC98B6c94Eb24d88` to the test Signer's wallet. It signed the Approval with a wallet client set to Ethereum mainnet (chain 1), and the Relayer submitted `run` on Base Sepolia in `0xe5b41179f3a0cd92558923f69df7351f6ba1433d57d3c0b3fcac87333b50d3e1`, using 123,646 gas. The recipient received all 20 USDC, `TransferRan` was emitted, and the Operator contract held nothing afterwards.
+
 ## Security rules
 
 - **The Relayer can't move funds.** It holds the Broadcaster role, which only submits what the Signer signed. Without an Approval, the Operator contract pulls nothing.
