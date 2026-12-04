@@ -237,6 +237,9 @@ catalogs:
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
+    viem:
+      specifier: ^2.58.8
+      version: 2.58.8
     vite:
       specifier: npm:@voidzero-dev/vite-plus-core@8.4.0
       version: 8.4.0
@@ -401,6 +404,9 @@ importers:
       '@bloxchain/sdk':
         specifier: 2.0.2
         version: 2.0.2(viem@2.58.8(typescript@7.0.2)(zod@4.6.7))
+      '@hrld/core':
+        specifier: workspace:*
+        version: link:../packages/core
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -408,7 +414,7 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
       viem:
-        specifier: ^2.50.0
+        specifier: 'catalog:'
         version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
 
   packages/core:
@@ -416,6 +422,9 @@ importers:
       better-result:
         specifier: 'catalog:'
         version: 3.0.1
+      viem:
+        specifier: 'catalog:'
+        version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
       zod:
         specifier: 'catalog:'
         version: 4.6.7

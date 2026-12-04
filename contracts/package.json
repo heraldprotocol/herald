@@ -5,8 +5,9 @@
   "type": "module",
   "devDependencies": {
     "@bloxchain/sdk": "2.0.2",
+    "@hrld/core": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "viem": "^2.50.0"
+    "viem": "catalog:"
   }
 }

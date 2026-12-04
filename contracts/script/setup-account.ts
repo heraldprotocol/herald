@@ -44,7 +44,6 @@ import { baseSepolia as baseSepoliaChain } from "viem/chains";
 process.loadEnvFile(new URL("../.env", import.meta.url));
 
 const USDC = getAddress("0x036CbD53842c5426634e7929541eC2318f3dCF7e");
-const SPENDER = getAddress("0x000000000000000000000000000000000000dEaD");
 const GUARD_CONTROLLER_DEFINITIONS = getAddress("0xC3978841885f8C6f7B408B7264C63842d66D0b2C");
 const RUNTIME_RBAC_DEFINITIONS = getAddress("0xeBF95EA80E5A5576f49b1458bAbbe5694E01C895");
 const APPROVE_SIGNATURE = "approve(address,uint256)";
@@ -71,6 +70,7 @@ function log(line: string): void {
 const baseSepolia: Chain = baseSepoliaChain;
 const rpcUrl = env("BASE_SEPOLIA_RPC_URL");
 const factory = getAddress(env("FACTORY_ADDRESS"));
+const operator = getAddress(env("OPERATOR_ADDRESS"));
 const agentIndex = BigInt(process.env.AGENT_INDEX ?? "0");
 function privateKey(name: string): Hex {
   const value = env(name);
@@ -245,7 +245,7 @@ async function setUp(account: Address): Promise<void> {
       operationType: keccak256(toBytes("ERC20_APPROVE")),
       executionSelector: APPROVE_SELECTOR,
       executionParams: encodeAbiParameters(parseAbiParameters("address, uint256"), [
-        SPENDER,
+        operator,
         maxUint256,
       ]),
     },
@@ -262,7 +262,7 @@ function allowance(owner: Address): Promise<bigint> {
     address: USDC,
     abi: erc20Abi,
     functionName: "allowance",
-    args: [owner, SPENDER],
+    args: [owner, operator],
   });
 }
 
@@ -276,4 +276,4 @@ const allowanceAfterSetup = await allowance(account);
 if (allowanceAfterSetup !== maxUint256) {
   throw new Error(`allowance is ${allowanceAfterSetup}, expected the maximum`);
 }
-log(`allowance of ${SPENDER} on USDC is the maximum`);
+log(`allowance of ${operator} on USDC is the maximum`);
