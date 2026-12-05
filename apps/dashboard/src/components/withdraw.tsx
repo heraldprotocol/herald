@@ -1,14 +1,16 @@
+import { findChain } from "@hrld/core/environments";
 import { withdrawalTypedData } from "@hrld/core/withdrawals";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Result, TaggedError } from "better-result";
 import { ArrowUpRightIcon } from "lucide-react";
 import { useState } from "react";
-import { formatUnits, getAddress, isAddress, isAddressEqual } from "viem";
+import { formatUnits, getAddress, isAddress, isAddressEqual, zeroAddress } from "viem";
 import { useAccount, useSignTypedData } from "wagmi";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Empty,
   EmptyDescription,
@@ -40,6 +42,10 @@ import type { Agent, TransferStatus, WithdrawalStatus, WithdrawalView } from "@/
 const activeRefreshMs = 3000;
 
 const idleRefreshMs = 15_000;
+
+const uniswapTerms = "https://uniswap.org/terms-of-service";
+
+type TokenChoice = "stablecoin" | "native" | "other";
 
 const shown = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -86,8 +92,9 @@ export function Withdraw({ agent, signer }: { agent: Agent; signer: string }) {
           Withdraw from <span className="font-mono">{agent.name}</span>
         </CardTitle>
         <CardDescription>
-          Move the Agent’s balance on one chain to any address on that chain. Your Signer approves
-          it with one signature, whichever chain your wallet is on. Herald pays the gas.
+          Move the Agent’s balance on one chain to any address on that chain, as the stablecoin or
+          swapped through Uniswap. Your Signer approves it with one signature, whichever chain your
+          wallet is on. Herald pays the gas.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -132,6 +139,8 @@ function WithdrawForm({
   });
   const [chainId, setChainId] = useState<number>();
   const [recipient, setRecipient] = useState("");
+  const [tokenChoice, setTokenChoice] = useState<TokenChoice>("stablecoin");
+  const [otherToken, setOtherToken] = useState("");
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
   const [review, setReview] = useState<WithdrawalView>();
@@ -147,16 +156,28 @@ function WithdrawForm({
   const chosen = usable.find((balance) => balance.chainId === chainId) ?? usable[0];
   const recipientValue = recipient === "" ? (address ?? "") : recipient;
   const recipientValid = isAddress(recipientValue);
+  const chain = chosen ? findChain({ chainId: chosen.chainId })?.chain : undefined;
+  const swappable = chain?.universalRouter !== undefined;
+  const choice = swappable ? tokenChoice : "stablecoin";
+  const otherTokenValid = isAddress(otherToken);
+  const token =
+    choice === "stablecoin"
+      ? chosen?.token.address
+      : choice === "native"
+        ? zeroAddress
+        : otherTokenValid
+          ? getAddress(otherToken)
+          : undefined;
 
   async function handleReview() {
-    if (!chosen || !recipientValid) {
+    if (!chosen || !recipientValid || token === undefined) {
       return;
     }
-    setPending("Building");
+    setPending(choice === "stablecoin" ? "Building" : "Getting a Uniswap quote");
     setError(undefined);
     const built = await buildWithdrawal(agent.id, {
       chainId: chosen.chainId,
-      token: chosen.token.address,
+      token,
       recipient: getAddress(recipientValue),
     });
     setPending(undefined);
@@ -241,14 +262,55 @@ function WithdrawForm({
         </Field>
         <Field>
           <FieldLabel htmlFor={`withdraw-token-${agent.id}`}>Token</FieldLabel>
-          <NativeSelect id={`withdraw-token-${agent.id}`} className="w-full" disabled={!chosen}>
+          <NativeSelect
+            id={`withdraw-token-${agent.id}`}
+            className="w-full"
+            disabled={!chosen}
+            value={choice}
+            onChange={(event) => setTokenChoice(tokenChoiceOf(event.target.value))}
+          >
             {chosen ? (
-              <NativeSelectOption value={chosen.token.address}>
-                {chosen.token.symbol}
-              </NativeSelectOption>
+              <NativeSelectOption value="stablecoin">{chosen.token.symbol}</NativeSelectOption>
+            ) : null}
+            {chain && swappable ? (
+              <>
+                <NativeSelectOption value="native">
+                  {chain.native.symbol}, swapped through Uniswap
+                </NativeSelectOption>
+                <NativeSelectOption value="other">
+                  Another token, swapped through Uniswap
+                </NativeSelectOption>
+              </>
             ) : null}
           </NativeSelect>
+          <FieldDescription>
+            {swappable
+              ? "A swap is quoted by the Uniswap Trading API. You see the expected output before you sign."
+              : `Swaps aren’t available on ${chosen?.name ?? "this chain"}.`}
+          </FieldDescription>
         </Field>
+        {choice === "other" ? (
+          <Field data-invalid={(otherToken !== "" && !otherTokenValid) || undefined}>
+            <FieldLabel htmlFor={`withdraw-other-token-${agent.id}`}>Token address</FieldLabel>
+            <Input
+              id={`withdraw-other-token-${agent.id}`}
+              className="font-mono"
+              value={otherToken}
+              placeholder="0x…"
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={(otherToken !== "" && !otherTokenValid) || undefined}
+              onChange={(event) => setOtherToken(event.target.value)}
+            />
+            {otherToken !== "" && !otherTokenValid ? (
+              <FieldError>That isn’t an EVM address.</FieldError>
+            ) : (
+              <FieldDescription>
+                Any ERC-20 on {chosen?.name ?? "the chain"} that Uniswap can route to.
+              </FieldDescription>
+            )}
+          </Field>
+        ) : null}
         <Field data-invalid={(recipientValue !== "" && !recipientValid) || undefined}>
           <FieldLabel htmlFor={`withdraw-recipient-${agent.id}`}>Recipient</FieldLabel>
           <Input
@@ -276,10 +338,10 @@ function WithdrawForm({
       <Button
         type="submit"
         className="self-start"
-        disabled={!chosen || !recipientValid || pending !== undefined}
+        disabled={!chosen || !recipientValid || token === undefined || pending !== undefined}
       >
         {pending ? <Spinner data-icon="inline-start" /> : null}
-        Review Withdrawal
+        {pending ?? "Review Withdrawal"}
       </Button>
     </form>
   );
@@ -299,18 +361,20 @@ function Review({
   onCancel: () => void;
 }) {
   const deadline = new Date(Number(withdrawal.message.deadline) * 1000);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const swaps = withdrawal.transfers.some((transfer) => transfer.kind === "SWAP");
+  const destination = withdrawal.destination.token;
   return (
     <div className="flex flex-col gap-4">
       <Table>
         <TableBody>
           {withdrawal.transfers.map((transfer) => (
-            <TableRow key={transfer.index}>
-              <TableCell>Send at most</TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatAmount(transfer.maxAmount, transfer.token)} on{" "}
-                {transfer.chainName ?? `chain ${transfer.chainId}`}
-              </TableCell>
-            </TableRow>
+            <TransferReview
+              key={transfer.index}
+              transfer={transfer}
+              minPrice={withdrawal.message.transfers[transfer.index]?.minPrice ?? 0n}
+              destination={destination}
+            />
           ))}
           <TableRow>
             <TableCell>To</TableCell>
@@ -332,8 +396,34 @@ function Review({
       </Table>
       <p className="text-sm text-muted-foreground">
         Your wallet shows the same fields as typed data from “Herald Operator”. Once you sign,
-        nobody can change the amount, the chain or the recipient.
+        nobody can change the amount, the chain, the recipient or the minimum price.
+        {swaps
+          ? " If the swap would pay less than the minimum price, the Operator contract refuses it and the funds stay with the Agent."
+          : ""}
       </p>
+      {swaps ? (
+        <Field orientation="horizontal">
+          <Checkbox
+            id={`uniswap-terms-${withdrawal.id}`}
+            checked={termsAccepted}
+            onCheckedChange={setTermsAccepted}
+          />
+          <FieldLabel htmlFor={`uniswap-terms-${withdrawal.id}`} className="font-normal">
+            <span>
+              I accept the{" "}
+              <a
+                className="underline underline-offset-4"
+                href={uniswapTerms}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Uniswap Labs Terms of Service
+              </a>{" "}
+              for this route.
+            </span>
+          </FieldLabel>
+        </Field>
+      ) : null}
       {error ? (
         <Alert variant="destructive">
           <AlertTitle>Couldn’t approve the Withdrawal</AlertTitle>
@@ -341,7 +431,7 @@ function Review({
         </Alert>
       ) : null}
       <div className="flex gap-2">
-        <Button disabled={pending !== undefined} onClick={onApprove}>
+        <Button disabled={pending !== undefined || (swaps && !termsAccepted)} onClick={onApprove}>
           {pending ? <Spinner data-icon="inline-start" /> : null}
           {pending ?? "Approve"}
         </Button>
@@ -350,6 +440,65 @@ function Review({
         </Button>
       </div>
     </div>
+  );
+}
+
+function TransferReview({
+  transfer,
+  minPrice,
+  destination,
+}: {
+  transfer: WithdrawalView["transfers"][number];
+  minPrice: bigint;
+  destination: WithdrawalView["destination"]["token"];
+}) {
+  const chainName = transfer.chainName ?? `chain ${transfer.chainId}`;
+  if (transfer.kind !== "SWAP") {
+    return (
+      <TableRow>
+        <TableCell>Send at most</TableCell>
+        <TableCell className="text-right tabular-nums">
+          {formatAmount(transfer.maxAmount, transfer.token)} on {chainName}
+        </TableCell>
+      </TableRow>
+    );
+  }
+  return (
+    <>
+      <TableRow>
+        <TableCell>Swap at most</TableCell>
+        <TableCell className="text-right tabular-nums">
+          {formatAmount(transfer.maxAmount, transfer.token)} on {chainName}
+        </TableCell>
+      </TableRow>
+      {transfer.quotedOutput ? (
+        <TableRow>
+          <TableCell>Expected</TableCell>
+          <TableCell className="text-right tabular-nums">
+            ≈ {formatAmount(transfer.quotedOutput, destination)} after fees
+          </TableCell>
+        </TableRow>
+      ) : null}
+      {transfer.minimumOutput ? (
+        <TableRow>
+          <TableCell>Receive at least</TableCell>
+          <TableCell className="text-right tabular-nums">
+            {formatAmount(transfer.minimumOutput, destination)}
+          </TableCell>
+        </TableRow>
+      ) : null}
+      <TableRow>
+        <TableCell>Minimum price</TableCell>
+        <TableCell className="text-right tabular-nums">
+          {formatAmount(minPrice.toString(), destination)} per{" "}
+          {transfer.token.symbol ?? "input token"}
+        </TableCell>
+      </TableRow>
+      <TableRow>
+        <TableCell>Route</TableCell>
+        <TableCell className="text-right">Powered by Uniswap Labs</TableCell>
+      </TableRow>
+    </>
   );
 }
 
@@ -394,8 +543,11 @@ function WithdrawalTable({ withdrawals }: { withdrawals: Array<WithdrawalView> }
                     {transferLabels[transfer.status]}
                   </Badge>
                   <span className="tabular-nums">
-                    {formatAmount(transfer.amount ?? transfer.maxAmount, transfer.token)} on{" "}
-                    {transfer.chainName ?? `chain ${transfer.chainId}`}
+                    {formatAmount(transfer.amount ?? transfer.maxAmount, transfer.token)}
+                    {transfer.kind === "SWAP" && transfer.quotedOutput
+                      ? ` → ≈ ${formatAmount(transfer.quotedOutput, withdrawal.destination.token)}`
+                      : ""}{" "}
+                    on {transfer.chainName ?? `chain ${transfer.chainId}`}
                   </span>
                   {transfer.transactionHash && transfer.explorer ? (
                     <a
@@ -421,6 +573,10 @@ function WithdrawalTable({ withdrawals }: { withdrawals: Array<WithdrawalView> }
       </TableBody>
     </Table>
   );
+}
+
+function tokenChoiceOf(value: string): TokenChoice {
+  return value === "native" || value === "other" ? value : "stablecoin";
 }
 
 function ended(status: WithdrawalStatus): boolean {
