@@ -20,6 +20,7 @@ import {
   fetchPaymentsPage,
   fetchSession,
   fetchWithdrawals,
+  quotePlannedWithdrawal,
   requestSetup,
   revokeApiKey,
   signOut,
@@ -56,6 +57,8 @@ export const api = {
     fixtureMode ? fixtures.withdrawals(agentId) : fetchWithdrawals(agentId),
   build: (agentId: string, plan: WithdrawalPlan) =>
     fixtureMode ? fixtures.build(agentId, plan) : buildPlannedWithdrawal(agentId, plan),
+  quote: (agentId: string, plan: WithdrawalPlan, signal: AbortSignal) =>
+    fixtureMode ? fixtures.quote(agentId, plan) : quotePlannedWithdrawal(agentId, plan, signal),
   apiKeys: () => (fixtureMode ? fixtures.apiKeys() : fetchApiKeys()),
   createApiKey: (name: string) => (fixtureMode ? fixtures.createApiKey(name) : createApiKey(name)),
   revokeApiKey: (id: string) => (fixtureMode ? fixtures.revokeApiKey(id) : revokeApiKey(id)),

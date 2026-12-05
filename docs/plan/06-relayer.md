@@ -78,6 +78,7 @@ When the token in `POST /agents/:agentId/withdrawals` isn't the chain's stableco
 - The chain must have a pinned Universal Router in `@hrld/core/environments`, the same table as the Operator contract. Otherwise the Relayer answers `400 swap_unavailable` without quoting. On testnet, only Base Sepolia has one.
 - The Relayer reads the token's `decimals()` and `symbol()` from the chain. An address that answers neither is `422 unknown_token`.
 - After the $1 minimum check, it asks the Trading API for a `human_mediated` quote of the whole balance: `swapSource: UNIVERSAL_ROUTER`, swapper the Receiving Address, recipient the Withdrawal's recipient, slippage 0.5%. `minPrice` is the quote's `minimumAmount` per whole stablecoin ([ADR-0012](../adr/0012-min-price-per-whole-input-token.md)). The quote's expected output, the destination token's symbol and decimals, and the minimum output the Operator contract will require are stored and returned with the Withdrawal, so the dashboard shows them before the Approval.
+- `POST /agents/:agentId/withdrawals/quote` takes the same body and returns the same quote fields, per Transfer and for the destination token, without storing a Withdrawal or counting toward the 24-hour limit ([#48](https://github.com/heraldprotocol/herald/issues/48)). It refuses what the build refuses, except the 24-hour limit and `not_set_up`: a chain that isn't set up yet can be quoted. A burst rate limit of 30 quotes a minute per Signer answers `429 rate_limited`. The dashboard's Withdraw form calls it, debounced, to show the expected output of a swap while the Provider edits.
 - Trading API failures map to `422 no_route`, `422 amount_too_small`, `503 quote_rate_limited` and `502 quote_failed`. A quote that isn't `CLASSIC` counts as no route.
 - When it runs the `SWAP`, the Relayer reads the balance again, gets a fresh `autonomous` quote for `min(maxAmount, balance)`, calls `/swap`, and sends `run` with `abi.encode(to, data)` as the route. A `/swap` transaction that asks for native value is refused, because the Operator contract sends none. A quote failure counts as a failed attempt and is retried like a failed `run`. A swap that would pay less than the signed `minPrice` fails estimation with `BelowMinPrice`, which the Relayer decodes from the revert data and shows as the Transfer's error, then retries until the deadline.
 - `UNISWAP_API_KEY` is a Relayer secret, never sent to the browser.
@@ -94,6 +95,7 @@ The platform pays every cost and has no revenue yet, so it limits what it sponso
 | Agents per Provider      | 3                                                                                              |
 | Agent creation           | Rate limits per IP and per Signer ([integrations/cloudflare.md](./integrations/cloudflare.md)) |
 | Sign-ups per IP          | 5 new Providers per day, behind a rate limit per IP                                            |
+| Withdrawal quotes        | 30 per minute per Signer, a rate limit                                                         |
 
 ## Keys
 

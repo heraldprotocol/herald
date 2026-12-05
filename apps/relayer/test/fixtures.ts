@@ -201,3 +201,15 @@ export async function revokeApiKey(cookie: string, id: string): Promise<Response
     headers: { cookie },
   });
 }
+
+export async function quoteWithdrawal(
+  cookie: string,
+  agentId: string,
+  body: { chainId: number; token: string; recipient: string; amount?: unknown },
+): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/agents/${agentId}/withdrawals/quote`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify(body),
+  });
+}
