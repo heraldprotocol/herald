@@ -515,9 +515,9 @@ export const fixtures = {
     plan: WithdrawalPlan,
   ): Promise<Result<WithdrawalQuote, RelayerError>> => {
     const planned = await plannedView(agentId, plan, "not_required");
-    return planned.map((built) => ({
-      destination: built.destination,
-      transfers: built.transfers.map((transfer) => ({
+    return planned.map((draft) => ({
+      destination: draft.destination,
+      transfers: draft.transfers.map((transfer) => ({
         index: transfer.index,
         chainId: transfer.chainId,
         kind: transfer.kind,

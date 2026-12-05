@@ -170,11 +170,7 @@ export async function quoteSameChainWithdrawal(
           quotedOutput: terms.quotedOutput?.toString() ?? null,
           minimumOutput:
             terms.kind === TransferKind.SWAP
-              ? swapMinimumOutput({
-                  amountIn: amount,
-                  minPrice: terms.minPrice,
-                  decimalsIn: chain.token.decimals,
-                }).toString()
+              ? minimumOutputOf(amount, terms.minPrice, chain.token.decimals)
               : null,
         },
       ],
@@ -202,13 +198,7 @@ export async function buildSameChainWithdrawal(
   request: WithdrawalRequest,
 ): Promise<Result<WithdrawalView, BuildError>> {
   return Result.gen(async function* () {
-    const {
-      target,
-      amount,
-      recipient,
-      terms: plan,
-      limits,
-    } = yield* Result.await(
+    const { target, amount, recipient, terms, limits } = yield* Result.await(
       planSameChain(deps, provider, agentId, request, (target) => setUpOn(deps.env, target)),
     );
     const { chain, agent } = target;
@@ -219,15 +209,15 @@ export async function buildSameChainWithdrawal(
       nonce: BigInt(`0x${id.replaceAll("-", "")}`),
       builtAt: now,
       destinationChainId: BigInt(chain.chainId),
-      destinationToken: plan.destination.address,
+      destinationToken: terms.destination.address,
       recipient,
       transfers: [
         {
           chainId: BigInt(chain.chainId),
-          kind: plan.kind,
+          kind: terms.kind,
           token: chain.token.address,
           maxAmount: amount,
-          minPrice: plan.minPrice,
+          minPrice: terms.minPrice,
         },
       ],
     });
@@ -238,8 +228,8 @@ export async function buildSameChainWithdrawal(
         agentId,
         operator,
         withdrawal,
-        destination: plan.destination,
-        quotedOutput: plan.quotedOutput,
+        destination: terms.destination,
+        quotedOutput: terms.quotedOutput,
         now,
         limit: limits.withdrawals_per_agent_per_day,
       }),
@@ -255,8 +245,8 @@ export async function buildSameChainWithdrawal(
       deadline: Number(withdrawal.deadline),
       destinationChainId: Number(withdrawal.destinationChainId),
       destinationToken: withdrawal.destinationToken,
-      destinationSymbol: plan.destination.symbol,
-      destinationDecimals: plan.destination.decimals,
+      destinationSymbol: terms.destination.symbol,
+      destinationDecimals: terms.destination.decimals,
       recipient: withdrawal.recipient,
       signature: null,
       createdAt: now,
@@ -271,7 +261,7 @@ export async function buildSameChainWithdrawal(
       token: transfer.token,
       maxAmount: transfer.maxAmount.toString(),
       minPrice: transfer.minPrice.toString(),
-      quotedOutput: plan.quotedOutput?.toString() ?? null,
+      quotedOutput: terms.quotedOutput?.toString() ?? null,
       status: "pending",
       attempts: 0,
       transactionHash: null,
@@ -288,7 +278,7 @@ async function planSameChain<E>(
   provider: Provider,
   agentId: string,
   request: WithdrawalRequest,
-  check: (target: Target) => Promise<Result<void, E>>,
+  checkSetUp: (target: Target) => Promise<Result<void, E>>,
 ): Promise<Result<SameChainPlan, PlanError | E>> {
   return Result.gen(async function* () {
     const target = yield* Result.await(
@@ -301,7 +291,7 @@ async function planSameChain<E>(
         new SwapUnavailableError({ chainName: chain.name, stablecoin: chain.token.symbol }),
       );
     }
-    yield* Result.await(check(target));
+    yield* Result.await(checkSetUp(target));
     const limits = yield* Result.await(readLimits(deps.db));
     const balance = yield* Result.await(readBalance(client, chain, agent.account));
     const units = (value: bigint) =>
@@ -685,11 +675,7 @@ function presentTransfer(transfer: TransferRow): TransferView {
     maxAmount: transfer.maxAmount,
     quotedOutput: transfer.quotedOutput,
     minimumOutput: swap
-      ? swapMinimumOutput({
-          amountIn: BigInt(transfer.maxAmount),
-          minPrice: BigInt(transfer.minPrice),
-          decimalsIn: token.decimals,
-        }).toString()
+      ? minimumOutputOf(BigInt(transfer.maxAmount), BigInt(transfer.minPrice), token.decimals)
       : null,
     status: transfer.status,
     attempts: transfer.attempts,
@@ -697,4 +683,8 @@ function presentTransfer(transfer: TransferRow): TransferView {
     transactionHash: transfer.transactionHash,
     error: transfer.lastError,
   };
+}
+
+function minimumOutputOf(amountIn: bigint, minPrice: bigint, decimalsIn: number): string {
+  return swapMinimumOutput({ amountIn, minPrice, decimalsIn }).toString();
 }
