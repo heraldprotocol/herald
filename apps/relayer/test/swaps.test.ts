@@ -62,8 +62,14 @@ async function fundedAgent(amount: bigint, chainId: number = baseSepolia) {
   return { cookie, agent, wallet, chain, api };
 }
 
-async function buildSwap(cookie: string, agentId: string, recipient: string, token = eth) {
-  return buildWithdrawal(cookie, agentId, { chainId: baseSepolia, token, recipient });
+async function buildSwap(
+  cookie: string,
+  agentId: string,
+  recipient: string,
+  token = eth,
+  amount?: string,
+) {
+  return buildWithdrawal(cookie, agentId, { chainId: baseSepolia, token, recipient, amount });
 }
 
 describe("building a swap", () => {
@@ -201,6 +207,56 @@ async function runUntil(
   }
   throw new Error("The Withdrawal never reached the expected state.");
 }
+
+describe("swapping part of a Balance", () => {
+  test("quotes, signs and runs the swap for the amount asked for", async () => {
+    const { cookie, agent, wallet, chain, api } = await fundedAgent(5_000_000n);
+    const recipient = newWallet().address;
+
+    const response = await buildSwap(cookie, agent.id, recipient, eth, "2.50");
+
+    expect(response.status).toBe(201);
+    const { withdrawal }: WithdrawalBody = await response.json();
+    expect(withdrawal.message.transfers).toEqual([
+      expect.objectContaining({ kind: 2, maxAmount: "2500000", minPrice: "628345136893045" }),
+    ]);
+    expect(withdrawal.transfers).toEqual([
+      expect.objectContaining({
+        quotedOutput: "1578756625359412",
+        minimumOutput: "1570862842232613",
+      }),
+    ]);
+    await approveWithdrawal(cookie, agent.id, withdrawal.id, await sign(wallet, withdrawal));
+    const completed = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.status === "completed",
+    );
+    expect(completed.transfers).toEqual([
+      expect.objectContaining({ status: "delivered", amount: "2500000" }),
+    ]);
+    expect(api.quotes.map((quote) => [quote.amount, quote.decisionOrigin])).toEqual([
+      ["2500000", "human_mediated"],
+      ["2500000", "autonomous"],
+    ]);
+    expect(chain.nativeBalanceOf(recipient)).toBe(1_578_756_625_359_412n);
+    expect(chain.balanceOf(agent.receivingAddress)).toBe(2_500_000n);
+  });
+
+  test.each([
+    ["5.01", "amount_too_large"],
+    ["0.99", "below_minimum"],
+  ])("refuses to swap %s of 5 USDC with %s, before quoting", async (amount, code) => {
+    const { cookie, agent, api } = await fundedAgent(5_000_000n);
+
+    const response = await buildSwap(cookie, agent.id, newWallet().address, eth, amount);
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: { code } });
+    expect(api.quotes).toEqual([]);
+  });
+});
 
 describe("running a swap", () => {
   test("gets a fresh quote for what the account holds and pays the recipient in ETH", async () => {

@@ -9,7 +9,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { capLine, roundedNote } from "@/components/withdraw/draft";
 import type { Funding, Gate } from "@/components/withdraw/draft";
 import { plainUsd, usd } from "@/components/withdraw/money";
-import { comingSoon, flags } from "@/lib/flags";
 import type { Agent } from "@/lib/relayer";
 
 export function GroupTitle({ id, children }: { id: string; children: ReactNode }) {
@@ -116,7 +115,7 @@ function AmountField({
   locked: boolean;
   onAmount: (text: string | undefined) => void;
 }) {
-  const editable = flags.withdrawAmount && !locked && !loading;
+  const editable = !locked && !loading;
   const max = amount === undefined;
   const hintId = "withdraw-amount-hint";
   const rounded = roundedNote(funding);
@@ -146,20 +145,18 @@ function AmountField({
             !editable && "bg-muted/60 text-muted-foreground",
           )}
         />
-        {flags.withdrawAmount ? (
-          <button
-            type="button"
-            aria-pressed={max}
-            disabled={locked || loading}
-            onClick={() => onAmount(undefined)}
-            className={cn(
-              "absolute top-2 right-2 h-6 rounded-sm px-2 text-[11px] font-semibold tracking-wide uppercase transition-[background-color,color,scale] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:opacity-50",
-              max ? "bg-ink text-background" : "bg-secondary text-ink hover:bg-accent",
-            )}
-          >
-            Max
-          </button>
-        ) : null}
+        <button
+          type="button"
+          aria-pressed={max}
+          disabled={locked || loading}
+          onClick={() => onAmount(undefined)}
+          className={cn(
+            "absolute top-2 right-2 h-6 rounded-sm px-2 text-[11px] font-semibold tracking-wide uppercase transition-[background-color,color,scale] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:opacity-50",
+            max ? "bg-ink text-background" : "bg-secondary text-ink hover:bg-accent",
+          )}
+        >
+          Max
+        </button>
       </div>
       <div
         id={hintId}
@@ -179,12 +176,6 @@ function AmountField({
         ) : rounded ? (
           <p className="text-muted-foreground">{rounded}</p>
         ) : null}
-        {flags.withdrawAmount ? null : (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-            Partial amounts
-            <Soon>{comingSoon}</Soon>
-          </p>
-        )}
       </div>
     </div>
   );

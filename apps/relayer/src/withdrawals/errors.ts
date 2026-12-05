@@ -66,11 +66,30 @@ export class TransferBelowMinimumError extends TaggedError("TransferBelowMinimum
   minimumCents: number;
   message: string;
 }> {
-  constructor(args: { chainName: string; minimumCents: number; balance: string }) {
+  constructor(
+    args: { chainName: string; minimumCents: number } & ({ balance: string } | { amount: string }),
+  ) {
+    const minimum = `$${(args.minimumCents / 100).toFixed(2)}`;
+    const found =
+      "amount" in args
+        ? `${args.amount} was asked for on ${args.chainName}`
+        : `the Agent holds ${args.balance} on ${args.chainName}`;
     super({
       chainName: args.chainName,
       minimumCents: args.minimumCents,
-      message: `A Transfer must move at least $${(args.minimumCents / 100).toFixed(2)}, and the Agent holds ${args.balance} on ${args.chainName}. Nothing was built.`,
+      message: `A Transfer must move at least ${minimum}, and ${found}. Nothing was built.`,
+    });
+  }
+}
+
+export class AmountTooLargeError extends TaggedError("AmountTooLargeError")<{
+  chainName: string;
+  message: string;
+}> {
+  constructor(args: { chainName: string; balance: string; amount: string }) {
+    super({
+      chainName: args.chainName,
+      message: `The Agent holds ${args.balance} on ${args.chainName}, less than the ${args.amount} asked for. Nothing was built.`,
     });
   }
 }

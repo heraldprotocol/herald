@@ -1,7 +1,7 @@
 import type { Chain, Environment } from "@hrld/core/environments";
-import { getAddress, isAddress } from "viem";
+import { formatUnits, getAddress, isAddress } from "viem";
 import type { Address } from "viem";
-import { fromScaled, oneDollar, parseUsd, toScaled, usd } from "@/components/withdraw/money";
+import { fromScaled, oneDollar, parseUsd, scale, toScaled, usd } from "@/components/withdraw/money";
 import { comingSoon, fixtureMode, flags } from "@/lib/flags";
 import { listedTokens } from "@/lib/marks";
 import type { TokenMark } from "@/lib/marks";
@@ -293,6 +293,7 @@ export function planOf(input: {
     return undefined;
   }
   return {
+    amount: funding.requested === undefined ? undefined : formatUnits(funding.requested, scale),
     sources: funding.sources,
     destination: { chainId: destination, token: token.address },
     recipient: recipient.address,

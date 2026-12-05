@@ -27,6 +27,10 @@ const buildBody = z.object({
   chainId: z.number().int().positive(),
   token: address,
   recipient: address.refine((value) => value !== zeroAddress, "The recipient can't be 0x0"),
+  amount: z
+    .string()
+    .regex(/^\d+(\.\d{1,6})?$/, "Expected an amount like 2.50, with at most 6 decimals")
+    .optional(),
 });
 
 const approvalBody = z.object({
@@ -88,6 +92,11 @@ function present(error: BuildError | ApproveError): Failure {
     TransferBelowMinimumError: (e): Failure => ({
       status: 422,
       code: "below_minimum",
+      message: e.message,
+    }),
+    AmountTooLargeError: (e): Failure => ({
+      status: 422,
+      code: "amount_too_large",
       message: e.message,
     }),
     WithdrawalLimitReachedError: (e): Failure => ({
