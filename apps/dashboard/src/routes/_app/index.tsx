@@ -4,7 +4,7 @@ import { ArrowRightIcon, PlusIcon } from "lucide-react";
 import { z } from "zod";
 import { AgentPicker, allAgents } from "@/components/agent-picker";
 import { BalancePanel } from "@/components/agents/cheque-face";
-import { PaymentsReceived, ReceivedLine, receivedOf } from "@/components/agents/received";
+import { LastPaymentLine, PaymentsReceived } from "@/components/agents/received";
 import { Figure } from "@/components/brand/marks";
 import { StatusMark, withdrawalStatus } from "@/components/brand/status";
 import { Page, Panel, Section } from "@/components/layout";
@@ -76,9 +76,10 @@ function Overview() {
               agent={entry.agent}
               value={totalOf(entry.balances)}
               loading={entry.loading}
-              received={receivedOf(
-                logged.payments.filter((payment) => payment.agent.id === entry.agent.id),
-              )}
+              lastPaid={
+                logged.payments.filter((payment) => payment.agent.id === entry.agent.id)[0]
+                  ?.settledAt
+              }
               receivedLoading={paymentsLoading}
               active={selected?.id === entry.agent.id}
             />
@@ -151,14 +152,14 @@ function AgentSlot({
   agent,
   value,
   loading,
-  received,
+  lastPaid,
   receivedLoading,
   active,
 }: {
   agent: Agent;
   value: number;
   loading: boolean;
-  received: { total: number; count: number };
+  lastPaid: string | undefined;
   receivedLoading: boolean;
   active: boolean;
 }) {
@@ -185,7 +186,7 @@ function AgentSlot({
         {receivedLoading ? (
           <Skeleton className="h-4 w-24" />
         ) : (
-          <ReceivedLine received={received} className="text-right" />
+          <LastPaymentLine settledAt={lastPaid} className="text-right" />
         )}
       </div>
     </Link>

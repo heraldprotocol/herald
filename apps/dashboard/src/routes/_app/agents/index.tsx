@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { CreateAgentDialog } from "@/components/agents/create-agent";
-import { receivedOf } from "@/components/agents/received";
 import { AgentRow, EmptySlot, SlotSkeleton, maxAgents } from "@/components/agents/roster";
 import { Notice, Page, PageHeader } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -57,9 +56,10 @@ function Agents() {
                 agent={entry.agent}
                 balance={totalOf(entry.balances)}
                 balanceLoading={entry.loading}
-                received={receivedOf(
-                  logged.payments.filter((payment) => payment.agent.id === entry.agent.id),
-                )}
+                lastPaid={
+                  logged.payments.filter((payment) => payment.agent.id === entry.agent.id)[0]
+                    ?.settledAt
+                }
                 paymentsLoading={logged.loading}
               />
             </li>

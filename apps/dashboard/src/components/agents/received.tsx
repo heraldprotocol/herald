@@ -5,7 +5,7 @@ import { Panel } from "@/components/layout";
 import { PaymentsChart, dayTotals } from "@/components/payments-chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
-import { formatUsd } from "@/lib/format";
+import { formatAgo, formatUsd } from "@/lib/format";
 
 type Settled = { settledAt: string; amount: string; token: { decimals?: number | undefined } };
 
@@ -28,17 +28,22 @@ function paymentCount(count: number): string {
   return `${count.toLocaleString("en-US")} ${count === 1 ? "Payment" : "Payments"}`;
 }
 
-export function ReceivedLine({
-  received,
+export function LastPaymentLine({
+  settledAt,
   className,
 }: {
-  received: { total: number; count: number };
+  settledAt: string | undefined;
   className?: string;
 }) {
   return (
     <span className={cn("text-xs text-muted-foreground tabular-nums", className)}>
-      <span className="font-semibold text-ink">{formatUsd(received.total)}</span> from{" "}
-      {paymentCount(received.count)}, last {receivedDays} days
+      {settledAt === undefined ? (
+        "No Payments yet"
+      ) : (
+        <>
+          Last Payment <span className="font-medium text-ink">{formatAgo(settledAt)}</span>
+        </>
+      )}
     </span>
   );
 }

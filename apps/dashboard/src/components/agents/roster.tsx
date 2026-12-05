@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowRightIcon, PlusIcon } from "lucide-react";
-import { ReceivedLine } from "@/components/agents/received";
+import { LastPaymentLine } from "@/components/agents/received";
 import { CopyButton, Figure, Micr } from "@/components/brand/marks";
 import { Panel } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,13 +16,13 @@ export function AgentRow({
   agent,
   balance,
   balanceLoading,
-  received,
+  lastPaid,
   paymentsLoading,
 }: {
   agent: Agent;
   balance: number;
   balanceLoading: boolean;
-  received: { total: number; count: number };
+  lastPaid: string | undefined;
   paymentsLoading: boolean;
 }) {
   return (
@@ -62,7 +62,7 @@ export function AgentRow({
         {paymentsLoading ? (
           <Skeleton className="ml-auto h-4 w-40" />
         ) : (
-          <ReceivedLine received={received} className="text-[13px]" />
+          <LastPaymentLine settledAt={lastPaid} className="text-[13px]" />
         )}
       </div>
       <div className="flex items-end justify-between gap-4 md:flex-col md:items-end md:gap-0.5">
@@ -70,7 +70,7 @@ export function AgentRow({
           {paymentsLoading ? (
             <Skeleton className="h-4 w-32" />
           ) : (
-            <ReceivedLine received={received} />
+            <LastPaymentLine settledAt={lastPaid} />
           )}
         </span>
         <span className="text-xs text-muted-foreground max-md:hidden">Balance</span>
