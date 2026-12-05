@@ -72,6 +72,43 @@ export class SignInNonceRefusedError extends TaggedError("SignInNonceRefusedErro
   }
 }
 
+export class SignUpRateLimitedError extends TaggedError("SignUpRateLimitedError")<{
+  message: string;
+}> {
+  constructor() {
+    super({
+      message:
+        "Too many sign-ups were attempted from this IP address in the last minute. No Provider was created. Wait a minute and sign in again.",
+    });
+  }
+}
+
+export class SignUpRateLimiterUnavailableError extends TaggedError(
+  "SignUpRateLimiterUnavailableError",
+)<{
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { cause: unknown }) {
+    super({
+      ...args,
+      message: "The Rate Limiting binding failed, so no Provider was created. Retry shortly.",
+    });
+  }
+}
+
+export class SignUpDailyLimitReachedError extends TaggedError("SignUpDailyLimitReachedError")<{
+  limit: number;
+  message: string;
+}> {
+  constructor(args: { limit: number }) {
+    super({
+      ...args,
+      message: `Your IP address has signed up ${args.limit} new Providers today, the most allowed per day. No Provider was created. Try again tomorrow (UTC), or sign in with the Signer of an existing Provider.`,
+    });
+  }
+}
+
 export class NotSignedInError extends TaggedError("NotSignedInError")<{ message: string }> {
   constructor() {
     super({

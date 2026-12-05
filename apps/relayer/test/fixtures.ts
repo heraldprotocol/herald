@@ -34,18 +34,21 @@ export function signInMessage(
   });
 }
 
-export async function postSignIn(body: { message: string; signature: string }): Promise<Response> {
+export async function postSignIn(
+  body: { message: string; signature: string },
+  ip: string = newIp(),
+): Promise<Response> {
   return exports.default.fetch(`${relayerUrl}/session`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "cf-connecting-ip": ip },
     body: JSON.stringify(body),
   });
 }
 
-export async function signIn(wallet: PrivateKeyAccount): Promise<Response> {
+export async function signIn(wallet: PrivateKeyAccount, ip: string = newIp()): Promise<Response> {
   const message = signInMessage(wallet, await requestNonce());
   const signature = await wallet.signMessage({ message });
-  return postSignIn({ message, signature });
+  return postSignIn({ message, signature }, ip);
 }
 
 export function sessionCookie(response: Response): string {

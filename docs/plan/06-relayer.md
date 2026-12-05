@@ -93,6 +93,7 @@ The platform pays every cost and has no revenue yet, so it limits what it sponso
 | Transfers per Withdrawal | 1 per chain, so at most 5                                                                      |
 | Agents per Provider      | 3                                                                                              |
 | Agent creation           | Rate limits per IP and per Signer ([integrations/cloudflare.md](./integrations/cloudflare.md)) |
+| Sign-ups per IP          | 5 new Providers per day, behind a rate limit per IP                                            |
 
 ## Keys
 

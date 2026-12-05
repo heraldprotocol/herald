@@ -1,7 +1,8 @@
 import { env, exports } from "cloudflare:workers";
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import {
   getSession,
+  newIp,
   newWallet,
   postSignIn,
   relayerUrl,
@@ -151,6 +152,104 @@ describe("refusing a sign-in", () => {
   });
 });
 
+describe("the burst rate limit on sign-ups", () => {
+  test("refuses an IP's 11th new Provider within a minute, but not a returning Provider", async () => {
+    await setLimit("sign_ups_per_ip_per_day", 100);
+    const ip = newIp();
+    const returning = newWallet();
+    expect((await signIn(returning, ip)).status).toBe(201);
+    for (let signUp = 1; signUp < 10; signUp++) {
+      expect((await signIn(newWallet(), ip)).status).toBe(201);
+    }
+    const wallet = newWallet();
+
+    const response = await signIn(wallet, ip);
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(await response.json()).toMatchObject({ error: { code: "sign_up_rate_limited" } });
+    expect(await providerCount(wallet.address)).toBe(0);
+    expect((await signIn(returning, ip)).status).toBe(200);
+    expect((await signIn(newWallet(), newIp())).status).toBe(201);
+  });
+});
+
+describe("the daily cap on sign-ups per IP", () => {
+  test("refuses a 6th new Provider from one IP and creates nothing", async () => {
+    const ip = newIp();
+    for (let signUp = 0; signUp < 5; signUp++) {
+      expect((await signIn(newWallet(), ip)).status).toBe(201);
+    }
+    const wallet = newWallet();
+
+    const response = await signIn(wallet, ip);
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({
+      error: { code: "sign_up_daily_limit_reached", message: expect.stringContaining("5") },
+    });
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(await providerCount(wallet.address)).toBe(0);
+  });
+
+  test("still signs in a returning Provider from an IP over the cap", async () => {
+    await setLimit("sign_ups_per_ip_per_day", 1);
+    const ip = newIp();
+    const returning = newWallet();
+    expect((await signIn(returning, ip)).status).toBe(201);
+    expect((await signIn(newWallet(), ip)).status).toBe(429);
+
+    const response = await signIn(returning, ip);
+
+    expect(response.status).toBe(200);
+    expect(sessionCookie(response)).toMatch(/^herald_session=/);
+  });
+
+  test("follows the setting in D1 without a redeploy", async () => {
+    await setLimit("sign_ups_per_ip_per_day", 1);
+    const ip = newIp();
+    expect((await signIn(newWallet(), ip)).status).toBe(201);
+    expect((await signIn(newWallet(), ip)).status).toBe(429);
+
+    await setLimit("sign_ups_per_ip_per_day", 2);
+
+    expect((await signIn(newWallet(), ip)).status).toBe(201);
+  });
+
+  test("does not count refused sign-ups, and leaves their nonce usable", async () => {
+    await setLimit("sign_ups_per_ip_per_day", 1);
+    const ip = newIp();
+    const impostor = newWallet();
+    const refusedMessage = signInMessage(newWallet(), await requestNonce());
+    expect(
+      (
+        await postSignIn(
+          {
+            message: refusedMessage,
+            signature: await impostor.signMessage({ message: refusedMessage }),
+          },
+          ip,
+        )
+      ).status,
+    ).toBe(401);
+    const first = newWallet();
+    expect((await signIn(first, ip)).status).toBe(201);
+    const capped = newWallet();
+    const cappedMessage = signInMessage(capped, await requestNonce());
+    const cappedSignature = await capped.signMessage({ message: cappedMessage });
+    expect(
+      (await postSignIn({ message: cappedMessage, signature: cappedSignature }, ip)).status,
+    ).toBe(429);
+
+    const elsewhere = await postSignIn(
+      { message: cappedMessage, signature: cappedSignature },
+      newIp(),
+    );
+
+    expect(elsewhere.status).toBe(201);
+  });
+});
+
 describe("storing the API key", () => {
   test("only the key's SHA-256 hash is stored", async () => {
     const response = await signIn(newWallet());
@@ -177,6 +276,17 @@ describe("storing the API key", () => {
     );
   });
 });
+
+async function setLimit(name: string, value: number) {
+  const update = env.DB.prepare("UPDATE limit_settings SET value = ? WHERE name = ?");
+  const before = await env.DB.prepare("SELECT value FROM limit_settings WHERE name = ?")
+    .bind(name)
+    .first<number>("value");
+  onTestFinished(async () => {
+    await update.bind(before, name).run();
+  });
+  await update.bind(value, name).run();
+}
 
 async function providerCount(signer: string): Promise<number> {
   const row = await env.DB.prepare("SELECT count(*) AS count FROM providers WHERE signer = ?")
