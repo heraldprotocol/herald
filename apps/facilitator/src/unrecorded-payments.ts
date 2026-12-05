@@ -5,7 +5,8 @@ import type { PaymentRow } from "./payments.ts";
 
 const firstRetryMs = 10_000;
 const longestRetryMs = 3_600_000;
-const retryWindowMs = 24 * 3_600_000;
+const retryWindowHours = 24;
+const retryWindowMs = retryWindowHours * 3_600_000;
 const attemptsKey = "attempts";
 const paymentPrefix = "payment:";
 
@@ -28,7 +29,7 @@ export class UnrecordedPayments extends DurableObject<Env> {
         await this.ctx.storage.delete(key);
       } else if (now - payment.settledAt.getTime() >= retryWindowMs) {
         console.error(
-          `Payment ${payment.transactionHash} on chain ${payment.chainId} to Agent ${payment.agentId} settled but was not recorded within 24 hours. The Facilitator stopped retrying it.`,
+          `Payment ${payment.transactionHash} on chain ${payment.chainId} to Agent ${payment.agentId} settled but was not recorded within ${retryWindowHours} hours. The Facilitator stopped retrying it.`,
           recorded.error.message,
           recorded.error.cause,
         );

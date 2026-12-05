@@ -20,12 +20,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const paymentInsert = 'insert into "payments"';
+
 type SettleBody = { success: boolean; transaction: string; network: string };
 
 function failingPaymentInserts(): D1Database {
   return fromPartial({
     prepare: (sql: string) => {
-      if (sql.startsWith('insert into "payments"')) {
+      if (sql.startsWith(paymentInsert)) {
         throw new Error("D1 is unavailable.");
       }
       return env.DB.prepare(sql);
@@ -37,7 +39,7 @@ function paymentInsertsThatLandButFail(): D1Database {
   return fromPartial({
     prepare: (sql: string) => {
       const statement = env.DB.prepare(sql);
-      if (!sql.startsWith('insert into "payments"')) {
+      if (!sql.startsWith(paymentInsert)) {
         return statement;
       }
       return fromPartial({
@@ -57,7 +59,7 @@ function refusePaymentInsertsEverywhere() {
   const d1 = fromAny<D1Database, unknown>(Object.getPrototypeOf(env.DB));
   const prepare = d1.prepare;
   return vi.spyOn(d1, "prepare").mockImplementation(function (this: D1Database, sql: string) {
-    if (sql.startsWith('insert into "payments"')) {
+    if (sql.startsWith(paymentInsert)) {
       throw new Error("D1 is unavailable.");
     }
     return prepare.call(this, sql);
