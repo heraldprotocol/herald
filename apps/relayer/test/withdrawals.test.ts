@@ -1,10 +1,11 @@
 import { withdrawalJson, withdrawalTypedData } from "@hrld/core/withdrawals";
 import type { WithdrawalJson } from "@hrld/core/withdrawals";
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import { fakeChains, operator } from "./fake-chain.ts";
+import { fakeChains, operator, relayer } from "./fake-chain.ts";
+import type { FakeChain } from "./fake-chain.ts";
 import {
   approveWithdrawal,
   balances,
@@ -310,6 +311,31 @@ describe("refusing to build a Withdrawal", () => {
   });
 });
 
+async function agentsOnOneChain() {
+  const chains = fakeChains();
+  const chain = chains[baseSepolia];
+  const [first, second, third] = await Promise.all([newAgent(), newAgent(), newAgent()]);
+  for (const { agent, wallet } of [first, second, third]) {
+    chain.setUpDirectly(wallet.address, 0);
+    chain.fund(agent.receivingAddress, 1_000_000n);
+  }
+  return { chain, first, second, third };
+}
+
+async function approvedWithdrawal({ cookie, agent, wallet }: Awaited<ReturnType<typeof newAgent>>) {
+  const withdrawal = await built(cookie, agent.id, newWallet().address);
+  await approveWithdrawal(cookie, agent.id, withdrawal.id, await sign(wallet, withdrawal));
+  return withdrawal;
+}
+
+function minedRuns(chain: FakeChain) {
+  return chain.runs.map(({ relayerNonce, account, succeeded }) => ({
+    nonce: relayerNonce - chain.firstRelayerNonce,
+    account,
+    succeeded,
+  }));
+}
+
 async function built(cookie: string, agentId: string, recipient: string) {
   const response = await buildWithdrawal(cookie, agentId, directWithdrawal(recipient));
   const body: WithdrawalBody = await response.json();
@@ -609,6 +635,152 @@ describe("approving a Withdrawal", () => {
     expect(again.status).toBe(409);
     expect(await again.json()).toMatchObject({ error: { code: "already_approved" } });
     await runUntil(cookie, agent.id, withdrawal.id, (seen) => seen.status === "completed");
+  });
+});
+
+describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", () => {
+  test("rebroadcasts the dropped transaction, and both Withdrawals are delivered", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chain, first, second } = await agentsOnOneChain();
+    chain.droppingSends = 1;
+    const dropped = await approvedWithdrawal(first);
+    await runUntil(
+      first.cookie,
+      first.agent.id,
+      dropped.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+
+    vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
+    const next = await approvedWithdrawal(second);
+
+    await runUntil(second.cookie, second.agent.id, next.id, (seen) => seen.status === "completed");
+    await runUntil(first.cookie, first.agent.id, dropped.id, (seen) => seen.status === "completed");
+    expect(chain.rejectedNonces).toEqual([]);
+    expect(minedRuns(chain)).toEqual([
+      { nonce: 0, account: first.agent.receivingAddress, succeeded: true },
+      { nonce: 1, account: second.agent.receivingAddress, succeeded: true },
+    ]);
+  });
+
+  test("fills the gap with the next transaction when the rebroadcast is dropped too", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chain, first, second } = await agentsOnOneChain();
+    chain.droppingSends = 2;
+    const dropped = await approvedWithdrawal(first);
+    await runUntil(
+      first.cookie,
+      first.agent.id,
+      dropped.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+
+    vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
+    const next = await approvedWithdrawal(second);
+
+    await runUntil(second.cookie, second.agent.id, next.id, (seen) => seen.status === "completed");
+    expect(chain.rejectedNonces).toEqual([]);
+    expect(minedRuns(chain)).toEqual([
+      { nonce: 0, account: second.agent.receivingAddress, succeeded: true },
+    ]);
+  });
+
+  test("waits 60 seconds before rebroadcasting a transaction the chain doesn't know", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chain, first, second, third } = await agentsOnOneChain();
+    chain.droppingSends = 1;
+    const dropped = await approvedWithdrawal(first);
+    await runUntil(
+      first.cookie,
+      first.agent.id,
+      dropped.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+    vi.setSystemTime(new Date("2026-12-06T10:00:30Z"));
+    const queued = await approvedWithdrawal(second);
+    await runUntil(
+      second.cookie,
+      second.agent.id,
+      queued.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+
+    expect(minedRuns(chain)).toEqual([]);
+    vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
+    const last = await approvedWithdrawal(third);
+    await runUntil(third.cookie, third.agent.id, last.id, (seen) => seen.status === "completed");
+    expect(chain.rejectedNonces).toEqual([]);
+    expect(minedRuns(chain)).toEqual([
+      { nonce: 0, account: first.agent.receivingAddress, succeeded: true },
+      { nonce: 1, account: second.agent.receivingAddress, succeeded: true },
+      { nonce: 2, account: third.agent.receivingAddress, succeeded: true },
+    ]);
+  });
+
+  test("leaves a slow transaction the chain still knows alone, and sends the next one after it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chain, first, second } = await agentsOnOneChain();
+    chain.holdTransactions = true;
+    const slow = await approvedWithdrawal(first);
+    await runUntil(
+      first.cookie,
+      first.agent.id,
+      slow.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+
+    vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
+    const next = await approvedWithdrawal(second);
+    await runUntil(
+      second.cookie,
+      second.agent.id,
+      next.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+    await chain.mineHeldTransactions();
+
+    await runUntil(first.cookie, first.agent.id, slow.id, (seen) => seen.status === "completed");
+    await runUntil(second.cookie, second.agent.id, next.id, (seen) => seen.status === "completed");
+    expect(chain.rejectedNonces).toEqual([]);
+    expect(minedRuns(chain)).toEqual([
+      { nonce: 0, account: first.agent.receivingAddress, succeeded: true },
+      { nonce: 1, account: second.agent.receivingAddress, succeeded: true },
+    ]);
+  });
+
+  test("fills a gap it has no record of, such as one left from before records were kept", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chain, first, second } = await agentsOnOneChain();
+    await runInDurableObject(
+      env.RELAYER_CHAIN.getByName(String(baseSepolia)),
+      async (_instance, state) => {
+        await state.storage.put(`nonce:${relayer}`, chain.firstRelayerNonce + 1);
+      },
+    );
+    const stuck = await approvedWithdrawal(first);
+    await runUntil(
+      first.cookie,
+      first.agent.id,
+      stuck.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+    expect(minedRuns(chain)).toEqual([]);
+
+    vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
+    const next = await approvedWithdrawal(second);
+
+    await runUntil(second.cookie, second.agent.id, next.id, (seen) => seen.status === "completed");
+    await runUntil(first.cookie, first.agent.id, stuck.id, (seen) => seen.status === "completed");
+    expect(chain.rejectedNonces).toEqual([]);
+    expect(minedRuns(chain)).toEqual([
+      { nonce: 0, account: second.agent.receivingAddress, succeeded: true },
+      { nonce: 1, account: first.agent.receivingAddress, succeeded: true },
+    ]);
   });
 });
 
