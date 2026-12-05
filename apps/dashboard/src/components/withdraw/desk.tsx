@@ -6,11 +6,10 @@ import { Figure } from "@/components/brand/marks";
 import { Notice, Panel } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Cheque } from "@/components/withdraw/cheque";
+import { WithdrawalSummary } from "@/components/withdraw/cheque";
 import { usd } from "@/components/withdraw/money";
 import { ToGroup } from "@/components/withdraw/destination";
 import {
-  chainOptions,
   crossChainGate,
   destinationOf,
   emptyDraft,
@@ -18,11 +17,10 @@ import {
   holdingsOf,
   isSwap,
   listedFor,
-  partNote,
+  needsSetup,
   planOf,
   recipientOf,
-  setupHint,
-  setupNeed,
+  setupNote,
   staysNote,
   tokenChoiceFor,
 } from "@/components/withdraw/draft";
@@ -75,14 +73,10 @@ export function WithdrawDesk({
 
   const destinationId = destinationOf(draft, holdingsOf(balances), chains);
   const destination = chains.find((chain) => chain.chainId === destinationId);
-  const funding = fundingOf({ balances, destination: destinationId, gate, amount: draft.amount });
-  const options = chainOptions(chains, balances, gate);
-  const chainNote = partNote(funding, destination, gate);
+  const funding = fundingOf({ balances, destination, gate, amount: draft.amount });
   const notes = [
     staysNote(funding, gate),
-    funding.unread
-      ? "Part of this Balance couldn’t be read just now, so it isn’t counted. It refreshes on its own."
-      : undefined,
+    funding.unread ? "Part of the Balance couldn’t be read, so it isn’t counted yet." : undefined,
   ].flatMap((note) => (note === undefined ? [] : [note]));
   const choice = destination ? tokenChoiceFor(destination, draft.token) : "stable";
   const pastedToken = usePastedToken(destination?.chainId, choice === "pasted" ? draft.pasted : "");
@@ -121,6 +115,7 @@ export function WithdrawDesk({
     }
     setBuilding(true);
     setBuildError(undefined);
+    setDraft((current) => ({ ...current, destination: plan.destination.chainId }));
     const built = await api.build(agent.id, plan);
     setBuilding(false);
     if (built.isErr()) {
@@ -143,7 +138,7 @@ export function WithdrawDesk({
     setPhase({ name: "approved", withdrawal });
     onApproved(withdrawal.id);
     toast.success("Withdrawal approved", {
-      description: "Herald is sending it now. Each Transfer’s status shows in Withdrawals.",
+      description: "Herald is sending it now.",
       action: { label: "View", onClick: () => onView(withdrawal.id) },
     });
   }
@@ -151,25 +146,16 @@ export function WithdrawDesk({
   const blocker = blockerOf({
     loading: balancesLoading,
     funding,
-    destination: destination?.name,
-    crossChain: gate.available,
-    pasting: choice === "pasted" && token === undefined,
-    recipientError: recipient.error !== undefined,
   });
-  const setup = setupHint(
-    setupNeed(
-      [
-        ...funding.sources.map((source) => source.chainId),
-        ...(destinationId ? [destinationId] : []),
-      ],
-      setups,
-    ),
+  const setup = needsSetup(
+    [...funding.sources.map((source) => source.chainId), ...(destinationId ? [destinationId] : [])],
+    setups,
   );
 
   const reviewLabel = building
     ? swap
       ? "Getting a Uniswap quote…"
-      : "Building the Withdrawal…"
+      : "Building…"
     : "Review Withdrawal";
 
   return (
@@ -190,15 +176,16 @@ export function WithdrawDesk({
             loading={balancesLoading}
             failed={!balancesLoading && balances.length === 0}
             funding={funding}
+            destination={destination}
+            gate={gate}
             notes={notes}
             amount={draft.amount}
             onAmount={(text) => update({ amount: text })}
             locked={locked}
           />
           <ToGroup
-            options={options}
+            chains={chains}
             destination={destination}
-            gate={gate}
             onDestination={(chainId) => update({ destination: chainId })}
             token={choice}
             onToken={(next) => update({ token: next })}
@@ -208,31 +195,19 @@ export function WithdrawDesk({
             recipient={recipient}
             onRecipient={(text) => update({ recipient: text })}
             locked={locked}
-            chainNote={chainNote}
           />
         </Panel>
-
-        {phase.name === "form" ? null : (
-          <div className="rounded-xl border border-dashed border-ink/25 px-4 py-3 text-[13px] text-muted-foreground">
-            {phase.name === "approved"
-              ? "Approved. The form opens again in a moment."
-              : "This Withdrawal is built. To change it, press Edit next to Withdraw."}
-          </div>
-        )}
       </form>
 
       <div ref={summary} className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-24 lg:col-span-5">
         {phase.name === "form" ? (
           <>
-            <Cheque
-              agent={agent}
-              signer={signer}
+            <WithdrawalSummary
               face={{
                 mode: "draft",
                 moving: funding.moving,
                 destination,
                 token,
-                swap,
                 recipient: recipient.address,
               }}
             />
@@ -254,13 +229,11 @@ export function WithdrawDesk({
                 </p>
               ) : (
                 <p className="px-1 text-[13px] text-muted-foreground">
-                  Reviewing counts toward 10 Withdrawals per Agent per day.
+                  Up to 10 reviews per Agent per day.
                 </p>
               )}
               {setup ? (
-                <p className="px-1 text-[13px] leading-relaxed text-pretty text-muted-foreground">
-                  {setup}
-                </p>
+                <p className="px-1 text-[13px] text-pretty text-muted-foreground">{setupNote}</p>
               ) : null}
             </div>
             {buildError ? (
@@ -309,33 +282,17 @@ export function WithdrawDesk({
   );
 }
 
-function blockerOf(input: {
-  loading: boolean;
-  funding: Funding;
-  destination: string | undefined;
-  crossChain: boolean;
-  pasting: boolean;
-  recipientError: boolean;
-}): string | undefined {
+function blockerOf(input: { loading: boolean; funding: Funding }): string | undefined {
   if (input.loading) {
     return "Reading the Balance.";
   }
-  if (input.funding.error) {
-    return "Fix the amount first.";
+  if (input.funding.error !== undefined || input.funding.sources.length > 0) {
+    return undefined;
   }
-  if (input.funding.sources.length === 0) {
-    if (input.funding.total === 0n) {
-      return "This Agent has no Balance yet. It grows as Buyers pay.";
-    }
-    return input.crossChain
-      ? "Every part of this Balance is under $1, so nothing can move yet."
-      : `Less than $1 of this Balance is on ${input.destination ?? "this chain"}. Pick another chain under To.`;
+  if (input.funding.total === 0n) {
+    return "This Agent has no Balance yet.";
   }
-  if (input.pasting) {
-    return "Paste a token address Herald can read.";
-  }
-  if (input.recipientError) {
-    return "Enter a valid recipient.";
-  }
-  return undefined;
+  return input.funding.capped
+    ? "Pick another chain under To."
+    : "Nothing can move yet. Each part of the Balance is under $1.";
 }

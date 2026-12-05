@@ -2,7 +2,7 @@ import type { Chain, Environment } from "@hrld/core/environments";
 import { getAddress, isAddress } from "viem";
 import type { Address } from "viem";
 import { fromScaled, oneDollar, parseUsd, toScaled, usd } from "@/components/withdraw/money";
-import { comingSoon, flags } from "@/lib/flags";
+import { comingSoon, fixtureMode, flags } from "@/lib/flags";
 import { listedTokens } from "@/lib/marks";
 import type { TokenMark } from "@/lib/marks";
 import type { Balance, ChainSetup, WithdrawalPlan } from "@/lib/relayer";
@@ -29,7 +29,7 @@ export type Gate = { available: boolean; reason: string };
 
 export function crossChainGate(environment: Environment): Gate {
   return {
-    available: flags.crossChain && environment === "mainnet",
+    available: flags.crossChain && (environment === "mainnet" || fixtureMode),
     reason: environment === "testnet" ? "Mainnet only" : comingSoon,
   };
 }
@@ -54,11 +54,6 @@ function sum(values: Array<bigint>): bigint {
   return values.reduce((total, value) => total + value, 0n);
 }
 
-function movableOn(holdings: Array<Holding>, chainId: number): bigint {
-  const value = holdings.find((holding) => holding.chainId === chainId)?.value ?? 0n;
-  return value >= oneDollar ? value : 0n;
-}
-
 export function defaultDestination(
   holdings: Array<Holding>,
   chains: ReadonlyArray<Chain>,
@@ -78,34 +73,6 @@ export function destinationOf(
   return draft.destination ?? defaultDestination(holdings, chains);
 }
 
-export type ChainOption = {
-  chain: Chain;
-  available: bigint | undefined;
-  disabled: boolean;
-  note: string | undefined;
-};
-
-export function chainOptions(
-  chains: ReadonlyArray<Chain>,
-  balances: Array<Balance>,
-  gate: Gate,
-): Array<ChainOption> {
-  const holdings = holdingsOf(balances);
-  return chains.map((chain) => {
-    if (gate.available) {
-      return { chain, available: undefined, disabled: false, note: undefined };
-    }
-    const read = balances.find((balance) => balance.chainId === chain.chainId);
-    if (read !== undefined && read.amount === null) {
-      return { chain, available: undefined, disabled: true, note: "Balance unavailable" };
-    }
-    const available = movableOn(holdings, chain.chainId);
-    return available === 0n
-      ? { chain, available, disabled: true, note: "Under $1 here" }
-      : { chain, available, disabled: false, note: `${usd(available)} available` };
-  });
-}
-
 export type Funding = {
   total: bigint;
   movable: bigint;
@@ -113,12 +80,26 @@ export type Funding = {
   requested: bigint | undefined;
   sources: Array<{ chainId: number; amount: bigint | undefined }>;
   unread: boolean;
+  capped: boolean;
   error: string | undefined;
 };
 
 type Take = { holding: Holding; take: bigint };
 
 function allocate(ordered: Array<Holding>, requested: bigint): Array<Take> {
+  const preferred = combine(ordered, requested);
+  if (sum(preferred.map((entry) => entry.take)) === requested) {
+    return preferred;
+  }
+  const whole = ordered.find((holding) => holding.value >= requested);
+  if (whole) {
+    return [{ holding: whole, take: requested }];
+  }
+  const largest = combine(ordered.toSorted(rank(undefined)), requested);
+  return sum(largest.map((entry) => entry.take)) === requested ? largest : preferred;
+}
+
+function combine(ordered: Array<Holding>, requested: bigint): Array<Take> {
   const takes: Array<Take> = [];
   let remaining = requested;
   for (const holding of ordered) {
@@ -167,7 +148,7 @@ function rank(destination: number | undefined) {
 
 export function fundingOf(input: {
   balances: Array<Balance>;
-  destination: number | undefined;
+  destination: Chain | undefined;
   gate: Gate;
   amount: string | undefined;
 }): Funding {
@@ -175,11 +156,12 @@ export function fundingOf(input: {
   const holdings = holdingsOf(balances);
   const total = sum(holdings.map((holding) => holding.value));
   const unread = balances.some((balance) => balance.amount === null);
-  const pool = holdings
-    .filter((holding) => holding.value >= oneDollar)
-    .filter((holding) => gate.available || holding.chainId === destination)
-    .toSorted(rank(destination));
+  const sendable = holdings.filter((holding) => holding.value >= oneDollar);
+  const pool = sendable
+    .filter((holding) => gate.available || holding.chainId === destination?.chainId)
+    .toSorted(rank(destination?.chainId));
   const movable = sum(pool.map((holding) => holding.value));
+  const limited = !gate.available && sum(sendable.map((holding) => holding.value)) > movable;
   const base = { total, movable, unread };
 
   if (amount === undefined) {
@@ -188,16 +170,18 @@ export function fundingOf(input: {
       moving: movable,
       requested: undefined,
       sources: pool.map((holding) => ({ chainId: holding.chainId, amount: undefined })),
+      capped: limited,
       error: undefined,
     };
   }
 
   const requested = parseUsd(amount);
-  const refuse = (error: string): Funding => ({
+  const refuse = (error: string, capped = false): Funding => ({
     ...base,
     moving: 0n,
     requested,
     sources: [],
+    capped,
     error,
   });
   if (requested === undefined) {
@@ -207,7 +191,9 @@ export function fundingOf(input: {
     return refuse("Withdraw at least $1.00.");
   }
   if (requested > movable) {
-    return refuse(`That’s more than the ${usd(movable)} that can move.`);
+    return limited
+      ? refuse(capLine(movable, destination), true)
+      : refuse(`Up to ${usd(movable)} can move.`);
   }
   const takes = allocate(pool, requested);
   return {
@@ -218,8 +204,16 @@ export function fundingOf(input: {
       chainId: holding.chainId,
       amount: take === holding.value ? undefined : fromScaled(take, holding.decimals),
     })),
+    capped: false,
     error: undefined,
   };
+}
+
+export function capLine(movable: bigint, destination: Chain | undefined): string {
+  const name = destination?.name ?? "this chain";
+  return movable < oneDollar
+    ? `Less than $1 can go to ${name} for now.`
+    : `Up to ${usd(movable)} can go to ${name} for now.`;
 }
 
 export function staysNote(funding: Funding, gate: Gate): string | undefined {
@@ -227,22 +221,7 @@ export function staysNote(funding: Funding, gate: Gate): string | undefined {
   if (!gate.available || stays <= 0n) {
     return undefined;
   }
-  return `${usd(stays)} stays with the Agent. Herald moves only $1 or more from each place the Balance is held.`;
-}
-
-export function partNote(
-  funding: Funding,
-  destination: Chain | undefined,
-  gate: Gate,
-): string | undefined {
-  if (gate.available || destination === undefined || funding.movable >= funding.total) {
-    return undefined;
-  }
-  const later =
-    gate.reason === comingSoon
-      ? "Withdrawals that combine chains are coming soon."
-      : "Withdrawals that combine chains are mainnet only.";
-  return `${usd(funding.movable)} of ${usd(funding.total)} can move to ${destination.name}. ${later}`;
+  return `${usd(stays)} stays with the Agent. Parts under $1 can’t move.`;
 }
 
 export function roundedNote(funding: Funding): string | undefined {
@@ -253,29 +232,15 @@ export function roundedNote(funding: Funding): string | undefined {
   ) {
     return undefined;
   }
-  return `Herald moves ${usd(funding.moving)}, the closest amount it can, because it takes $1 or more from each place the Balance is held.`;
+  return `Herald moves ${usd(funding.moving)}, since each part must be at least $1.`;
 }
 
-export type SetupNeed = "none" | "some" | "all";
-
-export function setupNeed(chainIds: Array<number>, setups: Array<ChainSetup>): SetupNeed {
+export function needsSetup(chainIds: Array<number>, setups: Array<ChainSetup>): boolean {
   const touched = new Set(chainIds);
-  const missing = setups.some((setup) => touched.has(setup.chainId) && setup.status !== "set_up");
-  if (!missing) {
-    return "none";
-  }
-  return setups.every((setup) => setup.status !== "set_up") ? "all" : "some";
+  return setups.some((setup) => touched.has(setup.chainId) && setup.status !== "set_up");
 }
 
-export function setupHint(need: SetupNeed): string | undefined {
-  if (need === "none") {
-    return undefined;
-  }
-  if (need === "all") {
-    return "This is the Agent’s first Withdrawal, so your wallet asks for 3 extra signatures per chain to set it up. Herald pays the gas.";
-  }
-  return "Some chains in this Withdrawal need setup first, so your wallet asks for 3 extra signatures per chain. Herald pays the gas.";
-}
+export const setupNote = "Setting up a new chain takes 3 extra signatures.";
 
 export function swappable(chain: Chain): boolean {
   return chain.universalRouter !== undefined;
@@ -310,7 +275,7 @@ export function recipientOf(draft: Draft, fallback: string | undefined): Recipie
     return {
       text,
       address: undefined,
-      error: "That isn’t an EVM address. It starts with 0x and has 40 more characters.",
+      error: "That isn’t an EVM address. It’s 0x and 40 hex characters.",
     };
   }
   return { text, address: getAddress(text), error: undefined };

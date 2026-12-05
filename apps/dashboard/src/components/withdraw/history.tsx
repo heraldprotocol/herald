@@ -1,8 +1,7 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
 import { ChainIcon, ChainName, ExplorerLink, Micr, TokenIcon } from "@/components/brand/marks";
-import { SignatureStroke } from "@/components/brand/signature";
-import { Stamp, StatusMark, transferStatus, withdrawalStatus } from "@/components/brand/status";
+import { StatusMark, transferStatus, withdrawalStatus } from "@/components/brand/status";
 import { Notice, Panel, Section } from "@/components/layout";
 import {
   Sheet,
@@ -15,9 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { amountText, chainLabel, hasSwap, kindLabel, outputOf } from "@/components/withdraw/view";
 import type { Transfer } from "@/components/withdraw/view";
-import { formatAgo, formatDateTime, formatToken, shorten } from "@/lib/format";
+import { formatAgo, formatDateTime, formatToken } from "@/lib/format";
 import { chainById, tokenMark } from "@/lib/marks";
-import { useSession, useWithdrawals } from "@/lib/queries";
+import { useWithdrawals } from "@/lib/queries";
 import type { Agent, WithdrawalView } from "@/lib/relayer";
 
 export function WithdrawalHistory({
@@ -57,7 +56,7 @@ export function WithdrawalHistory({
         ) : null}
         {!loading && withdrawals.length === 0 && !error ? (
           <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-            No Withdrawals yet. Each one shows here with its status.
+            No Withdrawals yet.
           </p>
         ) : null}
         <ul className="divide-y divide-border">
@@ -90,8 +89,7 @@ export function WithdrawalHistory({
                 <Skeleton className="h-24 w-full" />
               ) : (
                 <SheetDescription>
-                  This Withdrawal isn’t in {agent.name}’s history on this Environment. Pick one from
-                  the list.
+                  This Withdrawal isn’t in {agent.name}’s history.
                 </SheetDescription>
               )}
             </SheetHeader>
@@ -121,7 +119,7 @@ function AmountCell({ withdrawal }: { withdrawal: WithdrawalView }) {
       </span>
       <span className="inline-flex min-w-0 items-center gap-1.5 text-[13px]">
         <span className="text-muted-foreground">on</span>
-        <ChainIcon chain={chain} className="size-4 shrink-0 rounded-[4px]" />
+        <ChainIcon chain={chain} className="size-4 shrink-0 rounded-sm" />
         <span className="truncate text-ink">{chainLabel(chainId)}</span>
       </span>
     </span>
@@ -175,38 +173,18 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 }
 
 function WithdrawalDetail({ withdrawal, agent }: { withdrawal: WithdrawalView; agent: Agent }) {
-  const session = useSession();
-  const signer = session.data?.isOk() ? session.data.value?.signer : undefined;
   const status = withdrawalStatus(withdrawal);
   const token = withdrawal.destination.token;
   const mark = tokenMark(withdrawal.destination.chainId, token);
   return (
     <>
-      <SheetHeader className="relative gap-1 overflow-hidden border-b border-border p-6 pr-14">
+      <SheetHeader className="gap-2 border-b border-border p-6 pr-14">
         <SheetTitle className="font-heading text-2xl font-normal text-ink">
           {hasSwap(withdrawal) ? "≈ " : ""}
           {amountText(outputOf(withdrawal), token)}
         </SheetTitle>
-        <SheetDescription>
-          Withdrawal from <span className="font-mono text-[13px] text-ink">{agent.name}</span>,
-          built {formatDateTime(withdrawal.createdAt)}
-        </SheetDescription>
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-4 pt-4">
-          {signer && withdrawal.approvedAt ? (
-            <div className="flex w-40 flex-col gap-1.5">
-              <div className="flex flex-col">
-                <SignatureStroke address={signer} className="-mb-1 opacity-35" />
-                <div aria-hidden className="h-px w-full bg-ink/40" />
-              </div>
-              <span className="text-[11px] whitespace-nowrap text-muted-foreground">
-                Signer <span className="micr text-ink">{shorten(signer)}</span>
-              </span>
-            </div>
-          ) : null}
-          <span className="pb-5">
-            <Stamp tone={status.tone} label={status.label} />
-          </span>
-        </div>
+        <SheetDescription className="font-mono text-[13px] text-ink">{agent.name}</SheetDescription>
+        <StatusMark {...status} className="pt-1" />
       </SheetHeader>
       <div className="flex flex-col gap-8 p-6">
         <dl className="flex flex-col divide-y divide-border text-[13px]">
@@ -222,6 +200,7 @@ function WithdrawalDetail({ withdrawal, agent }: { withdrawal: WithdrawalView; a
           <Fact term="Recipient">
             <Micr value={withdrawal.message.recipient} className="text-xs" />
           </Fact>
+          <Fact term="Built">{formatDateTime(withdrawal.createdAt)}</Fact>
           <Fact term="Approved">
             {withdrawal.approvedAt ? formatDateTime(withdrawal.approvedAt) : "Not approved"}
           </Fact>
@@ -257,12 +236,13 @@ function TransferItem({
   const token = withdrawal.destination.token;
   return (
     <li className="flex flex-col gap-2.5 p-4 text-[13px]">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-        <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-ink">
+      <div className="flex items-start justify-between gap-3">
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-medium text-ink">
           <ChainName chainId={transfer.chainId} />
-          <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            {kindLabel[transfer.kind]}
+          <span aria-hidden className="font-normal text-muted-foreground">
+            ·
           </span>
+          <span className="font-normal text-muted-foreground">{kindLabel[transfer.kind]}</span>
         </span>
         <StatusMark {...status} className="text-[13px]" />
       </div>
@@ -281,10 +261,10 @@ function TransferItem({
           </span>
         ) : null}
       </p>
-      <div className="flex items-center justify-between gap-3 text-muted-foreground">
-        <span className="tabular-nums">
-          {transfer.attempts} {transfer.attempts === 1 ? "attempt" : "attempts"}
-        </span>
+      <div className="flex items-center justify-end gap-3 text-muted-foreground">
+        {transfer.attempts > 1 ? (
+          <span className="mr-auto tabular-nums">{transfer.attempts} attempts</span>
+        ) : null}
         <ExplorerLink explorer={transfer.explorer} hash={transfer.transactionHash} />
       </div>
       {transfer.error ? (

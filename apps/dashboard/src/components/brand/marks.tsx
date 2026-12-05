@@ -25,7 +25,7 @@ export function ChainIcon({
       alt=""
       width={20}
       height={20}
-      className={cn("size-5 shrink-0 rounded-[5px]", className)}
+      className={cn("size-5 shrink-0 rounded-sm", className)}
     />
   );
 }
@@ -34,7 +34,7 @@ export function ChainName({ chainId, className }: { chainId: number; className?:
   const chain = chainById(chainId);
   return (
     <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
-      <ChainIcon chain={chain} className="size-4 rounded-[4px]" />
+      <ChainIcon chain={chain} className="size-4 rounded-sm" />
       <span className="truncate">{chain?.name ?? `Chain ${chainId}`}</span>
     </span>
   );
@@ -66,7 +66,7 @@ function Monogram({ label, className }: { label: string; className?: string }) {
     <span
       aria-hidden
       className={cn(
-        "inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-secondary font-mono text-[9px] font-semibold text-secondary-foreground uppercase",
+        "inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-secondary font-mono text-[10px] font-semibold text-secondary-foreground uppercase",
         className,
       )}
     >

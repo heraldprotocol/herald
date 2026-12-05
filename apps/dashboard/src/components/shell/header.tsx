@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
-import { LogOutIcon, TriangleAlertIcon } from "lucide-react";
+import { LogOutIcon, TriangleAlertIcon, WalletIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import { getAddress, isAddressEqual } from "viem";
@@ -127,7 +127,7 @@ function Tabs({ className, rail = false }: { className?: string; rail?: boolean 
           {tab.label}
           <span
             aria-hidden
-            className="absolute inset-x-3 bottom-0 h-0.5 origin-center scale-x-0 rounded-full bg-ink transition-transform duration-300 ease-[var(--ease-out-quint)] group-data-[status=active]:scale-x-100"
+            className="absolute inset-x-3 bottom-0 h-0.5 origin-center scale-x-0 bg-ink transition-transform duration-300 ease-[var(--ease-out-quint)] group-data-[status=active]:scale-x-100"
           />
         </Link>
       ))}
@@ -146,7 +146,7 @@ function EnvironmentBadge() {
           <a
             href={otherDashboard[environment]}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex h-8 items-center gap-1.5 rounded-sm border px-3 text-[13px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
               environment === "mainnet"
                 ? "border-ink/20 bg-ink text-background hover:bg-ink/90"
                 : "border-ink/20 text-ink hover:bg-accent",
@@ -185,37 +185,34 @@ function Profile({ provider }: { provider: Provider }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={cn(
-          "inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-card p-[3px] text-sm font-medium whitespace-nowrap text-ink transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-accent xl:pr-3",
-          mismatch && "pr-2.5",
-        )}
-        aria-label={`Profile, Signer ${shorten(provider.signer)}`}
+        className="inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-sm border border-border bg-card px-2.5 text-sm font-medium whitespace-nowrap text-ink transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-accent xl:px-3"
+        aria-label={`Profile, Owner wallet ${shorten(provider.signer)}`}
       >
-        <SignerSeal address={provider.signer} />
+        <WalletIcon aria-hidden className="size-4 xl:hidden" />
         <span aria-hidden className="micr hidden text-[13px] xl:inline">
           {shorten(provider.signer)}
         </span>
         {mismatch ? (
           <TriangleAlertIcon
             className="size-4 text-warning"
-            aria-label="Wallet isn't your Signer"
+            aria-label="Connected wallet isn't your Owner wallet"
           />
         ) : null}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex flex-col gap-1 py-2">
-            <span className="text-xs font-normal text-muted-foreground">Signer</span>
+            <span className="text-xs font-normal text-muted-foreground">Owner wallet</span>
             <span className="flex items-center justify-between gap-2">
               <span className="micr text-[13px] text-ink">{shorten(provider.signer, 8, 6)}</span>
-              <CopyButton value={provider.signer} label="Copy Signer address" />
+              <CopyButton value={provider.signer} label="Copy Owner wallet address" />
             </span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         {mismatch ? (
           <div className="mx-1.5 mb-1.5 rounded-md border border-warning/45 px-2.5 py-2 text-xs leading-relaxed text-warning">
-            Your wallet is connected as {shorten(address ?? "")}. Only your Signer can approve a
-            Withdrawal, so switch accounts in your wallet first.
+            Connected as {shorten(address ?? "")}. Switch to your Owner wallet to approve
+            Withdrawals.
           </div>
         ) : null}
         <DropdownMenuSeparator />
@@ -239,29 +236,5 @@ function Profile({ provider }: { provider: Provider }) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function SignerSeal({ address }: { address: string }) {
-  const seed = Number.parseInt(address.slice(2, 10), 16);
-  const rings = [0, 1, 2, 3].map((index) =>
-    Math.min(13, 3.5 + ((seed >> (index * 3)) % 4) + index * 2.4),
-  );
-  return (
-    <svg aria-hidden viewBox="0 0 28 28" className="size-7 rounded-full bg-ink text-background">
-      {rings.map((radius) => (
-        <circle
-          key={radius}
-          cx="14"
-          cy="14"
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={0.7}
-          opacity={0.8}
-        />
-      ))}
-      <circle cx="14" cy="14" r="2" fill="currentColor" />
-    </svg>
   );
 }

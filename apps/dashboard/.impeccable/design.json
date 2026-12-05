@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T09:36:23.089Z",
+  "generatedAt": "2026-12-05T10:39:18.640Z",
   "title": "Design System: Herald Dashboard",
   "extensions": {
     "colorMeta": {
@@ -66,7 +66,7 @@
       },
       "link": {
         "role": "primary",
-        "displayName": "Cheque Link Blue",
+        "displayName": "Link Blue",
         "theme": "light",
         "tonalRamp": [
           "#000826",
@@ -92,21 +92,6 @@
           "#6fa4fe",
           "#abcbfe",
           "#e6effe"
-        ]
-      },
-      "guilloche": {
-        "role": "tertiary",
-        "displayName": "Guilloche Hairline",
-        "theme": "light",
-        "tonalRamp": [
-          "#080b11",
-          "#1e2531",
-          "#384255",
-          "#566276",
-          "#768399",
-          "#99a6bc",
-          "#c0cada",
-          "#e9eff8"
         ]
       },
       "secondary": {
@@ -321,7 +306,7 @@
       },
       "link-dark": {
         "role": "primary",
-        "displayName": "Cheque Link Blue (dark)",
+        "displayName": "Link Blue (dark)",
         "theme": "dark",
         "tonalRamp": [
           "#000a22",
@@ -362,21 +347,6 @@
           "#6ba5fe",
           "#a9cbfe",
           "#e6effe"
-        ]
-      },
-      "guilloche-dark": {
-        "role": "tertiary",
-        "displayName": "Guilloche Hairline (dark)",
-        "theme": "dark",
-        "tonalRamp": [
-          "#060b17",
-          "#1a243d",
-          "#304167",
-          "#4e608b",
-          "#6e82ae",
-          "#90a5d2",
-          "#bac9ea",
-          "#e8effe"
         ]
       },
       "secondary-dark": {
@@ -563,27 +533,35 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The one Balance on the Overview and Agent cheques."
+        "purpose": "The one Balance on the Overview and Agent pages."
       },
       "figure-lg": {
         "displayName": "Figure Large",
-        "purpose": "\"You send\" on the Withdrawal cheque and the Withdraw \"From\" Balance."
+        "purpose": "\"You send\" on the Withdrawal summary."
       },
       "figure-md": {
         "displayName": "Figure Medium",
-        "purpose": "The Payments received total on the Overview and Agent pages."
+        "purpose": "The Payments received total."
       },
       "figure": {
         "displayName": "Figure",
-        "purpose": "Agent slot Balances."
+        "purpose": "Agent slot and Agent row Balances."
+      },
+      "figure-sm": {
+        "displayName": "Figure Small",
+        "purpose": "The Withdraw \"From\" Balance."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page titles."
+        "purpose": "Page titles, including an Agent's label on its page."
+      },
+      "agent-name-suffix": {
+        "displayName": "Agent-name Suffix",
+        "purpose": "The muted .xhrld.eth suffix after the Agent's label in an Agent page title."
       },
       "headline-sm": {
         "displayName": "Headline Small",
-        "purpose": "Empty-state and sign-in step headings."
+        "purpose": "Empty-state headings and the sign-in API key step."
       },
       "title-dialog": {
         "displayName": "Dialog Title",
@@ -591,11 +569,7 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Section headings, outside their panels."
-      },
-      "cheque-legend": {
-        "displayName": "Cheque Legend",
-        "purpose": "Spectral italic printed words on an instrument: \"Balance of\", \"Withdrawal\", \"Pay to the order of\"."
+        "purpose": "Section headings and in-panel headings such as \"Balance\" and \"Payments received\"."
       },
       "body-lead": {
         "displayName": "Body Lead",
@@ -607,11 +581,11 @@
       },
       "helper": {
         "displayName": "Helper",
-        "purpose": "Field help, cheque notes and inline errors."
+        "purpose": "Field help, notes under an action and inline errors."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Field labels on cheques, table headers and chart axes."
+        "purpose": "Field labels, table headers and chart axes."
       },
       "nav": {
         "displayName": "Nav",
@@ -619,22 +593,18 @@
       },
       "micr": {
         "displayName": "MICR",
-        "purpose": "Receiving Addresses, Signer and Buyer addresses, and hashes."
+        "purpose": "Addresses, the Owner wallet address, Buyer addresses and hashes."
       },
       "agent-name": {
         "displayName": "Agent Name",
         "purpose": "Agent names such as weather.xhrld.eth."
-      },
-      "stamp": {
-        "displayName": "Stamp",
-        "purpose": "The Withdrawal status stamp only."
       }
     },
     "shadows": [
       {
         "name": "overlay-lift",
         "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1), 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent)",
-        "purpose": "Popovers, dropdown menus, select lists and comboboxes."
+        "purpose": "Dropdown menus, select lists and popovers."
       },
       {
         "name": "sheet-lift",
@@ -642,31 +612,21 @@
         "purpose": "The Withdrawal history sheet."
       },
       {
-        "name": "chart-tooltip-lift",
+        "name": "chart-readout-lift",
         "value": "0 6px 20px -8px rgb(10 42 102 / 0.35)",
         "purpose": "The per-day readout above the Payments received bars."
-      },
-      {
-        "name": "thumb-contact",
-        "value": "0 1px 2px rgb(10 42 102 / 0.25)",
-        "purpose": "The ink thumb of the segmented control."
       }
     ],
     "motion": [
       {
         "name": "ease-out-quint",
         "value": "cubic-bezier(0.22, 1, 0.36, 1)",
-        "purpose": "Tab underline, collapsible height and the signature ink-draw."
-      },
-      {
-        "name": "ease-out-expo",
-        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "The stamp-in."
+        "purpose": "Tab underline and collapsible height."
       },
       {
         "name": "duration-overlay",
         "value": "100ms",
-        "purpose": "Popover, menu and tooltip fade and zoom from 95%."
+        "purpose": "Popover, menu, select and tooltip fade and zoom from 95%."
       },
       {
         "name": "duration-quick",
@@ -686,17 +646,12 @@
       {
         "name": "duration-page",
         "value": "300ms",
-        "purpose": "Page fade-in and the tab underline scale."
+        "purpose": "Page fade-in, tab underline scale and sign-in step markers."
       },
       {
-        "name": "ink-draw",
-        "value": "900ms var(--ease-out-quint) both",
-        "purpose": "The signature stroke draws once when the wallet signs."
-      },
-      {
-        "name": "stamp-in",
-        "value": "360ms var(--ease-out-expo) both, delay 780ms on the Withdrawal cheque",
-        "purpose": "The status stamp presses in from 1.25 scale and 2px blur at -8°."
+        "name": "duration-fresh-row",
+        "value": "700ms",
+        "purpose": "A just-approved Withdrawal row's primary/8 tint fading back."
       },
       {
         "name": "reduced-motion",
@@ -708,22 +663,22 @@
       {
         "name": "sm",
         "value": "640px",
-        "note": "Page padding 32px; rosette seal shows; Transaction column shows."
+        "note": "Page padding 32px; Transaction column shows; Withdraw panels widen their padding."
       },
       {
         "name": "md",
         "value": "768px",
-        "note": "Agent roster in three columns; Agent column in tables."
+        "note": "Overview Agent slots in three columns; Agent rows go horizontal; Agent column in tables."
       },
       {
         "name": "lg",
         "value": "1024px",
-        "note": "Tabs move into the header bar; Overview 2fr/1fr; Withdraw two columns; sticky action bar hides."
+        "note": "Tabs move into the header bar; Overview 2fr/1fr; Withdraw 7/5 columns; sticky action bar hides."
       },
       {
         "name": "xl",
         "value": "1280px",
-        "note": "Full Receiving Address on cheques; Signer address in the profile pill; Latest Payments beside Latest Withdrawals."
+        "note": "Full Address on the Agent page; Owner wallet address in the profile trigger; Latest Payments beside Latest Withdrawals."
       }
     ]
   },
@@ -732,114 +687,114 @@
       "name": "Primary CTA Button",
       "kind": "button",
       "refersTo": "button-primary-cta",
-      "description": "The one filled action on a cheque: Withdraw, Review Withdrawal, Continue.",
-      "html": "<button class=\"ds-btn-primary\" type=\"button\">Withdraw <svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 10.5px; background: var(--primary, #006aff); color: #ffffff; font: 500 15px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-btn-primary:hover { background: color-mix(in oklab, var(--primary, #006aff) 80%, transparent); } .ds-btn-primary:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); } .ds-btn-primary:active { transform: scale(0.98); }"
+      "description": "The one filled action on a panel: Withdraw, Review Withdrawal, Create Agent.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Withdraw</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 2px; background: var(--primary, #006aff); color: var(--primary-foreground, #ffffff); font: 500 15px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-btn-primary:hover { background: color-mix(in oklab, var(--primary, #006aff) 80%, transparent); } .ds-btn-primary:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); } .ds-btn-primary:active { transform: scale(0.98); }"
     },
     {
       "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-outline",
-      "description": "Cancel, Retry, View all and secondary navigation.",
-      "html": "<button class=\"ds-btn-outline\" type=\"button\">Cancel</button>",
-      "css": ".ds-btn-outline { height: 36px; padding: 0 16px; border: 1px solid var(--border, #d9e2f0); border-radius: 10.5px; background: var(--background, #f4f7fb); color: var(--foreground, #0e1e3d); font: 500 14px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-btn-outline:hover { background: var(--muted, #edf2f9); } .ds-btn-outline:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); } .ds-btn-outline:active { transform: translateY(1px); }"
+      "description": "Secondary page actions such as View Payments, Cancel and Try again.",
+      "html": "<button class=\"ds-btn-outline\" type=\"button\">View Payments</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border: 1px solid var(--border, #d9e2f0); border-radius: 2px; background: var(--background, #f4f7fb); color: var(--foreground, #0e1e3d); font: 500 14px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-btn-outline:hover { background: var(--muted, #edf2f9); } .ds-btn-outline:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); } .ds-btn-outline:active { transform: translateY(1px); }"
     },
     {
       "name": "Text Field",
       "kind": "input",
-      "refersTo": "input",
-      "description": "Labelled field with help text; the Recipient variant sets the address in mono.",
-      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Recipient</span><input class=\"ds-input ds-input-micr\" value=\"0x16D726c2052ac8FC26618A0e8dceDc03AF1F704b\" /><span class=\"ds-field-help\">Any address on Base Sepolia.</span></label>",
-      "css": ".ds-field { display: flex; flex-direction: column; gap: 8px; font-family: \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; } .ds-field-label { font-size: 14px; color: var(--foreground, #0e1e3d); } .ds-field-help { font-size: 13px; color: var(--muted-foreground, #56657f); } .ds-input { height: 40px; padding: 4px 10px; border: 1px solid var(--input, #cdd8ea); border-radius: 10.5px; background: transparent; color: var(--foreground, #0e1e3d); font: 400 14px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; transition: border-color 150ms ease-out, box-shadow 150ms ease-out; } .ds-input-micr { font: 400 13px/1 \"JetBrains Mono Variable\", ui-monospace, monospace; letter-spacing: 0.06em; color: var(--ink, #0a2a66); } .ds-input:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); } .ds-input[aria-invalid=\"true\"] { border-color: var(--destructive, #c0262d); box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive, #c0262d) 20%, transparent); }"
+      "refersTo": "input-form",
+      "description": "A labelled 40px field on the Withdraw form and in dialogs.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Recipient</span><input class=\"ds-input\" value=\"0x16D726c2052ac8FC26618A0e8dceDc03AF1F704b\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 8px; font: 400 14px/1.43 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; color: var(--foreground, #0e1e3d); } .ds-input { height: 40px; padding: 0 10px; border: 1px solid var(--input, #cdd8ea); border-radius: 2px; background: var(--card, #ffffff); color: var(--ink, #0a2a66); font: 400 13px/1 \"JetBrains Mono Variable\", ui-monospace, monospace; letter-spacing: 0.06em; transition: border-color 150ms ease-out; } .ds-input:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); }"
     },
     {
       "name": "Header Tabs",
       "kind": "nav",
       "refersTo": "nav-tab",
-      "description": "The only navigation: centered page tabs with a 2px ink underline on the active tab.",
-      "html": "<nav class=\"ds-tabs\" aria-label=\"Dashboard\"><a class=\"ds-tab\" aria-current=\"page\" href=\"#\">Overview</a><a class=\"ds-tab\" href=\"#\">Agents</a><a class=\"ds-tab\" href=\"#\">Payments</a><a class=\"ds-tab\" href=\"#\">Withdraw</a><a class=\"ds-tab\" href=\"#\">API keys</a></nav>",
-      "css": ".ds-tabs { display: flex; gap: 4px; background: var(--background, #f4f7fb); border-bottom: 1px solid var(--border, #d9e2f0); } .ds-tab { position: relative; display: flex; align-items: center; height: 64px; padding: 0 12px; border-radius: 8.4px; color: var(--muted-foreground, #56657f); font: 500 15px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; text-decoration: none; transition: color 150ms ease-out; } .ds-tab:hover, .ds-tab[aria-current=\"page\"] { color: var(--ink, #0a2a66); } .ds-tab::after { content: \"\"; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 9999px; background: var(--ink, #0a2a66); transform: scaleX(0); transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-tab[aria-current=\"page\"]::after { transform: scaleX(1); } .ds-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring, #006aff); }"
+      "description": "The only navigation: centered tabs with a 2px ink underline on the active one.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab ds-tab-active\" href=\"#\">Overview</a><a class=\"ds-tab\" href=\"#\">Agents</a><a class=\"ds-tab\" href=\"#\">Payments</a><a class=\"ds-tab\" href=\"#\">Withdraw</a><a class=\"ds-tab\" href=\"#\">API keys</a></nav>",
+      "css": ".ds-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border, #d9e2f0); } .ds-tab { position: relative; display: flex; align-items: center; height: 64px; padding: 0 12px; border-radius: 2px; color: var(--muted-foreground, #56657f); font: 500 15px/1.5 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; text-decoration: none; transition: color 150ms ease-out; } .ds-tab:hover, .ds-tab-active { color: var(--ink, #0a2a66); } .ds-tab::after { content: \"\"; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: var(--ink, #0a2a66); transform: scaleX(0); transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-tab-active::after { transform: scaleX(1); } .ds-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring, #006aff); }"
     },
     {
       "name": "Environment Badge",
       "kind": "chip",
       "refersTo": "environment-badge-testnet",
-      "description": "Pill linking to the other Environment's dashboard; Testnet outlined, Mainnet filled ink.",
+      "description": "Names the Environment and links to the other dashboard.",
       "html": "<a class=\"ds-env\" href=\"#\"><span class=\"ds-env-dot\"></span>Testnet</a> <a class=\"ds-env ds-env-mainnet\" href=\"#\"><span class=\"ds-env-dot\"></span>Mainnet</a>",
-      "css": ".ds-env { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid color-mix(in oklab, var(--ink, #0a2a66) 20%, transparent); border-radius: 9999px; color: var(--ink, #0a2a66); font: 600 13px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; text-decoration: none; transition: background 150ms ease-out; } .ds-env:hover { background: var(--accent, #e6eefb); } .ds-env-dot { width: 6px; height: 6px; border-radius: 9999px; border: 1px solid currentColor; } .ds-env-mainnet { background: var(--ink, #0a2a66); color: var(--background, #f4f7fb); } .ds-env-mainnet:hover { background: color-mix(in oklab, var(--ink, #0a2a66) 90%, transparent); } .ds-env-mainnet .ds-env-dot { border: 0; background: var(--success, #0f7b53); } .ds-env:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); }"
+      "css": ".ds-env { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid color-mix(in oklab, var(--ink, #0a2a66) 20%, transparent); border-radius: 1px; color: var(--ink, #0a2a66); font: 600 13px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; text-decoration: none; transition: background-color 150ms ease-out; } .ds-env:hover { background: var(--accent, #e6eefb); } .ds-env:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); } .ds-env-dot { width: 6px; height: 6px; border-radius: 9999px; border: 1px solid currentColor; } .ds-env-mainnet { background: var(--ink, #0a2a66); color: var(--background, #f4f7fb); } .ds-env-mainnet:hover { background: color-mix(in oklab, var(--ink, #0a2a66) 90%, transparent); } .ds-env-mainnet .ds-env-dot { border: 0; background: var(--success, #0f7b53); }"
+    },
+    {
+      "name": "Balance Panel",
+      "kind": "card",
+      "refersTo": "balance-panel",
+      "description": "The defining component: one Balance figure on a flat panel, the Address, and Withdraw.",
+      "html": "<section class=\"ds-balance\"><h2 class=\"ds-balance-title\">Balance</h2><div class=\"ds-balance-figure\">$14.20</div><div class=\"ds-balance-foot\"><div class=\"ds-balance-address\"><span>Address</span><code>0x5E8c…4d11</code></div><button class=\"ds-balance-cta\" type=\"button\">Withdraw</button></div></section>",
+      "css": ".ds-balance { display: flex; flex-direction: column; gap: 24px; padding: 24px; border: 1px solid var(--border, #d9e2f0); border-radius: 2px; background: var(--card, #ffffff); } .ds-balance-title { margin: 0; color: var(--ink, #0a2a66); font: 500 1.25rem/1.25 \"Spectral\", ui-serif, Georgia, serif; letter-spacing: -0.01em; } .ds-balance-figure { padding-bottom: 20px; border-bottom: 1px solid color-mix(in oklab, var(--ink, #0a2a66) 15%, transparent); color: var(--ink, #0a2a66); font: 400 clamp(3.25rem, 7vw, 5.5rem)/1 \"Spectral\", ui-serif, Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; } .ds-balance-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; } .ds-balance-address { display: flex; flex-direction: column; gap: 4px; color: var(--muted-foreground, #56657f); font: 400 12px/1.33 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; } .ds-balance-address code { color: var(--ink, #0a2a66); font: 400 15px/1.4 \"JetBrains Mono Variable\", ui-monospace, monospace; letter-spacing: 0.14em; } .ds-balance-cta { height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 2px; background: var(--primary, #006aff); color: var(--primary-foreground, #ffffff); font: 500 15px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-balance-cta:hover { background: color-mix(in oklab, var(--primary, #006aff) 80%, transparent); } .ds-balance-cta:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); }"
     },
     {
       "name": "Agent Slot",
       "kind": "card",
       "refersTo": "agent-slot",
-      "description": "Flat ruled card for one Agent: mono name, Spectral Balance, Payments received line.",
-      "html": "<a class=\"ds-slot\" href=\"#\"><span class=\"ds-slot-top\"><span class=\"ds-slot-name\">weather.xhrld.eth</span><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></span><span class=\"ds-slot-bottom\"><span class=\"ds-slot-figure\">$14.20</span><span class=\"ds-slot-meta\">Payments received, last 30 days<b>$2.37 from 77 Payments</b></span></span></a>",
-      "css": ".ds-slot { display: flex; flex-direction: column; gap: 16px; width: 340px; padding: 20px; border: 1px solid var(--border, #d9e2f0); border-radius: 14px; background: var(--card, #ffffff); color: var(--ink, #0a2a66); text-decoration: none; transition: border-color 200ms ease-out, background-color 200ms ease-out, translate 200ms ease-out; } .ds-slot:hover { translate: 0 -1px; border-color: color-mix(in oklab, var(--ink, #0a2a66) 35%, transparent); } .ds-slot[aria-current=\"true\"] { border-color: var(--ink, #0a2a66); background: color-mix(in oklab, var(--accent, #e6eefb) 40%, var(--card, #ffffff)); } .ds-slot:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); } .ds-slot-top, .ds-slot-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; } .ds-slot-top svg { color: var(--muted-foreground, #56657f); } .ds-slot-name { font: 500 14px/1.4 \"JetBrains Mono Variable\", ui-monospace, monospace; } .ds-slot-figure { font: 400 2rem/1 \"Spectral\", ui-serif, Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; } .ds-slot-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font: 400 12px/1.33 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; color: var(--muted-foreground, #56657f); } .ds-slot-meta b { font-weight: 600; color: var(--ink, #0a2a66); }"
-    },
-    {
-      "name": "Cheque Face",
-      "kind": "custom",
-      "refersTo": "cheque-panel",
-      "description": "The signature instrument: guilloche, inner frame, one Spectral Balance over a hairline, MICR Receiving Address, Signer signature line and the Withdraw action.",
-      "html": "<div class=\"ds-cheque\"><svg class=\"ds-guilloche\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0.6\"><defs><pattern id=\"ds-g\" width=\"840\" height=\"270\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 45.0L12 49.6L24 53.6L36 56.4L48 57.9L60 57.7L72 55.8L84 52.6L96 48.5L108 43.8L120 39.4L132 35.6L144 33.0L156 32.0L168 32.6L180 34.8L192 38.3L204 42.7L216 47.3L228 51.7L240 55.2L252 57.4L264 58.0L276 57.0L288 54.4L300 50.6L312 46.2L324 41.5L336 37.4L348 34.2L360 32.3L372 32.1L384 33.6L396 36.4L408 40.4L420 45.0L432 49.6L444 53.6L456 56.4L468 57.9L480 57.7L492 55.8L504 52.6L516 48.5L528 43.8L540 39.4L552 35.6L564 33.0L576 32.0L588 32.6L600 34.8L612 38.3L624 42.7L636 47.3L648 51.7L660 55.2L672 57.4L684 58.0L696 57.0L708 54.4L720 50.6L732 46.2L744 41.5L756 37.4L768 34.2L780 32.3L792 32.1L804 33.6L816 36.4L828 40.4L840 45.0\" opacity=\"0.75\"/><path d=\"M0 50.7L12 54.4L24 57.0L36 58.0L48 57.4L60 55.2L72 51.7L84 47.3L96 42.7L108 38.3L120 34.8L132 32.6L144 32.0L156 33.1L168 35.6L180 39.4L192 43.9L204 48.5L216 52.7L228 55.9L240 57.7L252 57.9L264 56.4L276 53.5L288 49.6L300 45.0L312 40.4L324 36.4L336 33.5L348 32.1L360 32.3L372 34.2L384 37.4L396 41.6L408 46.2L420 50.7L432 54.4L444 57.0L456 58.0L468 57.4L480 55.2L492 51.7L504 47.3L516 42.7L528 38.3L540 34.8L552 32.6L564 32.0L576 33.1L588 35.6L600 39.4L612 43.9L624 48.5L636 52.7L648 55.9L660 57.7L672 57.9L684 56.4L696 53.5L708 49.6L720 45.0L732 40.4L744 36.4L756 33.5L768 32.1L780 32.3L792 34.2L804 37.4L816 41.6L828 46.2L840 50.7\" opacity=\"0.75\"/><path d=\"M0 55.2L12 57.4L24 58.0L36 56.9L48 54.4L60 50.6L72 46.1L84 41.5L96 37.3L108 34.1L120 32.3L132 32.1L144 33.6L156 36.5L168 40.5L180 45.0L192 49.6L204 53.6L216 56.5L228 57.9L240 57.7L252 55.8L264 52.6L276 48.4L288 43.8L300 39.3L312 35.6L324 33.0L336 32.0L348 32.6L360 34.9L372 38.4L384 42.7L396 47.4L408 51.7L420 55.2L432 57.4L444 58.0L456 56.9L468 54.4L480 50.6L492 46.1L504 41.5L516 37.3L528 34.1L540 32.3L552 32.1L564 33.6L576 36.5L588 40.5L600 45.0L612 49.6L624 53.6L636 56.5L648 57.9L660 57.7L672 55.8L684 52.6L696 48.4L708 43.8L720 39.3L732 35.6L744 33.0L756 32.0L768 32.6L780 34.9L792 38.4L804 42.7L816 47.4L828 51.7L840 55.2\" opacity=\"0.75\"/><path d=\"M0 57.7L12 57.9L24 56.4L36 53.5L48 49.5L60 45.0L72 40.4L84 36.4L96 33.5L108 32.1L120 32.3L132 34.2L144 37.4L156 41.6L168 46.2L180 50.7L192 54.4L204 57.0L216 58.0L228 57.3L240 55.1L252 51.6L264 47.3L276 42.6L288 38.3L300 34.8L312 32.6L324 32.0L336 33.1L348 35.6L360 39.4L372 43.9L384 48.5L396 52.7L408 55.9L420 57.7L432 57.9L444 56.4L456 53.5L468 49.5L480 45.0L492 40.4L504 36.4L516 33.5L528 32.1L540 32.3L552 34.2L564 37.4L576 41.6L588 46.2L600 50.7L612 54.4L624 57.0L636 58.0L648 57.3L660 55.1L672 51.6L684 47.3L696 42.6L708 38.3L720 34.8L732 32.6L744 32.0L756 33.1L768 35.6L780 39.4L792 43.9L804 48.5L816 52.7L828 55.9L840 57.7\" opacity=\"0.75\"/><path d=\"M0 57.7L12 55.8L24 52.6L36 48.4L48 43.8L60 39.3L72 35.6L84 33.0L96 32.0L108 32.7L120 34.9L132 38.4L144 42.7L156 47.4L168 51.7L180 55.2L192 57.4L204 58.0L216 56.9L228 54.4L240 50.6L252 46.1L264 41.5L276 37.3L288 34.1L300 32.3L312 32.1L324 33.6L336 36.5L348 40.5L360 45.1L372 49.6L384 53.6L396 56.5L408 57.9L420 57.7L432 55.8L444 52.6L456 48.4L468 43.8L480 39.3L492 35.6L504 33.0L516 32.0L528 32.7L540 34.9L552 38.4L564 42.7L576 47.4L588 51.7L600 55.2L612 57.4L624 58.0L636 56.9L648 54.4L660 50.6L672 46.1L684 41.5L696 37.3L708 34.1L720 32.3L732 32.1L744 33.6L756 36.5L768 40.5L780 45.1L792 49.6L804 53.6L816 56.5L828 57.9L840 57.7\" opacity=\"0.75\"/><path d=\"M0 55.1L12 51.6L24 47.2L36 42.6L48 38.3L60 34.8L72 32.6L84 32.0L96 33.1L108 35.7L120 39.4L132 43.9L144 48.5L156 52.7L168 55.9L180 57.7L192 57.9L204 56.4L216 53.5L228 49.5L240 44.9L252 40.4L264 36.4L276 33.5L288 32.1L300 32.3L312 34.2L324 37.4L336 41.6L348 46.2L360 50.7L372 54.5L384 57.0L396 58.0L408 57.3L420 55.1L432 51.6L444 47.2L456 42.6L468 38.3L480 34.8L492 32.6L504 32.0L516 33.1L528 35.7L540 39.4L552 43.9L564 48.5L576 52.7L588 55.9L600 57.7L612 57.9L624 56.4L636 53.5L648 49.5L660 44.9L672 40.4L684 36.4L696 33.5L708 32.1L720 32.3L732 34.2L744 37.4L756 41.6L768 46.2L780 50.7L792 54.5L804 57.0L816 58.0L828 57.3L840 55.1\" opacity=\"0.75\"/><path d=\"M0 50.6L12 46.1L24 41.5L36 37.3L48 34.1L60 32.3L72 32.1L84 33.6L96 36.5L108 40.5L120 45.1L132 49.7L144 53.6L156 56.5L168 57.9L180 57.7L192 55.8L204 52.6L216 48.4L228 43.7L240 39.3L252 35.5L264 33.0L276 32.0L288 32.7L300 34.9L312 38.4L324 42.8L336 47.4L348 51.7L360 55.2L372 57.4L384 58.0L396 56.9L408 54.3L420 50.6L432 46.1L444 41.5L456 37.3L468 34.1L480 32.3L492 32.1L504 33.6L516 36.5L528 40.5L540 45.1L552 49.7L564 53.6L576 56.5L588 57.9L600 57.7L612 55.8L624 52.6L636 48.4L648 43.7L660 39.3L672 35.5L684 33.0L696 32.0L708 32.7L720 34.9L732 38.4L744 42.8L756 47.4L768 51.7L780 55.2L792 57.4L804 58.0L816 56.9L828 54.3L840 50.6\" opacity=\"0.75\"/><path d=\"M0 135.0L12 141.9L24 147.5L36 150.6L48 150.6L60 147.5L72 141.9L84 135.0L96 128.1L108 122.5L120 119.4L132 119.4L144 122.5L156 128.1L168 135.0L180 141.9L192 147.5L204 150.6L216 150.6L228 147.5L240 141.9L252 135.0L264 128.1L276 122.5L288 119.4L300 119.4L312 122.5L324 128.1L336 135.0L348 141.9L360 147.5L372 150.6L384 150.6L396 147.5L408 141.9L420 135.0L432 128.1L444 122.5L456 119.4L468 119.4L480 122.5L492 128.1L504 135.0L516 141.9L528 147.5L540 150.6L552 150.6L564 147.5L576 141.9L588 135.0L600 128.1L612 122.5L624 119.4L636 119.4L648 122.5L660 128.1L672 135.0L684 141.9L696 147.5L708 150.6L720 150.6L732 147.5L744 141.9L756 135.0L768 128.1L780 122.5L792 119.4L804 119.4L816 122.5L828 128.1L840 135.0\" opacity=\"0.75\"/><path d=\"M0 142.0L12 147.5L24 150.6L36 150.6L48 147.5L60 141.9L72 135.0L84 128.0L96 122.5L108 119.4L120 119.4L132 122.5L144 128.1L156 135.0L168 142.0L180 147.5L192 150.6L204 150.6L216 147.5L228 141.9L240 135.0L252 128.0L264 122.5L276 119.4L288 119.4L300 122.5L312 128.1L324 135.0L336 142.0L348 147.5L360 150.6L372 150.6L384 147.5L396 141.9L408 135.0L420 128.0L432 122.5L444 119.4L456 119.4L468 122.5L480 128.1L492 135.0L504 142.0L516 147.5L528 150.6L540 150.6L552 147.5L564 141.9L576 135.0L588 128.0L600 122.5L612 119.4L624 119.4L636 122.5L648 128.1L660 135.0L672 142.0L684 147.5L696 150.6L708 150.6L720 147.5L732 141.9L744 135.0L756 128.0L768 122.5L780 119.4L792 119.4L804 122.5L816 128.1L828 135.0L840 142.0\" opacity=\"0.75\"/><path d=\"M0 147.5L12 150.6L24 150.6L36 147.5L48 141.9L60 135.0L72 128.0L84 122.5L96 119.4L108 119.4L120 122.5L132 128.1L144 135.0L156 142.0L168 147.5L180 150.6L192 150.6L204 147.5L216 141.9L228 135.0L240 128.0L252 122.5L264 119.4L276 119.4L288 122.5L300 128.1L312 135.0L324 142.0L336 147.5L348 150.6L360 150.6L372 147.5L384 141.9L396 135.0L408 128.0L420 122.5L432 119.4L444 119.4L456 122.5L468 128.1L480 135.0L492 142.0L504 147.5L516 150.6L528 150.6L540 147.5L552 141.9L564 135.0L576 128.0L588 122.5L600 119.4L612 119.4L624 122.5L636 128.1L648 135.0L660 142.0L672 147.5L684 150.6L696 150.6L708 147.5L720 141.9L732 135.0L744 128.0L756 122.5L768 119.4L780 119.4L792 122.5L804 128.1L816 135.0L828 142.0L840 147.5\" opacity=\"0.75\"/><path d=\"M0 150.6L12 150.6L24 147.5L36 141.9L48 134.9L60 128.0L72 122.5L84 119.4L96 119.4L108 122.5L120 128.1L132 135.1L144 142.0L156 147.5L168 150.6L180 150.6L192 147.5L204 141.9L216 134.9L228 128.0L240 122.5L252 119.4L264 119.4L276 122.5L288 128.1L300 135.1L312 142.0L324 147.5L336 150.6L348 150.6L360 147.5L372 141.9L384 134.9L396 128.0L408 122.5L420 119.4L432 119.4L444 122.5L456 128.1L468 135.1L480 142.0L492 147.5L504 150.6L516 150.6L528 147.5L540 141.9L552 134.9L564 128.0L576 122.5L588 119.4L600 119.4L612 122.5L624 128.1L636 135.1L648 142.0L660 147.5L672 150.6L684 150.6L696 147.5L708 141.9L720 134.9L732 128.0L744 122.5L756 119.4L768 119.4L780 122.5L792 128.1L804 135.1L816 142.0L828 147.5L840 150.6\" opacity=\"0.75\"/><path d=\"M0 150.6L12 147.5L24 141.9L36 134.9L48 128.0L60 122.4L72 119.4L84 119.4L96 122.5L108 128.1L120 135.1L132 142.0L144 147.6L156 150.6L168 150.6L180 147.5L192 141.9L204 134.9L216 128.0L228 122.4L240 119.4L252 119.4L264 122.5L276 128.1L288 135.1L300 142.0L312 147.6L324 150.6L336 150.6L348 147.5L360 141.9L372 134.9L384 128.0L396 122.4L408 119.4L420 119.4L432 122.5L444 128.1L456 135.1L468 142.0L480 147.6L492 150.6L504 150.6L516 147.5L528 141.9L540 134.9L552 128.0L564 122.4L576 119.4L588 119.4L600 122.5L612 128.1L624 135.1L636 142.0L648 147.6L660 150.6L672 150.6L684 147.5L696 141.9L708 134.9L720 128.0L732 122.4L744 119.4L756 119.4L768 122.5L780 128.1L792 135.1L804 142.0L816 147.6L828 150.6L840 150.6\" opacity=\"0.75\"/><path d=\"M0 147.4L12 141.9L24 134.9L36 128.0L48 122.4L60 119.4L72 119.4L84 122.6L96 128.1L108 135.1L120 142.0L132 147.6L144 150.6L156 150.6L168 147.4L180 141.9L192 134.9L204 128.0L216 122.4L228 119.4L240 119.4L252 122.6L264 128.1L276 135.1L288 142.0L300 147.6L312 150.6L324 150.6L336 147.4L348 141.9L360 134.9L372 128.0L384 122.4L396 119.4L408 119.4L420 122.6L432 128.1L444 135.1L456 142.0L468 147.6L480 150.6L492 150.6L504 147.4L516 141.9L528 134.9L540 128.0L552 122.4L564 119.4L576 119.4L588 122.6L600 128.1L612 135.1L624 142.0L636 147.6L648 150.6L660 150.6L672 147.4L684 141.9L696 134.9L708 128.0L720 122.4L732 119.4L744 119.4L756 122.6L768 128.1L780 135.1L792 142.0L804 147.6L816 150.6L828 150.6L840 147.4\" opacity=\"0.75\"/><path d=\"M0 141.8L12 134.9L24 128.0L36 122.4L48 119.4L60 119.4L72 122.6L84 128.2L96 135.1L108 142.0L120 147.6L132 150.6L144 150.6L156 147.4L168 141.8L180 134.9L192 128.0L204 122.4L216 119.4L228 119.4L240 122.6L252 128.2L264 135.1L276 142.0L288 147.6L300 150.6L312 150.6L324 147.4L336 141.8L348 134.9L360 128.0L372 122.4L384 119.4L396 119.4L408 122.6L420 128.2L432 135.1L444 142.0L456 147.6L468 150.6L480 150.6L492 147.4L504 141.8L516 134.9L528 128.0L540 122.4L552 119.4L564 119.4L576 122.6L588 128.2L600 135.1L612 142.0L624 147.6L636 150.6L648 150.6L660 147.4L672 141.8L684 134.9L696 128.0L708 122.4L720 119.4L732 119.4L744 122.6L756 128.2L768 135.1L780 142.0L792 147.6L804 150.6L816 150.6L828 147.4L840 141.8\" opacity=\"0.75\"/><path d=\"M0 225.0L12 231.7L24 236.4L36 238.0L48 235.8L60 230.6L72 223.8L84 217.4L96 213.0L108 212.1L120 214.8L132 220.4L144 227.3L156 233.6L168 237.4L180 237.7L192 234.4L204 228.5L216 221.5L228 215.6L240 212.3L252 212.6L264 216.4L276 222.7L288 229.6L300 235.2L312 237.9L324 237.0L336 232.6L348 226.2L360 219.4L372 214.2L384 212.0L396 213.6L408 218.3L420 225.0L432 231.7L444 236.4L456 238.0L468 235.8L480 230.6L492 223.8L504 217.4L516 213.0L528 212.1L540 214.8L552 220.4L564 227.3L576 233.6L588 237.4L600 237.7L612 234.4L624 228.5L636 221.5L648 215.6L660 212.3L672 212.6L684 216.4L696 222.7L708 229.6L720 235.2L732 237.9L744 237.0L756 232.6L768 226.2L780 219.4L792 214.2L804 212.0L816 213.6L828 218.3L840 225.0\" opacity=\"0.75\"/><path d=\"M0 230.7L12 235.9L24 238.0L36 236.4L48 231.7L60 225.0L72 218.3L84 213.5L96 212.0L108 214.2L120 219.4L132 226.2L144 232.7L156 237.0L168 237.9L180 235.2L192 229.6L204 222.7L216 216.4L228 212.6L240 212.3L252 215.6L264 221.6L276 228.5L288 234.4L300 237.7L312 237.4L324 233.5L336 227.3L348 220.4L360 214.8L372 212.1L384 213.1L396 217.4L408 223.9L420 230.7L432 235.9L444 238.0L456 236.4L468 231.7L480 225.0L492 218.3L504 213.5L516 212.0L528 214.2L540 219.4L552 226.2L564 232.7L576 237.0L588 237.9L600 235.2L612 229.6L624 222.7L636 216.4L648 212.6L660 212.3L672 215.6L684 221.6L696 228.5L708 234.4L720 237.7L732 237.4L744 233.5L756 227.3L768 220.4L780 214.8L792 212.1L804 213.1L816 217.4L828 223.9L840 230.7\" opacity=\"0.75\"/><path d=\"M0 235.2L12 237.9L24 236.9L36 232.6L48 226.1L60 219.3L72 214.1L84 212.0L96 213.6L108 218.4L120 225.0L132 231.7L144 236.5L156 238.0L168 235.8L180 230.6L192 223.8L204 217.3L216 213.0L228 212.1L240 214.9L252 220.5L264 227.4L276 233.6L288 237.4L300 237.7L312 234.4L324 228.4L336 221.5L348 215.6L360 212.3L372 212.6L384 216.5L396 222.7L408 229.6L420 235.2L432 237.9L444 236.9L456 232.6L468 226.1L480 219.3L492 214.1L504 212.0L516 213.6L528 218.4L540 225.0L552 231.7L564 236.5L576 238.0L588 235.8L600 230.6L612 223.8L624 217.3L636 213.0L648 212.1L660 214.9L672 220.5L684 227.4L696 233.6L708 237.4L720 237.7L732 234.4L744 228.4L756 221.5L768 215.6L780 212.3L792 212.6L804 216.5L816 222.7L828 229.6L840 235.2\" opacity=\"0.75\"/><path d=\"M0 237.7L12 237.3L24 233.5L36 227.3L48 220.4L60 214.8L72 212.1L84 213.1L96 217.4L108 223.9L120 230.7L132 235.9L144 238.0L156 236.4L168 231.6L180 225.0L192 218.3L204 213.5L216 212.0L228 214.2L240 219.4L252 226.2L264 232.7L276 237.0L288 237.9L300 235.1L312 229.5L324 222.6L336 216.4L348 212.6L360 212.3L372 215.6L384 221.6L396 228.5L408 234.4L420 237.7L432 237.3L444 233.5L456 227.3L468 220.4L480 214.8L492 212.1L504 213.1L516 217.4L528 223.9L540 230.7L552 235.9L564 238.0L576 236.4L588 231.6L600 225.0L612 218.3L624 213.5L636 212.0L648 214.2L660 219.4L672 226.2L684 232.7L696 237.0L708 237.9L720 235.1L732 229.5L744 222.6L756 216.4L768 212.6L780 212.3L792 215.6L804 221.6L816 228.5L828 234.4L840 237.7\" opacity=\"0.75\"/><path d=\"M0 237.7L12 234.4L24 228.4L36 221.5L48 215.6L60 212.3L72 212.7L84 216.5L96 222.7L108 229.6L120 235.2L132 237.9L144 236.9L156 232.6L168 226.1L180 219.3L192 214.1L204 212.0L216 213.6L228 218.4L240 225.1L252 231.7L264 236.5L276 238.0L288 235.8L300 230.6L312 223.8L324 217.3L336 213.0L348 212.1L360 214.9L372 220.5L384 227.4L396 233.6L408 237.4L420 237.7L432 234.4L444 228.4L456 221.5L468 215.6L480 212.3L492 212.7L504 216.5L516 222.7L528 229.6L540 235.2L552 237.9L564 236.9L576 232.6L588 226.1L600 219.3L612 214.1L624 212.0L636 213.6L648 218.4L660 225.1L672 231.7L684 236.5L696 238.0L708 235.8L720 230.6L732 223.8L744 217.3L756 213.0L768 212.1L780 214.9L792 220.5L804 227.4L816 233.6L828 237.4L840 237.7\" opacity=\"0.75\"/><path d=\"M0 235.1L12 229.5L24 222.6L36 216.4L48 212.6L60 212.3L72 215.7L84 221.6L96 228.5L108 234.5L120 237.7L132 237.3L144 233.5L156 227.2L168 220.4L180 214.8L192 212.1L204 213.1L216 217.4L228 223.9L240 230.7L252 235.9L264 238.0L276 236.4L288 231.6L300 224.9L312 218.3L324 213.5L336 212.0L348 214.2L360 219.4L372 226.2L384 232.7L396 237.0L408 237.9L420 235.1L432 229.5L444 222.6L456 216.4L468 212.6L480 212.3L492 215.7L504 221.6L516 228.5L528 234.5L540 237.7L552 237.3L564 233.5L576 227.2L588 220.4L600 214.8L612 212.1L624 213.1L636 217.4L648 223.9L660 230.7L672 235.9L684 238.0L696 236.4L708 231.6L720 224.9L732 218.3L744 213.5L756 212.0L768 214.2L780 219.4L792 226.2L804 232.7L816 237.0L828 237.9L840 235.1\" opacity=\"0.75\"/><path d=\"M0 230.6L12 223.7L24 217.3L36 213.0L48 212.1L60 214.9L72 220.5L84 227.4L96 233.6L108 237.4L120 237.7L132 234.3L144 228.4L156 221.5L168 215.5L180 212.3L192 212.7L204 216.5L216 222.8L228 229.7L240 235.2L252 237.9L264 236.9L276 232.6L288 226.1L300 219.3L312 214.1L324 212.0L336 213.6L348 218.4L360 225.1L372 231.7L384 236.5L396 238.0L408 235.8L420 230.6L432 223.7L444 217.3L456 213.0L468 212.1L480 214.9L492 220.5L504 227.4L516 233.6L528 237.4L540 237.7L552 234.3L564 228.4L576 221.5L588 215.5L600 212.3L612 212.7L624 216.5L636 222.8L648 229.7L660 235.2L672 237.9L684 236.9L696 232.6L708 226.1L720 219.3L732 214.1L744 212.0L756 213.6L768 218.4L780 225.1L792 231.7L804 236.5L816 238.0L828 235.8L840 230.6\" opacity=\"0.75\"/></pattern></defs><rect width=\"100%\" height=\"100%\" fill=\"url(#ds-g)\" stroke=\"none\"/></svg><div class=\"ds-cheque-frame\"></div><div class=\"ds-cheque-body\"><div class=\"ds-cheque-head\"><span class=\"ds-cheque-legend\">Balance of</span><span class=\"ds-cheque-date\">Dec 5</span></div><div><div class=\"ds-cheque-figure\">$20.00</div><div class=\"ds-cheque-rule\"></div></div><div class=\"ds-cheque-addr\"><span class=\"ds-cheque-label\">Receiving Address</span><span class=\"ds-micr\">0x5E8c…4d11</span></div><div class=\"ds-cheque-foot\"><div class=\"ds-signer\"><svg class=\"ds-sig\" viewBox=\"0 0 190 32\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><path pathLength=\"1\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 28C5.5 25.2 10 15.5 13 11C16 6.5 21.7 2.5 24 2C26.3 1.5 30 3.8 29 5C28 6.2 24 15.3 21 19C18 22.7 14.3 28.5 13 28C11.7 27.5 9.2 23.5 12 22C14.8 20.5 22.2 17.3 27 15C31.8 12.7 38 10.2 41 12C44 13.8 43.7 24.8 45 26C46.3 27.2 51.3 19.3 55 17C58.7 14.7 65.3 11.5 67 12C68.7 12.5 62.7 17.7 63 20C63.3 22.3 65.7 26.7 69 26C72.3 25.3 78.3 20.8 83 16C87.7 11.2 94.7 4.7 97 3C99.3 1.3 101 3.5 100 6C99 8.5 91.8 18.5 91 22C90.2 25.5 92 27.5 95 27C98 26.5 104.3 21 109 19C113.7 17 118 14.3 123 15C128 15.7 133.2 21.3 139 23C144.8 24.7 152.3 26 158 25C163.7 24 170.2 20.2 175 17C179.8 13.8 185 7.8 187 6\"/></svg><div class=\"ds-signer-line\"></div><span class=\"ds-cheque-label\">Signer <span class=\"ds-micr\">0x16D7…704b</span></span></div><button class=\"ds-btn-primary\" type=\"button\">Withdraw <svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button></div></div></div>",
-      "css": ".ds-cheque { position: relative; overflow: hidden; width: 640px; border: 1px solid var(--border, #d9e2f0); border-radius: 14px; background: var(--card, #ffffff); color: var(--ink, #0a2a66); font-family: \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; } .ds-guilloche { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--guilloche, #c8d6ee); opacity: 0.8; pointer-events: none; } .ds-cheque-frame { position: absolute; inset: 10px; border: 1px solid var(--guilloche, #c8d6ee); border-radius: 10px; pointer-events: none; } .ds-cheque-body { position: relative; display: flex; flex-direction: column; gap: 24px; padding: 36px; } .ds-cheque-head { display: flex; justify-content: space-between; align-items: baseline; } .ds-cheque-legend { font: italic 400 17px/1.5 \"Spectral\", ui-serif, Georgia, serif; } .ds-cheque-date, .ds-cheque-label { font-size: 12px; color: var(--muted-foreground, #56657f); } .ds-cheque-figure { font: 400 5.5rem/1 \"Spectral\", ui-serif, Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; } .ds-cheque-rule { height: 1px; margin-top: 12px; max-width: 36rem; background: color-mix(in oklab, var(--ink, #0a2a66) 25%, transparent); } .ds-cheque-addr { display: flex; flex-direction: column; gap: 8px; } .ds-micr { font: 400 15px/1.4 \"JetBrains Mono Variable\", ui-monospace, monospace; letter-spacing: 0.14em; font-variant-ligatures: none; color: var(--ink, #0a2a66); } .ds-cheque-label .ds-micr { font-size: 11px; } .ds-cheque-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; } .ds-signer { display: flex; flex-direction: column; gap: 6px; width: 17rem; } .ds-sig { width: 72%; height: auto; margin-bottom: -4px; overflow: visible; color: var(--ink, #0a2a66); } .ds-signer-line { height: 1px; background: color-mix(in oklab, var(--ink, #0a2a66) 40%, transparent); } .ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 10.5px; background: var(--primary, #006aff); color: #ffffff; font: 500 15px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-btn-primary:hover { background: color-mix(in oklab, var(--primary, #006aff) 80%, transparent); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); } .ds-btn-primary:active { transform: scale(0.98); }"
-    },
-    {
-      "name": "Signature and Stamp",
-      "kind": "custom",
-      "refersTo": "stamp",
-      "description": "The Approval: the per-Signer flourish ink-draws on the Signer line, then the rotated APPROVED stamp lands over its tail.",
-      "html": "<div class=\"ds-approval\"><div class=\"ds-approval-sig\"><svg class=\"ds-sig ds-sig-draw\" viewBox=\"0 0 190 32\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><path pathLength=\"1\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 28C5.5 25.2 10 15.5 13 11C16 6.5 21.7 2.5 24 2C26.3 1.5 30 3.8 29 5C28 6.2 24 15.3 21 19C18 22.7 14.3 28.5 13 28C11.7 27.5 9.2 23.5 12 22C14.8 20.5 22.2 17.3 27 15C31.8 12.7 38 10.2 41 12C44 13.8 43.7 24.8 45 26C46.3 27.2 51.3 19.3 55 17C58.7 14.7 65.3 11.5 67 12C68.7 12.5 62.7 17.7 63 20C63.3 22.3 65.7 26.7 69 26C72.3 25.3 78.3 20.8 83 16C87.7 11.2 94.7 4.7 97 3C99.3 1.3 101 3.5 100 6C99 8.5 91.8 18.5 91 22C90.2 25.5 92 27.5 95 27C98 26.5 104.3 21 109 19C113.7 17 118 14.3 123 15C128 15.7 133.2 21.3 139 23C144.8 24.7 152.3 26 158 25C163.7 24 170.2 20.2 175 17C179.8 13.8 185 7.8 187 6\"/></svg><div class=\"ds-approval-line\"></div><span class=\"ds-approval-caption\">Signer <span>0x16D7…704b</span></span></div><span class=\"ds-stamp\" role=\"status\">Approved</span></div>",
-      "css": ".ds-approval { position: relative; width: 320px; padding: 16px 8px 8px; font-family: \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; color: var(--ink, #0a2a66); } .ds-approval-sig { display: flex; flex-direction: column; gap: 6px; } .ds-sig { width: 72%; height: auto; margin-bottom: -4px; overflow: visible; } .ds-sig-draw path { stroke-dasharray: 1; animation: ds-ink-draw 900ms cubic-bezier(0.22, 1, 0.36, 1) both; } .ds-approval-line { height: 1px; background: color-mix(in oklab, var(--ink, #0a2a66) 40%, transparent); } .ds-approval-caption { font-size: 11px; color: var(--muted-foreground, #56657f); } .ds-approval-caption span { font-family: \"JetBrains Mono Variable\", ui-monospace, monospace; letter-spacing: 0.14em; color: var(--ink, #0a2a66); } .ds-stamp { position: absolute; top: 4px; right: 0; display: inline-flex; padding: 4px 10px; border: 2px solid color-mix(in oklab, var(--success, #0f7b53) 40%, transparent); border-radius: 5px; outline: 1px solid color-mix(in oklab, var(--success, #0f7b53) 30%, transparent); outline-offset: 2px; color: var(--success, #0f7b53); font: 700 11px/1.4 \"JetBrains Mono Variable\", ui-monospace, monospace; letter-spacing: 0.18em; text-transform: uppercase; transform: rotate(-8deg); animation: ds-stamp-in 360ms cubic-bezier(0.16, 1, 0.3, 1) 780ms both; } @keyframes ds-ink-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } @keyframes ds-stamp-in { from { opacity: 0; transform: rotate(-8deg) scale(1.25); filter: blur(2px); } to { opacity: 1; transform: rotate(-8deg) scale(1); filter: blur(0); } } @media (prefers-reduced-motion: reduce) { .ds-sig-draw path, .ds-stamp { animation-duration: 0.01ms; animation-delay: 0ms; } }"
+      "description": "An Agent on the Overview: name, Balance and 30-day Payments received.",
+      "html": "<a class=\"ds-slot\" href=\"#\"><span class=\"ds-slot-name\">weather.xhrld.eth</span><span class=\"ds-slot-row\"><span class=\"ds-slot-figure\">$14.20</span><span class=\"ds-slot-note\"><b>$2.37</b> from 77 Payments, last 30 days</span></span></a>",
+      "css": ".ds-slot { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--border, #d9e2f0); border-radius: 2px; background: var(--card, #ffffff); text-decoration: none; transition: border-color 200ms ease-out, translate 200ms ease-out; } .ds-slot:hover { translate: 0 -1px; border-color: color-mix(in oklab, var(--ink, #0a2a66) 35%, transparent); } .ds-slot:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); } .ds-slot-name { color: var(--ink, #0a2a66); font: 500 14px/1.4 \"JetBrains Mono Variable\", ui-monospace, monospace; } .ds-slot-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; } .ds-slot-figure { color: var(--ink, #0a2a66); font: 400 2rem/1 \"Spectral\", ui-serif, Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; } .ds-slot-note { color: var(--muted-foreground, #56657f); font: 400 12px/1.33 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; text-align: right; } .ds-slot-note b { color: var(--ink, #0a2a66); font-weight: 600; }"
     },
     {
       "name": "Segmented Control",
       "kind": "chip",
       "refersTo": "segmented",
-      "description": "7d / 30d / 90d window picker with a sliding ink thumb.",
-      "html": "<div class=\"ds-seg\" role=\"radiogroup\" aria-label=\"Window\"><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"false\" type=\"button\">7d</button><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"true\" type=\"button\">30d</button><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"false\" type=\"button\">90d</button></div>",
-      "css": ".ds-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: 10.5px; background: var(--muted, #edf2f9); box-shadow: inset 0 0 0 1px var(--border, #d9e2f0); } .ds-seg-opt { height: 32px; min-width: 48px; padding: 0 12px; border: 0; border-radius: 8.5px; background: transparent; color: var(--muted-foreground, #56657f); font: 500 14px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; transition: color 200ms ease-out, background 200ms ease-out; } .ds-seg-opt:hover { color: var(--ink, #0a2a66); } .ds-seg-opt[aria-checked=\"true\"] { background: var(--ink, #0a2a66); color: var(--background, #f4f7fb); box-shadow: 0 1px 2px rgb(10 42 102 / 0.25); } .ds-seg-opt:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); }"
+      "description": "The 7d / 30d / 90d period switch with a sliding ink thumb.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"false\">7d</button><button class=\"ds-seg-opt ds-seg-on\" role=\"radio\" aria-checked=\"true\">30d</button><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"false\">90d</button></div>",
+      "css": ".ds-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: 2px; background: var(--muted, #edf2f9); box-shadow: inset 0 0 0 1px var(--border, #d9e2f0); } .ds-seg-opt { height: 28px; min-width: 40px; padding: 0 10px; border: 0; border-radius: 1px; background: transparent; color: var(--muted-foreground, #56657f); font: 500 12px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; transition: color 200ms ease-out, background-color 200ms ease-out; } .ds-seg-opt:hover { color: var(--ink, #0a2a66); } .ds-seg-on, .ds-seg-on:hover { background: var(--ink, #0a2a66); color: var(--background, #f4f7fb); } .ds-seg-opt:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); }"
     },
     {
       "name": "Status Mark",
       "kind": "chip",
-      "refersTo": "stamp",
-      "description": "Inline status in lists: SVG glyph plus word in the tone colour, never colour alone.",
-      "html": "<span class=\"ds-status ds-status-success\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><path d=\"m2.5 6.2 2.3 2.3 4.7-5\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>Completed</span> <span class=\"ds-status ds-status-muted\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"6\" r=\"4.2\" stroke-width=\"1.4\"/><path d=\"M3.2 8.8 8.8 3.2\" stroke-width=\"1.4\"/></svg>Expired</span> <span class=\"ds-soon\">Coming soon</span>",
-      "css": ".ds-status { display: inline-flex; align-items: center; gap: 6px; font: 500 14px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; white-space: nowrap; } .ds-status-success { color: var(--success, #0f7b53); } .ds-status-muted { color: var(--muted-foreground, #56657f); } .ds-soon { display: inline-flex; padding: 2px 8px; border: 1px dashed color-mix(in oklab, var(--ink, #0a2a66) 30%, transparent); border-radius: 9999px; color: var(--muted-foreground, #56657f); font: 500 11px/1.4 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; }"
+      "description": "Inline status: a 12px glyph plus the word, in the tone colour.",
+      "html": "<span class=\"ds-status ds-status-success\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><path d=\"m2.5 6.2 2.3 2.3 4.7-5\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>Completed</span> <span class=\"ds-status ds-status-muted\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"6\" r=\"4.2\" stroke-width=\"1.4\"/><path d=\"M3.2 8.8 8.8 3.2\" stroke-width=\"1.4\"/></svg>Expired</span>",
+      "css": ".ds-status { display: inline-flex; align-items: center; gap: 6px; font: 500 13px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; white-space: nowrap; } .ds-status-success { color: var(--success, #0f7b53); } .ds-status-muted { color: var(--muted-foreground, #56657f); }"
+    },
+    {
+      "name": "Soon Tag",
+      "kind": "chip",
+      "refersTo": "soon-tag",
+      "description": "Marks a disabled feature with its one reason.",
+      "html": "<span class=\"ds-soon\">Coming soon</span>",
+      "css": ".ds-soon { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px dashed color-mix(in oklab, var(--ink, #0a2a66) 30%, transparent); border-radius: 1px; color: var(--muted-foreground, #56657f); font: 500 11px/1.4 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; white-space: nowrap; }"
     }
   ],
   "narrative": {
     "northStar": "The Cheque",
-    "overview": "The dashboard is a chequebook for money the Provider's own Signer controls. Each Balance is printed like the face of a cheque, in large intaglio-navy Spectral figures over a hairline rule, framed by a guilloche line pattern and a security rosette. The Approval is the signature on that cheque: a per-Signer ink flourish drawn on the Signer line, then an APPROVED stamp pressed over its tail. The system rejects the dark developer console with grey stat cards and sparklines.\n\nEverything else is quiet instrument paper. Light mode is cool paper with white panels, and dark mode is deep night navy with slightly lifted navy panels. Panels are drawn with 1px rules and a 14px corner, and depth comes from tone and lines, not shadows. Density is low and readable from across a room: one figure per cheque, one primary action per cheque, generous section gaps, and short task-led copy.\n\nThree faces carry three jobs. Spectral sets headings and headline figures. Figtree sets all UI text. JetBrains Mono, tracked wide like a MICR line, sets addresses and hashes. Josefin Sans appears only as outlined glyphs inside the wordmark SVG.",
+    "overview": "The dashboard reads like a clean bank statement for money the Provider's own wallet controls. Its one defining move is the amount line of a cheque: each Balance is set as one large tabular Spectral figure in intaglio navy on a flat white panel, over a single hairline rule. Nothing else decorates the page. The system rejects the dark developer console with grey stat cards and sparklines.\n\nEverything is flat paper. Light mode is cool paper with white panels; dark mode is deep night navy with slightly lifted navy panels. Panels are drawn with 1px rules and 2px corners, and depth comes from tone and lines. Density is low and readable from across a room: one figure per panel, one primary action per panel, generous section gaps, and as few words as the task allows.\n\nThree faces carry three jobs. Spectral sets headings and figures. Figtree sets all UI text. JetBrains Mono, tracked wide like a MICR line, sets addresses and hashes. Josefin Sans appears only as outlined glyphs inside the wordmark SVG.",
     "keyCharacteristics": [
-      "One Balance per cheque, with no chain split anywhere a Balance is shown.",
+      "One Balance in USD per panel, with no chain split anywhere a Balance is shown.",
       "Intaglio navy for figures and headings; logo blue only for actions; a darker link blue for text links.",
-      "Guilloche hairlines and a rosette seal drawn as SVG, only on instrument panels.",
-      "A per-Signer signature flourish on a 1px Signer line, and a rotated mono stamp for Withdrawal status.",
-      "Flat 1px-ruled panels at 14px radius; shadows only on floating overlays.",
-      "Short ease-out fades, one stroke-draw, one stamp. No bounce, no loops.",
-      "All navigation in the header; no sidebar."
+      "Flat panels with no background graphics or ornament.",
+      "Sharp corners: 2px at most, with only coin logos and status dots round.",
+      "Shadows only on things that float: menus, selects, the history sheet and the chart readout.",
+      "Short ease-out fades and colour changes. No bounce, no loops, no drawn animation.",
+      "All navigation in the header; no sidebar.",
+      "Say less: every label and hint earns its place."
     ],
     "rules": [
       {
         "name": "The One Balance Rule",
-        "body": "A Balance is always one figure in USD. Chains appear only where money leaves (the Withdrawal's \"To\" chain), in the collapsed \"What your wallet signs\" detail, in Withdrawal history as \"on <chain>\", and as a small chain logo in a Payment's Transaction cell.",
+        "body": "A Balance is always one figure in USD. Chains appear only where money leaves (the Withdrawal's \"To\" chain and the \"You receive\" row), in the collapsed \"What your wallet signs\" detail, in a Withdrawal's Transfers, and as a small chain logo in a Payment's Transaction cell.",
         "section": "overview"
       },
       {
         "name": "The Blue Has One Job Rule",
-        "body": "Signal Blue fills actions and nothing else. Headings, figures, chart bars and selected states are Intaglio Navy; text links are Cheque Link Blue.",
+        "body": "Signal Blue fills actions and nothing else. Headings, figures, chart bars and selected states are Intaglio Navy; text links are Link Blue.",
         "section": "colors"
       },
       {
         "name": "The Never By Colour Alone Rule",
-        "body": "Every status pairs its colour with a glyph and a word: a check for Completed, a cross for Failed, a pulsing-ring dot for Processing, a struck circle for Expired, a dashed circle for Awaiting approval.",
+        "body": "Every status pairs its colour with a glyph and a word: a check for Completed and Delivered, a cross for Failed, a ringed dot for Processing and Submitted, a struck circle for Expired, a dashed circle for Awaiting approval and Pending.",
         "section": "colors"
       },
       {
         "name": "The Three Faces Rule",
-        "body": "Spectral for headings and figures, Figtree for everything you operate, mono for anything a machine wrote. A Payments-page summary total that sits inside running text uses Figtree semibold tabular figures, not Spectral.",
+        "body": "Spectral for headings and figures, Figtree for everything you operate, mono for anything a machine wrote. A total that sits inside running text uses Figtree semibold tabular figures, not Spectral.",
         "section": "typography"
       },
       {
@@ -849,33 +804,41 @@
       },
       {
         "name": "The Flat Paper Rule",
-        "body": "Panels, cards and cheques never carry a shadow. A panel separates from the page by tone and a 1px border; a selected card separates by an ink border and an accent tint.",
+        "body": "Panels, cards and rows never carry a shadow or a background graphic. A panel separates from the page by tone and a 1px border; a selected card separates by an ink border and an accent tint.",
         "section": "elevation"
       },
       {
-        "name": "The One Stroke Rule",
-        "body": "The only drawn animation is the signature, and it plays once, when the wallet signs. Nothing bounces and nothing loops.",
+        "name": "The Two Pixel Rule",
+        "body": "No corner exceeds 2px. Round is reserved for coins and status dots.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Quiet Motion Rule",
+        "body": "Motion only confirms state: fades, colour changes and a 1px nudge. Nothing is drawn, nothing bounces and nothing loops.",
         "section": "components"
       }
     ],
     "dos": [
-      "Do show one Balance in USD on every cheque, card and form, and choose a chain only under Withdraw's \"To\".",
+      "Do show one Balance in USD on every panel, card and form, and choose a chain only under Withdraw's \"To\".",
       "Do put the chain logo in a Payment's Transaction cell with a \"Settled on <chain>\" tooltip, and never add a Chain column.",
       "Do set every figure and heading in Spectral Intaglio Navy, and every address and hash in the MICR mono with 0.14em tracking.",
-      "Do keep Signal Blue (`primary`) to action fills and the focus ring, and use Cheque Link Blue (`link`) for text links.",
-      "Do reserve the guilloche, the inner frame, the signature and the stamp for instrument panels: the Overview and Agent cheques, the Withdrawal cheque and history sheet, and the sign-in panel.",
-      "Do give each cheque exactly one primary action, bottom right.",
+      "Do keep Signal Blue (`primary`) to action fills and the focus ring, and use Link Blue (`link`) for text links.",
+      "Do keep every corner at 2px, or 1px on small marks, and keep round shapes to token logos and status dots.",
+      "Do give each panel exactly one primary action, bottom right.",
       "Do pair every status with a glyph and a word.",
-      "Do use the GLOSSARY.md terms exactly (Provider, Agent, Buyer, Signer, Payment, Receiving Address, Balance, Payments received, Withdrawal, Transfer, Approval, Environment, Agent name, API key), in plain sentence case, with buttons that name their action and errors that say what happened and what to do.",
-      "Do show unfinished features disabled with a Soon pill that names the reason."
+      "Do label the Signer \"Owner\" (or \"Owner wallet\") and the Receiving Address \"Address\" on screen, and use the other GLOSSARY.md terms exactly (Provider, Agent, Buyer, Payment, Balance, Payments received, Withdrawal, Transfer, Approval, Environment, Agent name, API key) in plain sentence case.",
+      "Do say less: cut any label, hint or line that repeats a heading or explains the obvious, name buttons by their action, and write errors as what happened and what to do.",
+      "Do show unfinished features disabled with one Soon tag that names the reason."
     ],
     "donts": [
-      "Don't split a Balance by chain or show per-chain amounts outside \"What your wallet signs\" and Withdrawal history.",
+      "Don't split a Balance by chain or show per-chain amounts outside \"What your wallet signs\" and a Withdrawal's Transfers.",
+      "Don't add background patterns, ornaments or drawn marks to panels; the figure and its rule are the only decoration.",
+      "Don't round a corner past 2px.",
       "Don't use Josefin Sans anywhere outside the wordmark SVG.",
-      "Don't put shadows on panels, cards or cheques; shadows belong to popovers, menus, the chart readout, the sheet and the segmented thumb.",
+      "Don't put shadows on panels, cards or rows; shadows belong to menus, selects, popovers, the history sheet and the chart readout.",
       "Don't build grey stat cards with sparklines, or a sidebar; navigation stays in the header.",
       "Don't add bounce, looping or scattered entrance animations.",
-      "Don't write \"user\", \"earnings\", \"wallet\" for a Receiving Address, \"sweep\" or \"payout\", and don't use em dashes or exclamation marks in UI copy.",
+      "Don't write \"user\", \"earnings\", \"wallet\" for an Agent's Address, \"sweep\" or \"payout\", and don't use em dashes or exclamation marks in UI copy.",
       "Don't print an amount without its unit."
     ]
   }

@@ -19,8 +19,8 @@ A person or AI agent that pays an Agent per call.
 _Avoid_: Customer, client, payer
 
 **Signer**:
-The one EVM wallet with full control of a Provider. Only the Signer can approve a Withdrawal.
-_Avoid_: Main signer, owner, login, backup signer
+The one EVM wallet with full control of a Provider. Only the Signer can approve a Withdrawal. The dashboard labels it Owner.
+_Avoid_: Main signer, login, backup signer
 
 ### Money
 
@@ -29,7 +29,7 @@ One Buyer paying an Agent for one request, on the Buyer's chain.
 _Avoid_: Transfer, charge, transaction
 
 **Receiving Address**:
-The address of one Agent, which Payments pay into. It is the same address on every chain, and it can receive funds on a chain before the platform has set it up there.
+The address of one Agent, which Payments pay into. It is the same address on every chain, and it can receive funds on a chain before the platform has set it up there. The dashboard labels it Address; other addresses there are named for their role, such as Recipient or Token address.
 _Avoid_: Wallet, deposit address, payTo, smart account
 
 **Balance**:

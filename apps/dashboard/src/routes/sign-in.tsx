@@ -10,7 +10,6 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createSiweMessage } from "viem/siwe";
 import { useAccount, useSignMessage } from "wagmi";
-import { Guilloche } from "@/components/brand/guilloche";
 import { CopyButton } from "@/components/brand/marks";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Notice, Panel } from "@/components/layout";
@@ -67,11 +66,10 @@ function SignInPage() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-[1200px] items-center px-5 sm:px-8">
+      <header className="mx-auto flex h-16 w-full max-w-[34rem] items-center px-5">
         <Wordmark className="h-7 w-auto text-ink" />
       </header>
-      <main className="mx-auto grid w-full max-w-[1200px] flex-1 content-center items-start gap-6 px-5 pt-6 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-10">
-        <Intro />
+      <main className="mx-auto flex w-full max-w-[34rem] flex-1 flex-col justify-center px-5 pt-6 pb-20">
         {apiKey ? (
           <ApiKeyOnce
             apiKey={apiKey}
@@ -102,56 +100,6 @@ function SignInPage() {
   );
 }
 
-const promises = [
-  {
-    title: "Create an Agent",
-    body: "It gets an Agent name and one Receiving Address that works on every chain.",
-  },
-  {
-    title: "Accept Payments",
-    body: "Add one accepts() call to your x402 server. Buyers pay on whichever chain they use, and it all counts in one Balance.",
-  },
-  {
-    title: "Withdraw",
-    body: "Move the Balance into one token on one chain with one Approval. Herald pays the gas.",
-  },
-];
-
-function Intro() {
-  return (
-    <Panel className="hidden overflow-hidden lg:order-first lg:block">
-      <Guilloche seal={false} className="absolute inset-0 size-full opacity-90 dark:opacity-60" />
-      <div className="pointer-events-none absolute inset-2.5 rounded-[10px] border border-guilloche" />
-      <div className="relative flex flex-col gap-9 p-10">
-        <p className="max-w-md font-heading text-[2.5rem] leading-[1.08] font-medium tracking-[-0.02em] text-balance text-ink">
-          Get paid on any supported chain. Withdraw with one signature.
-        </p>
-        <ul className="flex max-w-md flex-col gap-5">
-          {promises.map((promise) => (
-            <li key={promise.title} className="flex flex-col gap-1">
-              <span className="font-heading text-[17px] leading-6 text-ink italic">
-                {promise.title}.
-              </span>
-              <span className="text-sm leading-relaxed text-pretty text-muted-foreground">
-                {promise.body}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-col gap-2 pt-2">
-          <span className="text-xs text-muted-foreground">Pay to the order of</span>
-          <span className="font-heading text-2xl text-ink italic">agent001.xhrld.eth</span>
-          <div className="h-px w-full bg-ink/25" />
-          <span className="flex items-baseline justify-between gap-4 text-xs text-muted-foreground">
-            <span>Agent name, one Receiving Address on every chain</span>
-            <span>Signed by your wallet</span>
-          </span>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
 function ApiKeyOnce({ apiKey, onContinue }: { apiKey: string; onContinue: () => void }) {
   const [saved, setSaved] = useState(false);
   return (
@@ -161,8 +109,7 @@ function ApiKeyOnce({ apiKey, onContinue }: { apiKey: string; onContinue: () => 
           Your API key
         </h2>
         <p className="text-[15px] leading-relaxed text-muted-foreground">
-          Your server sends it to Herald’s Facilitator. This is the only time Herald shows it, so
-          store it in your server’s secrets now.
+          Herald won’t show it again. Store it in your server’s secrets now.
         </p>
       </div>
       <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/60 px-4 py-3">
@@ -220,7 +167,7 @@ function SignInSteps({
       const message = createSiweMessage({
         domain: window.location.host,
         address,
-        statement: "Sign in to Herald with this wallet as your Signer.",
+        statement: "Sign in to Herald with this wallet as the Owner of your Agents.",
         uri: window.location.origin,
         version: "1",
         chainId,
@@ -244,14 +191,19 @@ function SignInSteps({
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="font-heading text-[2rem] leading-tight font-medium tracking-[-0.02em] text-ink">
-        Sign in to Herald
-      </h1>
+      <div className="flex flex-col gap-1.5">
+        <h1 className="font-heading text-[2rem] leading-tight font-medium tracking-[-0.02em] text-ink">
+          Sign in to Herald
+        </h1>
+        <p className="text-[15px] text-muted-foreground">
+          Get paid per call on any chain. Withdraw with one Approval.
+        </p>
+      </div>
       <Panel className="flex flex-col p-2">
         <Step number={1} done={connected} title="Connect your wallet">
           <p>
-            This wallet becomes your Signer, the only key that can withdraw your Agents’ Balances.
-            Use one with a private key, such as MetaMask, Rabby or a hardware wallet.
+            This wallet becomes the Owner of your Agents, the only key that can withdraw their
+            Balances.
           </p>
           {fixtureMode ? (
             <span className="micr text-[13px] text-ink">{shorten(fixtures.signerAddress)}</span>
@@ -278,10 +230,7 @@ function SignInSteps({
           )}
         </Step>
         <Step number={3} done={false} title="Sign one message" last>
-          <p>
-            Signing in costs no gas. The first time, Herald also creates your API key and shows it
-            once.
-          </p>
+          <p>Costs no gas. The first time, Herald creates your API key and shows it once.</p>
           <Button
             size="lg"
             className="h-11 w-full sm:w-fit sm:px-6"
@@ -298,12 +247,9 @@ function SignInSteps({
           {error}
         </Notice>
       ) : null}
-      <Notice
-        tone="warning"
-        title="Lose this wallet’s key and you lose access to your Agents’ Balances"
-      >
-        Nobody, Herald included, can recover them or change your Signer. Smart-contract wallets such
-        as Safe, Coinbase Smart Wallet and passkeys can’t be Signers.
+      <Notice tone="warning" title="Lose this wallet’s key and you lose your Agents’ Balances">
+        Nobody, Herald included, can recover them. Use a wallet with a private key, not a smart
+        wallet such as Safe or a passkey.
       </Notice>
     </div>
   );
@@ -329,7 +275,7 @@ function Step({
       )}
       <span
         className={cn(
-          "relative flex size-8 items-center justify-center rounded-full border text-sm font-semibold transition-colors duration-300",
+          "relative flex size-8 items-center justify-center rounded-sm border text-sm font-semibold transition-colors duration-300",
           done ? "border-ink bg-ink text-background" : "border-ink/30 bg-card text-ink",
         )}
       >

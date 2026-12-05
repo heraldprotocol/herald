@@ -1,5 +1,6 @@
 import type { Environment } from "@hrld/core/environments";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { api } from "@/lib/api";
 import type { Agent, Balance, Payment, WithdrawalStatus, WithdrawalView } from "@/lib/relayer";
@@ -120,6 +121,15 @@ export function useWithdrawals(agentId: string | undefined) {
         inEnvironment(withdrawal.destination.chainId, environment),
       )
     : [];
+  const finished = list.filter((withdrawal) => ended(withdrawal.status)).length;
+  const queryClient = useQueryClient();
+  const seen = useRef(finished);
+  useEffect(() => {
+    if (agentId !== undefined && finished !== seen.current) {
+      seen.current = finished;
+      void queryClient.invalidateQueries({ queryKey: keys.balances(agentId) });
+    }
+  }, [agentId, finished, queryClient]);
   return {
     withdrawals: list,
     loading: agentId !== undefined && query.data === undefined,

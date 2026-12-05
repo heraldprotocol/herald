@@ -92,7 +92,7 @@ export function Soon({ children, className }: { children: ReactNode; className?:
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border border-dashed border-ink/30 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-muted-foreground",
+        "inline-flex items-center rounded-sm border border-dashed border-ink/30 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-muted-foreground",
         className,
       )}
     >

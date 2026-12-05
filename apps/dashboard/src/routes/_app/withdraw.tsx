@@ -3,7 +3,6 @@ import { cn } from "cn";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { Guilloche } from "@/components/brand/guilloche";
 import { Notice, Page, PageHeader, Panel } from "@/components/layout";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,7 +35,7 @@ function Withdraw() {
   const header = (
     <PageHeader
       title="Withdraw"
-      description="Move an Agent’s Balance into one token on one chain. Your Signer approves it with one signature, and Herald pays the gas."
+      description="One Approval moves the whole amount. Herald pays the gas."
     />
   );
 
@@ -100,25 +99,18 @@ function Withdraw() {
 
 function NoAgents() {
   return (
-    <Panel className="overflow-hidden">
-      <Guilloche className="absolute inset-0 size-full opacity-70 dark:opacity-50" />
-      <div className="relative flex flex-col gap-4 p-8 sm:p-10">
-        <h2 className="font-heading text-[1.75rem] leading-tight font-medium text-ink">
-          No Agents to withdraw from
-        </h2>
-        <p className="max-w-md text-[15px] leading-relaxed text-muted-foreground">
-          Buyers pay an Agent’s Receiving Address, and you withdraw from there. Create an Agent
-          first. It’s free.
-        </p>
-        <Link
-          to="/agents"
-          search={{ create: true }}
-          className={cn(buttonVariants({ size: "lg" }), "h-11 w-fit gap-2 px-5 text-[15px]")}
-        >
-          <PlusIcon />
-          Create Agent
-        </Link>
-      </div>
+    <Panel className="flex flex-col gap-5 p-8 sm:p-10">
+      <h2 className="font-heading text-[1.75rem] leading-tight font-medium text-ink">
+        No Agents to withdraw from
+      </h2>
+      <Link
+        to="/agents"
+        search={{ create: true }}
+        className={cn(buttonVariants({ size: "lg" }), "h-11 w-fit gap-2 px-5 text-[15px]")}
+      >
+        <PlusIcon />
+        Create Agent
+      </Link>
     </Panel>
   );
 }

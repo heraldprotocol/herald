@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
@@ -77,7 +77,6 @@ export function CreateKey({
 function NameForm({ onCreated }: { onCreated: (created: Created) => void }) {
   const queryClient = useQueryClient();
   const inputId = useId();
-  const hintId = useId();
   const errorId = useId();
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string>();
@@ -111,9 +110,6 @@ function NameForm({ onCreated }: { onCreated: (created: Created) => void }) {
         <DialogTitle className="font-heading text-[1.375rem] leading-tight text-ink">
           Create an API key
         </DialogTitle>
-        <DialogDescription className="leading-relaxed text-pretty">
-          Herald shows the key once, right after you create it. It works on mainnet and testnet.
-        </DialogDescription>
       </DialogHeader>
       <form noValidate onSubmit={submit} className="flex flex-col gap-5">
         <Field data-invalid={problem === undefined ? undefined : true} className="gap-2">
@@ -132,13 +128,10 @@ function NameForm({ onCreated }: { onCreated: (created: Created) => void }) {
             maxLength={nameLimit}
             autoComplete="off"
             aria-invalid={problem === undefined ? undefined : true}
-            aria-describedby={problem === undefined ? hintId : `${errorId} ${hintId}`}
+            aria-describedby={problem === undefined ? undefined : errorId}
             className="h-10 bg-card text-[15px]"
           />
           {problem === undefined ? null : <FieldError id={errorId}>{problem}</FieldError>}
-          <FieldDescription id={hintId} className="text-[13px]">
-            Name it after the server that uses it, so you know which key to revoke later.
-          </FieldDescription>
         </Field>
         <DialogFooter className="-mx-6 -mb-6 px-6 py-4">
           <DialogClose render={<Button type="button" variant="outline" className="h-9 px-4" />}>
@@ -175,7 +168,7 @@ function Reveal({
           Copy the key for {created.name}
         </DialogTitle>
         <DialogDescription className="leading-relaxed text-pretty">
-          This is the only time Herald shows this key. Store it in your server’s secrets now.
+          Herald won’t show it again. Store it in your server’s secrets now.
         </DialogDescription>
       </DialogHeader>
       <div className="flex items-start gap-2 rounded-lg border border-border bg-background py-2 pr-2 pl-3.5">

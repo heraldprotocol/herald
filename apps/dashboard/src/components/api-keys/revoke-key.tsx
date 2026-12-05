@@ -68,8 +68,7 @@ export function RevokeKey({
         </DialogHeader>
         {last ? (
           <p className="rounded-lg border border-warning/40 bg-warning/8 px-3.5 py-3 text-[13px] leading-relaxed text-warning">
-            It’s your last active key, so Herald’s Facilitator will refuse your server until you
-            create a new one.
+            It’s your last active key. Your server stops working until you create another.
           </p>
         ) : null}
         {problem === undefined ? null : (

@@ -12,7 +12,7 @@ const statusWord: Record<StepStatus, string> = {
 
 function subLabel(sub: SubStep, chainId: number): string {
   if (sub === "deploy") {
-    return "Herald deploys your Receiving Address";
+    return "Herald deploys your Address";
   }
   if (sub === "switch") {
     return `Switch your wallet to ${chainLabel(chainId)}`;
@@ -63,7 +63,7 @@ function Mark({ status, small = false }: { status: StepStatus; small?: boolean }
     return (
       <span
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-full bg-success text-success-foreground",
+          "flex shrink-0 items-center justify-center rounded-sm bg-success text-success-foreground",
           size,
         )}
       >
@@ -83,7 +83,7 @@ function Mark({ status, small = false }: { status: StepStatus; small?: boolean }
     return (
       <span
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-full bg-destructive text-background",
+          "flex shrink-0 items-center justify-center rounded-sm bg-destructive text-background",
           size,
         )}
       >
@@ -102,7 +102,7 @@ function Mark({ status, small = false }: { status: StepStatus; small?: boolean }
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full border border-dashed border-ink/40",
+        "flex shrink-0 items-center justify-center rounded-sm border border-dashed border-ink/40",
         size,
       )}
     />
@@ -157,11 +157,7 @@ export function StepList({ run }: { run: Run }) {
                     );
                   })}
                 </ol>
-              ) : (
-                <p className="text-[13px] text-muted-foreground">
-                  One signature for every chain in this Withdrawal.
-                </p>
-              )}
+              ) : null}
               {state?.status === "failed" && state.error ? (
                 <p role="alert" className="text-[13px] text-destructive">
                   {state.error}

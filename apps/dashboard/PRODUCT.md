@@ -35,7 +35,7 @@ Buyers pay on their own chain, and nothing is swapped per Payment. Funds sit in 
 - Withdrawals: the Provider picks an Agent and an amount of its Balance, then the destination chain, token and recipient. Herald draws from whichever chains hold the Balance. The token is the chain's stablecoin, its native token, or a pasted token address. Per-chain Transfers appear only in the detail of what the wallet signs.
 - Features that the backend doesn't support yet stay visible but disabled with a reason, behind flags: API key management, partial Withdrawal amounts, cross-chain Withdrawals, full Payments history. A dev-only fixture mode turns them all on with fake data.
 - Mainnet shows an "unaudited contracts, demo amounts only" banner. Uniswap routes show "Powered by Uniswap Labs" and link to Uniswap's terms.
-- Terminology follows the repo's GLOSSARY.md: Provider, Agent, Buyer, Signer, Payment, Receiving Address, Balance, Payments received, Withdrawal, Transfer, Approval, Environment, Agent name, API key. Never "user", "earnings", "wallet" for a Receiving Address, or "sweep".
+- Terminology follows the repo's GLOSSARY.md: Provider, Agent, Buyer, Payment, Balance, Payments received, Withdrawal, Transfer, Approval, Environment, Agent name, API key. On screen the Signer is labelled Owner and the Receiving Address is labelled Address. Never "user", "earnings", "wallet" for an Agent's Address, or "sweep".
 
 ## Brand Commitments
 
@@ -51,6 +51,8 @@ Buyers pay on their own chain, and nothing is swapped per Payment. Funds sit in 
 - No customers, testimonials, usage numbers or pricing exist. Never invent them. Fixture data in dev mode is labelled as fixture data.
 
 ## Product Principles
+
+0. Say less. Every label, hint and line earns its place or goes: no text that repeats a heading, explains the obvious, or apologises for a missing feature beyond its one "Coming soon" label.
 
 1. One Balance, no chains. The Provider sees one Balance per Agent and never has to think about which chain a Payment landed on. A chain is chosen only where the money leaves: the Withdrawal's destination.
 2. One action, many steps hidden. Setup, network switching and signatures run inside one button with visible progress.

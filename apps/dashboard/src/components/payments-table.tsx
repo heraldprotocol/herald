@@ -11,7 +11,7 @@ export function PaymentsTable({
   loading,
   compact = false,
   hideAgent = false,
-  empty = "No Payments yet. They show here as soon as Herald’s Facilitator settles one.",
+  empty = "No Payments yet.",
 }: {
   payments: Array<AgentPayment>;
   loading: boolean;
@@ -146,9 +146,9 @@ function Transaction({
               role="img"
               aria-label={settled}
               tabIndex={0}
-              className="inline-flex cursor-default rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="inline-flex cursor-default rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              <ChainIcon chain={chain} className="size-4 rounded-[4px]" />
+              <ChainIcon chain={chain} className="size-4 rounded-sm" />
             </span>
           }
         />

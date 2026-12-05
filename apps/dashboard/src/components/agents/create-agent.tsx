@@ -55,10 +55,7 @@ export function CreateAgentDialog({
           <DialogTitle className="font-heading text-[1.375rem] leading-tight text-ink">
             Create an Agent
           </DialogTitle>
-          <DialogDescription className="leading-relaxed text-pretty">
-            Creating an Agent is free and deploys nothing. Its Receiving Address can take Payments
-            on every chain right away.
-          </DialogDescription>
+          <DialogDescription className="leading-relaxed text-pretty">It’s free.</DialogDescription>
         </DialogHeader>
         <CreateAgentForm />
       </DialogContent>

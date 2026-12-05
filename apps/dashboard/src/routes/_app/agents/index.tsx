@@ -40,7 +40,7 @@ function Agents() {
             )}
           </span>
         }
-        description="Each Agent has an Agent name and one Receiving Address, the same on every chain. Buyers pay it per call."
+        description="One Address per Agent, the same on every chain."
       />
       {error === undefined ? (
         <ul aria-label="Your Agents" className="-mt-4 flex flex-col gap-3">
@@ -66,7 +66,7 @@ function Agents() {
           ))}
           {loading || free === 0 ? null : (
             <li>
-              <EmptySlot free={free} />
+              <EmptySlot />
             </li>
           )}
         </ul>
@@ -83,11 +83,6 @@ function Agents() {
           {error}
         </Notice>
       )}
-      {atCap ? (
-        <p className="-mt-8 text-sm text-muted-foreground">
-          You have {maxAgents} Agents, the most a Provider can have.
-        </p>
-      ) : null}
       <CreateAgentDialog open={search.create === true && !atCap} onOpenChange={setCreating} />
     </Page>
   );

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { swappable } from "@/components/withdraw/draft";
-import type { ChainOption, Gate, Recipient, TokenChoice } from "@/components/withdraw/draft";
+import type { Recipient, TokenChoice } from "@/components/withdraw/draft";
 import { GroupTitle } from "@/components/withdraw/from";
 import type { PastedToken } from "@/components/withdraw/pasted-token";
 import { listedTokens } from "@/lib/marks";
@@ -31,9 +31,8 @@ const disabledTrigger =
 const disabledItem = "data-disabled:opacity-100 data-disabled:text-muted-foreground";
 
 export function ToGroup({
-  options,
+  chains,
   destination,
-  gate,
   onDestination,
   token,
   onToken,
@@ -43,11 +42,9 @@ export function ToGroup({
   recipient,
   onRecipient,
   locked,
-  chainNote,
 }: {
-  options: Array<ChainOption>;
+  chains: ReadonlyArray<Chain>;
   destination: Chain | undefined;
-  gate: Gate;
   onDestination: (chainId: number) => void;
   token: TokenChoice;
   onToken: (choice: TokenChoice) => void;
@@ -57,13 +54,11 @@ export function ToGroup({
   recipient: Recipient;
   onRecipient: (text: string) => void;
   locked: boolean;
-  chainNote?: string | undefined;
 }) {
-  const chainItems = options.map((option) => ({
-    value: String(option.chain.chainId),
-    label: option.chain.name,
+  const chainItems = chains.map((chain) => ({
+    value: String(chain.chainId),
+    label: chain.name,
   }));
-  const chosenOption = options.find((option) => option.chain.chainId === destination?.chainId);
   const canSwap = destination ? swappable(destination) : false;
   const listed = destination ? listedTokens(destination) : [];
   const tokenItems = [
@@ -81,20 +76,12 @@ export function ToGroup({
     <fieldset aria-labelledby="withdraw-to" className="flex min-w-0 flex-col gap-5">
       <GroupTitle id="withdraw-to">To</GroupTitle>
 
-      <Field
-        label="Chain"
-        htmlFor="withdraw-destination"
-        hint={
-          gate.available
-            ? "Herald brings the Balance here from wherever it’s held, and pays the gas."
-            : "Each chain shows the part of the Balance that can move there."
-        }
-      >
+      <Field label="Chain" htmlFor="withdraw-destination">
         <Select
           items={chainItems}
           value={destination ? String(destination.chainId) : null}
           onValueChange={(value) => onDestination(Number(value))}
-          disabled={locked || options.length === 0}
+          disabled={locked || chains.length === 0}
         >
           <SelectTrigger
             id="withdraw-destination"
@@ -104,13 +91,8 @@ export function ToGroup({
               {() =>
                 destination ? (
                   <span className="flex min-w-0 flex-1 items-center gap-2">
-                    <ChainIcon chain={destination} className="size-4 rounded-[4px]" />
+                    <ChainIcon chain={destination} className="size-4 rounded-sm" />
                     <span className="truncate">{destination.name}</span>
-                    {chosenOption?.note && !chosenOption.disabled ? (
-                      <span className="ml-auto pr-1 text-xs text-muted-foreground tabular-nums">
-                        {chosenOption.note}
-                      </span>
-                    ) : null}
                   </span>
                 ) : (
                   <span className="text-muted-foreground">Pick a chain</span>
@@ -119,45 +101,17 @@ export function ToGroup({
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {options.map((option) => (
-              <SelectItem
-                key={option.chain.chainId}
-                value={String(option.chain.chainId)}
-                disabled={option.disabled}
-                className={cn("py-1.5", disabledItem)}
-              >
-                <ChainIcon chain={option.chain} className="size-4 rounded-[4px]" />
-                <span className="flex flex-1 items-center justify-between gap-4">
-                  {option.chain.name}
-                  {option.note ? (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {option.note}
-                    </span>
-                  ) : null}
-                </span>
+            {chains.map((chain) => (
+              <SelectItem key={chain.chainId} value={String(chain.chainId)} className="py-1.5">
+                <ChainIcon chain={chain} className="size-4 rounded-sm" />
+                {chain.name}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </Field>
 
-      {chainNote ? (
-        <p className="-mt-2 max-w-xl text-[13px] leading-relaxed text-muted-foreground">
-          {chainNote}
-        </p>
-      ) : null}
-
-      <Field
-        label="Token"
-        htmlFor="withdraw-token"
-        hint={
-          destination && !canSwap
-            ? `Swaps aren’t available on ${destination.name}.`
-            : token === "stable"
-              ? "The stablecoin arrives with no swap."
-              : "Swapped through Uniswap."
-        }
-      >
+      <Field label="Token" htmlFor="withdraw-token">
         <Select
           items={tokenItems}
           value={token}
@@ -200,7 +154,7 @@ export function ToGroup({
                   {item.label}
                   {item.disabled && destination ? (
                     <span className="text-xs text-muted-foreground">
-                      Swaps aren’t available on {destination.name}
+                      No swaps on {destination.name}
                     </span>
                   ) : null}
                 </span>
@@ -220,12 +174,7 @@ export function ToGroup({
         />
       ) : null}
 
-      <Field
-        label="Recipient"
-        htmlFor="withdraw-recipient"
-        error={recipient.error}
-        hint={`Any address on ${destination?.name ?? "the destination chain"}.`}
-      >
+      <Field label="Recipient" htmlFor="withdraw-recipient" error={recipient.error}>
         <Input
           id="withdraw-recipient"
           value={recipient.text}
@@ -235,7 +184,7 @@ export function ToGroup({
           autoComplete="off"
           spellCheck={false}
           aria-invalid={recipient.error ? true : undefined}
-          aria-describedby="withdraw-recipient-hint"
+          aria-describedby={recipient.error ? "withdraw-recipient-hint" : undefined}
           className={cn(
             "micr h-10 bg-card text-[11px] tracking-normal sm:text-[13px] sm:tracking-[0.06em]",
             locked && "bg-muted/60 text-muted-foreground",
@@ -249,13 +198,11 @@ export function ToGroup({
 function Field({
   label,
   htmlFor,
-  hint,
   error,
   children,
 }: {
   label: string;
   htmlFor: string;
-  hint?: ReactNode;
   error?: string | undefined;
   children: ReactNode;
 }) {
@@ -268,10 +215,6 @@ function Field({
       {error ? (
         <p id={`${htmlFor}-hint`} className="text-[13px] text-destructive">
           {error}
-        </p>
-      ) : hint ? (
-        <p id={`${htmlFor}-hint`} className="text-[13px] text-muted-foreground">
-          {hint}
         </p>
       ) : null}
     </div>
@@ -292,7 +235,7 @@ function PastedField({
   locked: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-col gap-2">
       <label htmlFor="withdraw-pasted" className="w-fit text-sm font-medium text-ink">
         Token address on {chain.name}
       </label>
@@ -317,31 +260,23 @@ function PastedField({
 
 function PastedStatus({ chain, token }: { chain: Chain; token: PastedToken }) {
   if (token.state === "empty") {
-    return (
-      <p className="text-muted-foreground">Any ERC-20 on {chain.name} that Uniswap can route to.</p>
-    );
+    return <p className="text-muted-foreground">Any ERC-20 that Uniswap can route to.</p>;
   }
   if (token.state === "invalid") {
     return (
-      <p className="text-destructive">
-        That isn’t a token address. It starts with 0x and has 40 more characters.
-      </p>
+      <p className="text-destructive">That isn’t a token address. It’s 0x and 40 hex characters.</p>
     );
   }
   if (token.state === "loading") {
     return (
       <p className="inline-flex items-center gap-2 text-muted-foreground">
         <Spinner className="size-3.5" />
-        Reading the token from {chain.name}…
+        Reading the token…
       </p>
     );
   }
   if (token.state === "missing") {
-    return (
-      <p className="text-destructive">
-        No ERC-20 token answers at this address on {chain.name}. Check the address.
-      </p>
-    );
+    return <p className="text-destructive">No ERC-20 token at this address on {chain.name}.</p>;
   }
   return <PastedFace token={token.token} />;
 }

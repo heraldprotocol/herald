@@ -32,8 +32,7 @@ export const Route = createFileRoute("/_app/api-keys")({
 
 const activeLimit = 10;
 
-const description =
-  "Your server sends an API key to Herald’s Facilitator. Keys work on mainnet and testnet alike.";
+const description = "Keys work on mainnet and testnet.";
 
 function ApiKeys() {
   return (
@@ -73,8 +72,8 @@ function ManagedKeys() {
           <p id={capId} className="text-sm text-muted-foreground" aria-live="polite">
             {full ? (
               <>
-                <span className="font-semibold text-ink tabular-nums">{active.length}</span> active
-                keys, the most you can hold. Revoke one to create another.
+                <span className="font-semibold text-ink tabular-nums">{active.length}</span> of{" "}
+                {activeLimit} active keys. Revoke one to create another.
               </>
             ) : (
               <>
@@ -100,9 +99,7 @@ function ManagedKeys() {
         ) : (
           <KeysTable>
             {loading ? <KeyRowsLoading /> : null}
-            {!loading && list.length === 0 ? (
-              <KeyRowsEmpty>No API keys yet. Create one for your server.</KeyRowsEmpty>
-            ) : null}
+            {!loading && list.length === 0 ? <KeyRowsEmpty>No API keys yet.</KeyRowsEmpty> : null}
             {[...active, ...revoked].map((key) => (
               <KeyRow
                 key={key.id}
@@ -192,13 +189,13 @@ function SignupKey() {
           </>
         }
       />
-      <KeysTable>
+      <KeysTable wide>
         <KeyRow
           name="Default"
           secret={<span className="text-muted-foreground">Shown once at signup</span>}
           created="At signup"
           brief="Shown once at signup"
-          lastUsed="Not tracked yet"
+          lastUsed="—"
           status={<StatusMark tone="success" label="Active" />}
           action={
             <span className="inline-flex items-center gap-2">
@@ -224,11 +221,9 @@ function Usage() {
   return (
     <Section id="use-key-heading" title="Use a key" className="max-w-2xl">
       <p className="text-[15px] leading-relaxed text-pretty text-muted-foreground">
-        Keep the key on your server as{" "}
-        <span className="font-mono text-[13px] text-ink">HERALD_API_KEY</span> and pass it to{" "}
-        <span className="font-mono text-[13px] text-ink">createFacilitator()</span> from{" "}
-        <span className="font-mono text-[13px] text-ink">@hrld/x402</span>, never to code that runs
-        in a browser.
+        Keep it on your server as{" "}
+        <span className="font-mono text-[13px] text-ink">HERALD_API_KEY</span>, never in browser
+        code.
       </p>
       <CodeBlock
         code="const facilitator = createFacilitator({ apiKey: process.env.HERALD_API_KEY });"

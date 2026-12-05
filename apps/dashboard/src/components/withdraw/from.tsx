@@ -1,3 +1,4 @@
+import type { Chain } from "@hrld/core/environments";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 import { AgentPicker } from "@/components/agent-picker";
@@ -5,15 +6,15 @@ import { Figure } from "@/components/brand/marks";
 import { Soon } from "@/components/layout";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { roundedNote } from "@/components/withdraw/draft";
-import type { Funding } from "@/components/withdraw/draft";
+import { capLine, roundedNote } from "@/components/withdraw/draft";
+import type { Funding, Gate } from "@/components/withdraw/draft";
 import { plainUsd, usd } from "@/components/withdraw/money";
 import { comingSoon, flags } from "@/lib/flags";
 import type { Agent } from "@/lib/relayer";
 
 export function GroupTitle({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <h2 id={id} className="flex items-center gap-3 font-heading text-[19px] text-ink">
+    <h2 id={id} className="flex items-center gap-3 font-heading text-[1.25rem] text-ink">
       {children}
       <span aria-hidden className="h-px flex-1 bg-ink/15" />
     </h2>
@@ -27,6 +28,8 @@ export function FromGroup({
   loading,
   failed,
   funding,
+  destination,
+  gate,
   notes,
   amount,
   onAmount,
@@ -38,6 +41,8 @@ export function FromGroup({
   loading: boolean;
   failed: boolean;
   funding: Funding;
+  destination: Chain | undefined;
+  gate: Gate;
   notes: Array<string>;
   amount: string | undefined;
   onAmount: (text: string | undefined) => void;
@@ -61,11 +66,9 @@ export function FromGroup({
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium text-ink">Balance</span>
         {loading ? (
-          <Skeleton className="h-12 w-44" />
+          <Skeleton className="h-7 w-32" />
         ) : (
-          <Figure className="text-[clamp(2.5rem,5vw,3.25rem)] leading-none tracking-[-0.01em]">
-            {usd(funding.total)}
-          </Figure>
+          <Figure className="text-[1.75rem] leading-none">{usd(funding.total)}</Figure>
         )}
         {loading ? null : (
           <div aria-live="polite" className="flex flex-col gap-1">
@@ -76,7 +79,7 @@ export function FromGroup({
             ))}
             {failed ? (
               <p className="text-[13px] text-destructive">
-                Couldn’t read this Agent’s Balance. Reload the page to try again.
+                Couldn’t read the Balance. Reload the page to try again.
               </p>
             ) : null}
           </div>
@@ -85,6 +88,8 @@ export function FromGroup({
 
       <AmountField
         funding={funding}
+        destination={destination}
+        gate={gate}
         amount={amount}
         loading={loading}
         locked={locked}
@@ -96,12 +101,16 @@ export function FromGroup({
 
 function AmountField({
   funding,
+  destination,
+  gate,
   amount,
   loading,
   locked,
   onAmount,
 }: {
   funding: Funding;
+  destination: Chain | undefined;
+  gate: Gate;
   amount: string | undefined;
   loading: boolean;
   locked: boolean;
@@ -110,6 +119,7 @@ function AmountField({
   const editable = flags.withdrawAmount && !locked && !loading;
   const max = amount === undefined;
   const hintId = "withdraw-amount-hint";
+  const rounded = roundedNote(funding);
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor="withdraw-amount" className="w-fit text-sm font-medium text-ink">
@@ -143,7 +153,7 @@ function AmountField({
             disabled={locked || loading}
             onClick={() => onAmount(undefined)}
             className={cn(
-              "absolute top-2 right-2 h-6 rounded-md px-2 text-[11px] font-semibold tracking-wide uppercase transition-[background-color,color,scale] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:opacity-50",
+              "absolute top-2 right-2 h-6 rounded-sm px-2 text-[11px] font-semibold tracking-wide uppercase transition-[background-color,color,scale] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:opacity-50",
               max ? "bg-ink text-background" : "bg-secondary text-ink hover:bg-accent",
             )}
           >
@@ -151,22 +161,40 @@ function AmountField({
           </button>
         ) : null}
       </div>
-      <div id={hintId} className="text-[13px] leading-relaxed">
+      <div
+        id={hintId}
+        aria-live="polite"
+        className="flex flex-col gap-1 text-[13px] leading-relaxed"
+      >
         {funding.error ? (
-          <p className="text-destructive">{funding.error}</p>
-        ) : flags.withdrawAmount ? (
-          <p className="text-muted-foreground">
-            {max
-              ? "Max moves everything that can move."
-              : (roundedNote(funding) ?? `Up to ${usd(funding.movable)} can move.`)}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-destructive">{funding.error}</span>
+            {funding.capped ? <Combining gate={gate} /> : null}
           </p>
-        ) : (
+        ) : funding.capped && !loading ? (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-            The whole amount moves. Partial amounts
+            {capLine(funding.movable, destination)}
+            <Combining gate={gate} />
+          </p>
+        ) : rounded ? (
+          <p className="text-muted-foreground">{rounded}</p>
+        ) : null}
+        {flags.withdrawAmount ? null : (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+            Partial amounts
             <Soon>{comingSoon}</Soon>
           </p>
         )}
       </div>
     </div>
+  );
+}
+
+function Combining({ gate }: { gate: Gate }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-muted-foreground">
+      Combining chains
+      <Soon>{gate.reason}</Soon>
+    </span>
   );
 }

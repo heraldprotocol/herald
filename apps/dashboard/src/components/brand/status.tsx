@@ -73,28 +73,6 @@ export function StatusMark({
   );
 }
 
-export function Stamp({
-  tone,
-  label,
-  className,
-}: {
-  tone: Tone;
-  label: string;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex -rotate-[8deg] items-center rounded-[5px] border-2 px-2.5 py-1 font-mono text-[11px] font-bold tracking-[0.18em] uppercase outline outline-1 outline-offset-2 outline-current/30 motion-safe:animate-[stamp-in_360ms_var(--ease-out-expo)_both]",
-        toneClass[tone],
-        className,
-      )}
-    >
-      {label}
-    </span>
-  );
-}
-
 export function withdrawalStatus(withdrawal: WithdrawalView): StatusFace {
   const total = withdrawal.transfers.length;
   const delivered = withdrawal.transfers.filter(

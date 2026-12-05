@@ -47,7 +47,7 @@ export function Segmented<T extends string | number>({
     >
       <span
         aria-hidden
-        className="absolute inset-y-0.5 left-0.5 -z-10 rounded-[calc(var(--radius-lg)-2px)] bg-ink shadow-[0_1px_2px_rgb(10_42_102/0.25)] transition-transform duration-200 ease-out"
+        className="absolute inset-y-0.5 left-0.5 -z-10 rounded-sm bg-ink transition-transform duration-200 ease-out"
         style={{
           width: `calc((100% - 4px) / ${options.length})`,
           transform: `translateX(${selected * 100}%)`,
@@ -68,7 +68,7 @@ export function Segmented<T extends string | number>({
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => move(event, index)}
             className={cn(
-              "inline-flex items-center justify-center rounded-[calc(var(--radius-lg)-2px)] font-medium whitespace-nowrap tabular-nums transition-colors duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-muted",
+              "inline-flex items-center justify-center rounded-sm font-medium whitespace-nowrap tabular-nums transition-colors duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-muted",
               size === "sm" ? "h-7 min-w-10 px-2.5 text-xs" : "h-8 min-w-12 px-3 text-sm",
               checked ? "text-background" : "text-muted-foreground hover:text-ink",
             )}

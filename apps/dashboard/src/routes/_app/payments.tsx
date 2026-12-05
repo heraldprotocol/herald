@@ -73,7 +73,7 @@ function Payments() {
     <Page>
       <PageHeader
         title="Payments"
-        description="Every Payment Herald’s Facilitator settled for your Agents. Payments settled by other Facilitators still count in your Balance but aren’t listed here."
+        description="Lists only Payments settled by Herald’s Facilitator."
       />
       <section aria-label="Payment list" ref={top} className="flex scroll-mt-24 flex-col gap-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -110,7 +110,7 @@ function Payments() {
             loading={loading}
             empty={
               list.agents.length === 0 && !loading
-                ? "No Payments yet. Create an Agent, and its Payments show here."
+                ? "Create an Agent to receive Payments."
                 : undefined
             }
           />
@@ -136,11 +136,9 @@ function Summary({ count, total, loading }: { count: number; total: number; load
     return <Skeleton className="h-5 w-52" />;
   }
   return (
-    <p className="text-sm text-muted-foreground" aria-live="polite">
-      <span className="font-semibold text-ink tabular-nums">{count.toLocaleString("en-US")}</span>{" "}
-      {count === 1 ? "Payment" : "Payments"} ·{" "}
-      <span className="font-semibold text-ink tabular-nums">{formatUsd(total)}</span> received
-      {flags.paymentsHistory ? null : ", latest per Agent"}
+    <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+      <span className="font-semibold text-ink">{formatUsd(total)}</span> from{" "}
+      {count.toLocaleString("en-US")} {count === 1 ? "Payment" : "Payments"}
     </p>
   );
 }

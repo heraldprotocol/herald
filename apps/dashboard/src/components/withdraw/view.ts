@@ -48,7 +48,7 @@ export function chainsTouched(withdrawal: WithdrawalView): Array<number> {
 export const kindLabel: Record<Transfer["kind"], string> = {
   TRANSFER: "Transfer",
   SWAP: "Swap",
-  BRIDGE: "Bridge",
+  BRIDGE: "Cross-chain",
 };
 
 export function deadlineOf(withdrawal: WithdrawalView): Date {

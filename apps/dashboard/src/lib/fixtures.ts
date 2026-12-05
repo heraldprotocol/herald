@@ -79,6 +79,10 @@ const prices = new Map<string, Array<bigint>>([
 ]);
 
 function makePayments(agentId: string): Array<Payment> {
+  const tiers = prices.get(agentId);
+  if (tiers === undefined) {
+    return [];
+  }
   const random = seeded(agentId.length * 7919);
   const now = Date.now();
   const list: Array<Payment> = [];
@@ -88,7 +92,7 @@ function makePayments(agentId: string): Array<Payment> {
     if (!chain) {
       continue;
     }
-    const price = prices.get(agentId)?.[Math.floor(random() * 2)] ?? 10_000n;
+    const price = tiers[Math.floor(random() * 2)] ?? 10_000n;
     const ageMs = Math.floor(random() ** 1.6 * 88 * 86_400_000) + index * 60_000;
     list.push({
       chain: {
@@ -201,7 +205,12 @@ function view(
   const createdAt = new Date(Date.now() - input.ageMs);
   const ended = input.status === "completed" || input.status === "expired";
   const swap = input.token.address !== input.destination.token.address;
+  const onDestination = input.sources.findIndex(
+    ({ chain }) => chain.chainId === input.destination.chainId,
+  );
+  const quoteIndex = onDestination === -1 ? input.sources.length - 1 : onDestination;
   const transfers = input.sources.map(({ chain, amount }, index) => {
+    const quoted = swap && index === quoteIndex ? input.quoted : null;
     const bridge = chain.chainId !== input.destination.chainId;
     const kind: "BRIDGE" | "TRANSFER" | "SWAP" = bridge ? "BRIDGE" : swap ? "SWAP" : "TRANSFER";
     const delivered = input.status === "completed";
@@ -213,9 +222,8 @@ function view(
       kind,
       token: chain.token,
       maxAmount: amount.toString(),
-      quotedOutput: swap && input.quoted !== null ? input.quoted.toString() : null,
-      minimumOutput:
-        swap && input.quoted !== null ? ((input.quoted * 995n) / 1000n).toString() : null,
+      quotedOutput: quoted === null ? null : quoted.toString(),
+      minimumOutput: quoted === null ? null : ((quoted * 995n) / 1000n).toString(),
       status: delivered ? ("delivered" as const) : ("pending" as const),
       attempts: delivered ? 1 : 0,
       amount: delivered ? amount.toString() : null,

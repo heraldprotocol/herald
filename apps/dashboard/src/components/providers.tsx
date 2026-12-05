@@ -11,7 +11,7 @@ import { wagmiConfig } from "@/lib/wallet";
 const walletTheme = {
   accentColor: "#006AFF",
   accentColorForeground: "#ffffff",
-  borderRadius: "medium" as const,
+  borderRadius: "none" as const,
   fontStack: "system" as const,
 };
 

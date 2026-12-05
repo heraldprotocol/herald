@@ -26,8 +26,7 @@ const options = await accepts({
           </h2>
         ) : null}
         <p className="text-[13px] leading-relaxed text-muted-foreground">
-          Add one <span className="font-mono text-ink">accepts()</span> call to your stock x402
-          server. Buyers then pay on any chain Herald supports.
+          Add one <span className="font-mono text-ink">accepts()</span> call to your x402 server.
         </p>
       </div>
       <CodeBlock code={install} label="Copy install command" title="Install" />

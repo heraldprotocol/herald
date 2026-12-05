@@ -30,8 +30,8 @@ function AgentPage() {
           <Skeleton className="h-5 w-56" />
         </div>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Skeleton className="h-[400px] rounded-xl" />
-          <Skeleton className="h-[400px] rounded-xl" />
+          <Skeleton className="h-[320px] rounded-xl" />
+          <Skeleton className="h-[320px] rounded-xl" />
         </div>
         <Skeleton className="h-[320px] rounded-xl" />
       </Page>
@@ -82,7 +82,7 @@ function AgentDetail({ agent }: { agent: Agent }) {
         }
         description={
           <span className="flex flex-wrap items-center gap-x-1 gap-y-1">
-            <span>The Agent name is public and safe to ship in your server code.</span>
+            <span>The Agent name is public and safe to ship in code.</span>
             <CopyButton value={agent.name} label="Copy Agent name" className="-ml-1.5">
               Copy Agent name
             </CopyButton>
@@ -127,7 +127,6 @@ function AgentDetail({ agent }: { agent: Agent }) {
               loading={logged.loading}
               compact
               hideAgent
-              empty={`No Payments yet. They show here as soon as a Buyer pays ${agent.name}.`}
             />
           ) : (
             <Notice tone="danger" title="Couldn’t load Payments">
@@ -153,7 +152,6 @@ function NotFound({ agentId }: { agentId: string }) {
         </h2>
         <p className="max-w-md text-[15px] leading-relaxed text-pretty text-muted-foreground">
           None of your Agents has the ID <span className="font-mono text-ink">{agentId}</span>.
-          Check the link, or open one from your Agents.
         </p>
         <Link
           to="/agents"

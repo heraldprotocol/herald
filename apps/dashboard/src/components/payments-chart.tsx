@@ -41,13 +41,16 @@ export function PaymentsChart({ days, className }: { days: Array<DayTotal>; clas
 
   return (
     <figure className={cn("flex flex-col gap-2", className)}>
-      <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
-        <span>
-          <span className="font-semibold text-ink tabular-nums">{formatUsd(peak?.total ?? 0)}</span>{" "}
-          max
-        </span>
-        <span>Per day</span>
-      </div>
+      {peak && peak.total > 0 ? (
+        <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+          <span>
+            <span className="font-semibold text-ink tabular-nums">{formatUsd(peak.total)}</span> max
+          </span>
+          <span>Per day</span>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">No Payments in this period.</p>
+      )}
       <div className="relative">
         <div
           role="group"
@@ -61,7 +64,7 @@ export function PaymentsChart({ days, className }: { days: Array<DayTotal>; clas
           onBlur={() => setHover(undefined)}
           onKeyDown={key}
           className={cn(
-            "relative flex h-32 items-end rounded-sm border-t border-dashed border-border outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card",
+            "relative flex h-20 items-end rounded-sm border-t border-dashed border-border outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card",
             dense ? "gap-px" : "gap-[2px]",
           )}
         >

@@ -24,8 +24,23 @@ export function receivedOf(payments: Array<Settled>, days: number = receivedDays
   };
 }
 
-export function receivedLine(received: { total: number; count: number }): string {
-  return `${formatUsd(received.total)} from ${received.count} ${received.count === 1 ? "Payment" : "Payments"}`;
+function paymentCount(count: number): string {
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "Payment" : "Payments"}`;
+}
+
+export function ReceivedLine({
+  received,
+  className,
+}: {
+  received: { total: number; count: number };
+  className?: string;
+}) {
+  return (
+    <span className={cn("text-xs text-muted-foreground tabular-nums", className)}>
+      <span className="font-semibold text-ink">{formatUsd(received.total)}</span> from{" "}
+      {paymentCount(received.count)}, last {receivedDays} days
+    </span>
+  );
 }
 
 export function PaymentsReceived({
@@ -62,15 +77,12 @@ export function PaymentsReceived({
       )}
       {error === undefined && loading ? <Skeleton className="h-12 w-40" /> : null}
       {error === undefined && !loading ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <Figure className="text-[2.5rem] leading-none">{formatUsd(total)}</Figure>
-          <p className="text-[13px] text-muted-foreground">
-            {count} {count === 1 ? "Payment" : "Payments"} in the last {period} days, settled by
-            Herald’s Facilitator
-          </p>
+          <p className="text-[13px] text-muted-foreground tabular-nums">{paymentCount(count)}</p>
         </div>
       ) : null}
-      {error === undefined ? <PaymentsChart days={days} className="mt-auto pt-8" /> : null}
+      {error === undefined ? <PaymentsChart days={days} /> : null}
     </Panel>
   );
 }

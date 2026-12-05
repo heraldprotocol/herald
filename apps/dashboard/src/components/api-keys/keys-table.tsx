@@ -7,10 +7,18 @@ import { formatAgo, formatDateTime } from "@/lib/format";
 
 const columns = 6;
 
-export function KeysTable({ children }: { children: ReactNode }) {
+export function KeysTable({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <Panel className="overflow-x-auto">
-      <table className="w-full text-sm md:min-w-[720px]">
+      <table className="w-full text-sm md:min-w-[720px] md:table-fixed">
+        <colgroup>
+          <col />
+          <col className="md:w-36" />
+          <col className="md:w-32" />
+          <col className="md:w-32" />
+          <col className="md:w-28" />
+          <col className={wide ? "md:w-52" : "md:w-16"} />
+        </colgroup>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
             <th scope="col" className="px-5 py-3 font-medium">
