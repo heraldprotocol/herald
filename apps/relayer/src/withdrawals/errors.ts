@@ -1,15 +1,26 @@
 import { TaggedError } from "better-result";
 
-export class RouteUnavailableError extends TaggedError("RouteUnavailableError")<{
+export class SwapUnavailableError extends TaggedError("SwapUnavailableError")<{
+  chainName: string;
+  message: string;
+}> {
+  constructor(args: { chainName: string; stablecoin: string }) {
+    super({
+      chainName: args.chainName,
+      message: `Herald can't swap on ${args.chainName}, because the Operator contract pins no Uniswap router there. Withdraw ${args.stablecoin} instead.`,
+    });
+  }
+}
+
+export class UnknownTokenError extends TaggedError("UnknownTokenError")<{
   chainName: string;
   token: string;
   message: string;
 }> {
-  constructor(args: { chainName: string; token: string; stablecoin: string }) {
+  constructor(args: { chainName: string; token: string }) {
     super({
-      chainName: args.chainName,
-      token: args.token,
-      message: `Herald can only withdraw ${args.stablecoin} to ${args.stablecoin} on ${args.chainName} for now. Pick ${args.stablecoin} as the token.`,
+      ...args,
+      message: `${args.token} isn't an ERC-20 token on ${args.chainName}: it has no decimals or symbol. Nothing was built. Check the token address.`,
     });
   }
 }

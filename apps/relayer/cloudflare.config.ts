@@ -19,7 +19,7 @@ export default defineConfig({
       MAINNET_ENABLED: bindings.text("false"),
       ENS_PARENT: bindings.text("xhrld.eth"),
       FACTORY_ADDRESS: bindings.text("0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36"),
-      OPERATOR_ADDRESS: bindings.text("0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0"),
+      OPERATOR_ADDRESS: bindings.text("0xef95636B41D284653d6b04307273c78ADfBfD587"),
       DB: bindings.d1({ name: "herald" }),
       RELAYER_CHAIN: bindings.durableObject({
         worker: "herald-relayer",
@@ -40,6 +40,7 @@ export default defineConfig({
       TURNSTILE_SECRET_KEY: bindings.secret(),
       ENS_GATEWAY_SIGNER_KEY: bindings.secret(),
       RELAYER_KEY: bindings.secret(),
+      UNISWAP_API_KEY: bindings.secret(),
       RPC_BASE: bindings.secret(),
       RPC_ARBITRUM: bindings.secret(),
       RPC_ARC: bindings.secret(),

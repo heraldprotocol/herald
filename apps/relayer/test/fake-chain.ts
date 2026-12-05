@@ -1,6 +1,13 @@
 import { predictReceivingAddress } from "@hrld/core/receiving-addresses";
-import { hashWithdrawal, operatorAbi, TransferKind, transferKind } from "@hrld/core/withdrawals";
 import {
+  hashWithdrawal,
+  operatorAbi,
+  swapMinimumOutput,
+  TransferKind,
+  transferKind,
+} from "@hrld/core/withdrawals";
+import {
+  decodeAbiParameters,
   decodeFunctionData,
   encodeAbiParameters,
   encodeEventTopics,
@@ -28,7 +35,11 @@ export const relayer = privateKeyToAccount(relayerKey).address;
 
 export const factory: Address = "0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36";
 
-export const operator: Address = "0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0";
+export const operator: Address = "0xef95636B41D284653d6b04307273c78ADfBfD587";
+
+const universalRouters = new Map<number, Address>([
+  [84_532, "0x8702463e73f74d0b6765aBceb314Ef07aCb92650"],
+]);
 
 export const testnetRpcUrls = {
   84_532: "https://base-sepolia.rpc.test/",
@@ -105,6 +116,7 @@ type RunOutcome =
       account: Address;
       recipient: Address;
       amount: bigint;
+      swapOutput: bigint | undefined;
       withdrawalHash: Hex;
       index: bigint;
     }
@@ -146,6 +158,8 @@ export class FakeChain {
   #accounts = new Map<Address, Account>();
   #receipts = new Map<Hex, Receipt>();
   #balances = new Map<Address, bigint>();
+  #nativeBalances = new Map<Address, bigint>();
+  #tokens = new Map<Address, { symbol: string; decimals: number }>();
   #ran = new Set<string>();
 
   readonly chainId: number;
@@ -197,6 +211,14 @@ export class FakeChain {
 
   setBalance(account: Address, amount: bigint): void {
     this.#balances.set(getAddress(account), amount);
+  }
+
+  addToken(token: Address, metadata: { symbol: string; decimals: number }): void {
+    this.#tokens.set(getAddress(token), metadata);
+  }
+
+  nativeBalanceOf(account: Address): bigint {
+    return this.#nativeBalances.get(getAddress(account)) ?? 0n;
   }
 
   balanceOf(account: Address): bigint {
@@ -261,6 +283,17 @@ export class FakeChain {
   }
 
   #call({ to, data, from }: { to: string; data: string; from?: string }): Hex {
+    const token = this.#tokens.get(getAddress(to));
+    if (token) {
+      const call = decodeFunctionData({ abi: erc20Abi, data: hex(data) });
+      if (call.functionName === "decimals") {
+        return encodeAbiParameters([{ type: "uint8" }], [token.decimals]);
+      }
+      if (call.functionName === "symbol") {
+        return encodeAbiParameters([{ type: "string" }], [token.symbol]);
+      }
+      throw new RpcError(`The fake token doesn't support ${call.functionName}.`);
+    }
     if (isAddressEqual(getAddress(to), this.stablecoin)) {
       const call = decodeFunctionData({ abi: erc20Abi, data: hex(data) });
       if (call.functionName === "balanceOf") {
@@ -512,7 +545,14 @@ export class FakeChain {
     }
     this.#ran.add(`${outcome.withdrawalHash}:${outcome.index}`);
     this.#balances.set(outcome.account, this.balanceOf(outcome.account) - outcome.amount);
-    this.fund(outcome.recipient, outcome.amount);
+    if (outcome.swapOutput === undefined) {
+      this.fund(outcome.recipient, outcome.amount);
+    } else {
+      this.#nativeBalances.set(
+        outcome.recipient,
+        this.nativeBalanceOf(outcome.recipient) + outcome.swapOutput,
+      );
+    }
     this.sent.push({ relayerNonce, kind: "run", account, succeeded: true });
     return {
       status: true,
@@ -539,7 +579,7 @@ export class FakeChain {
     if (args.length !== 4) {
       return { ok: false, error: "not a run call" };
     }
-    const [withdrawal, index] = args;
+    const [withdrawal, index, route] = args;
     const account = this.#accounts.get(getAddress(withdrawal.account));
     const transfer = withdrawal.transfers[Number(index)];
     if (!account || !transfer) {
@@ -564,7 +604,7 @@ export class FakeChain {
     if (this.#ran.has(`${withdrawalHash}:${index}`)) {
       return { ok: false, error: "AlreadyRun" };
     }
-    if (transfer.kind !== TransferKind.TRANSFER) {
+    if (transfer.kind !== TransferKind.TRANSFER && transfer.kind !== TransferKind.SWAP) {
       return { ok: false, error: "UnsupportedKind" };
     }
     const balance = this.balanceOf(withdrawal.account);
@@ -575,14 +615,34 @@ export class FakeChain {
     if (!isAddressEqual(transfer.token, this.stablecoin) || account.allowance < amount) {
       return { ok: false, error: "ERC20InsufficientAllowance" };
     }
+    const swapOutput =
+      transfer.kind === TransferKind.SWAP ? this.#fakeSwap(route, amount, transfer.minPrice) : 0n;
+    if (typeof swapOutput === "string") {
+      return { ok: false, error: swapOutput };
+    }
     return {
       ok: true,
       account: getAddress(withdrawal.account),
       recipient: getAddress(withdrawal.recipient),
       amount,
+      swapOutput: transfer.kind === TransferKind.SWAP ? swapOutput : undefined,
       withdrawalHash,
       index,
     };
+  }
+
+  #fakeSwap(route: Hex, amount: bigint, minPrice: bigint): bigint | string {
+    const router = universalRouters.get(this.chainId);
+    if (route.length < 2 + 64 * 3) {
+      return "execution reverted";
+    }
+    const [target, data] = decodeAbiParameters([{ type: "address" }, { type: "bytes" }], route);
+    if (!router || !isAddressEqual(target, router)) {
+      return `UnpinnedTarget(${target})`;
+    }
+    const [output] = decodeAbiParameters([{ type: "uint256" }], data);
+    const minimum = swapMinimumOutput({ amountIn: amount, minPrice, decimalsIn: 6 });
+    return output < minimum ? `BelowMinPrice(${output}, ${minimum})` : output;
   }
 
   async #checkRun(data: Hex, from: string | undefined): Promise<RunOutcome> {
@@ -602,7 +662,7 @@ export class FakeChain {
     }).catch(() => zeroAddress);
     return isAddressEqual(signedBy, owner) && withdrawal.transfers.length > 0
       ? outcome
-      : { ok: false, error: "NotSignedByOwner" };
+      : { ok: false, error: "WrongSigner" };
   }
 
   #receipt(hash: string) {

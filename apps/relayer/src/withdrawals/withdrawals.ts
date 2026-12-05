@@ -1,7 +1,15 @@
 import { findChain } from "@hrld/core/environments";
 import type { Token } from "@hrld/core/environments";
+import { NoRouteError } from "@hrld/core/trading-api";
+import type {
+  AmountTooSmallError,
+  TradingApiError,
+  TradingApiRateLimitedError,
+} from "@hrld/core/trading-api";
 import {
   buildWithdrawal,
+  swapMinimumOutput,
+  swapMinPrice,
   TransferKind,
   transferKind,
   transferKindName,
@@ -12,26 +20,36 @@ import type { TransferKindName, Withdrawal, WithdrawalJson } from "@hrld/core/wi
 import { agents, transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { formatUnits, getAddress, isAddressEqual, recoverTypedDataAddress } from "viem";
-import type { Address, Hex } from "viem";
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
+  erc20Abi,
+  formatUnits,
+  getAddress,
+  isAddressEqual,
+  recoverTypedDataAddress,
+  zeroAddress,
+} from "viem";
+import type { Address, Hex, PublicClient } from "viem";
 import { query } from "../database.ts";
+import type { EnabledChain } from "../chains/clients.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import { readLimits } from "../limits.ts";
-import type {
-  AgentNotFoundError,
-  ChainNotFoundError,
-  ChainUnavailableError,
-} from "../receiving-addresses/errors.ts";
+import { ChainUnavailableError } from "../receiving-addresses/errors.ts";
+import type { AgentNotFoundError, ChainNotFoundError } from "../receiving-addresses/errors.ts";
 import { ownedAgent, readAccount, resolveTarget } from "../receiving-addresses/setup.ts";
 import type { SetupDeps } from "../receiving-addresses/setup.ts";
 import type { Provider } from "../session/sessions.ts";
 import { readBalance } from "./balances.ts";
+import { tradingApi } from "./trading-api.ts";
 import { wakeWithdrawalRun } from "./wake.ts";
 import {
   AlreadyApprovedError,
   NotSetUpError,
-  RouteUnavailableError,
+  SwapUnavailableError,
   TransferBelowMinimumError,
+  UnknownTokenError,
   WithdrawalExpiredError,
   WithdrawalLimitReachedError,
   WithdrawalNotFoundError,
@@ -49,6 +67,7 @@ export type WithdrawalView = {
   transfersEnded: number;
   operator: Address;
   message: WithdrawalJson;
+  destination: { chainId: number; token: Token | { address: string } };
   createdAt: string;
   approvedAt: string | null;
   endedAt: string | null;
@@ -63,6 +82,8 @@ export type TransferView = {
   kind: TransferKindName;
   token: Token | { address: string };
   maxAmount: string;
+  quotedOutput: string | null;
+  minimumOutput: string | null;
   status: TransferStatus;
   attempts: number;
   amount: string | null;
@@ -74,7 +95,9 @@ export type BuildError =
   | AgentNotFoundError
   | ChainNotFoundError
   | ChainUnavailableError
-  | RouteUnavailableError
+  | SwapUnavailableError
+  | UnknownTokenError
+  | QuoteError
   | NotSetUpError
   | TransferBelowMinimumError
   | WithdrawalLimitReachedError
@@ -87,6 +110,12 @@ export type ApproveError =
   | WrongApprovalSignerError
   | DatabaseError;
 
+export type QuoteError =
+  | NoRouteError
+  | AmountTooSmallError
+  | TradingApiRateLimitedError
+  | TradingApiError;
+
 export type WithdrawalRow = typeof withdrawals.$inferSelect;
 
 export type TransferRow = typeof transfers.$inferSelect;
@@ -95,7 +124,16 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 const listLength = 20;
 
-export async function buildDirectWithdrawal(
+const slippageTolerance = 0.5;
+
+type Plan = {
+  kind: TransferKind;
+  destination: Token;
+  minPrice: bigint;
+  quotedOutput: bigint | null;
+};
+
+export async function buildSameChainWithdrawal(
   deps: SetupDeps,
   provider: Provider,
   agentId: string,
@@ -106,13 +144,10 @@ export async function buildDirectWithdrawal(
       resolveTarget(deps, provider, agentId, String(request.chainId)),
     );
     const { chain, client, agent } = target;
-    if (!isAddressEqual(request.token, chain.token.address)) {
+    const swapping = !isAddressEqual(request.token, chain.token.address);
+    if (swapping && chain.universalRouter === undefined) {
       return Result.err(
-        new RouteUnavailableError({
-          chainName: chain.name,
-          token: request.token,
-          stablecoin: chain.token.symbol,
-        }),
+        new SwapUnavailableError({ chainName: chain.name, stablecoin: chain.token.symbol }),
       );
     }
     const state = yield* Result.await(readAccount(deps.env, target));
@@ -133,6 +168,17 @@ export async function buildDirectWithdrawal(
         }),
       );
     }
+    const recipient = getAddress(request.recipient);
+    const plan: Plan = swapping
+      ? yield* Result.await(
+          planSwap(deps.env, chain, client, {
+            account: agent.account,
+            token: getAddress(request.token),
+            amount: balance,
+            recipient,
+          }),
+        )
+      : { kind: TransferKind.TRANSFER, destination: chain.token, minPrice: 0n, quotedOutput: null };
     const id = crypto.randomUUID();
     const now = deps.now();
     const withdrawal = buildWithdrawal({
@@ -140,15 +186,15 @@ export async function buildDirectWithdrawal(
       nonce: BigInt(`0x${id.replaceAll("-", "")}`),
       builtAt: now,
       destinationChainId: BigInt(chain.chainId),
-      destinationToken: chain.token.address,
-      recipient: getAddress(request.recipient),
+      destinationToken: plan.destination.address,
+      recipient,
       transfers: [
         {
           chainId: BigInt(chain.chainId),
-          kind: TransferKind.TRANSFER,
+          kind: plan.kind,
           token: chain.token.address,
           maxAmount: balance,
-          minPrice: 0n,
+          minPrice: plan.minPrice,
         },
       ],
     });
@@ -159,6 +205,8 @@ export async function buildDirectWithdrawal(
         agentId,
         operator,
         withdrawal,
+        destination: plan.destination,
+        quotedOutput: plan.quotedOutput,
         now,
         limit: limits.withdrawals_per_agent_per_day,
       }),
@@ -174,6 +222,8 @@ export async function buildDirectWithdrawal(
       deadline: Number(withdrawal.deadline),
       destinationChainId: Number(withdrawal.destinationChainId),
       destinationToken: withdrawal.destinationToken,
+      destinationSymbol: plan.destination.symbol,
+      destinationDecimals: plan.destination.decimals,
       recipient: withdrawal.recipient,
       signature: null,
       createdAt: now,
@@ -188,6 +238,7 @@ export async function buildDirectWithdrawal(
       token: transfer.token,
       maxAmount: transfer.maxAmount.toString(),
       minPrice: transfer.minPrice.toString(),
+      quotedOutput: plan.quotedOutput?.toString() ?? null,
       status: "pending",
       attempts: 0,
       transactionHash: null,
@@ -197,6 +248,80 @@ export async function buildDirectWithdrawal(
     }));
     return Result.ok(present(row, transferRows, now));
   });
+}
+
+async function planSwap(
+  env: Env,
+  chain: EnabledChain,
+  client: PublicClient,
+  request: { account: Address; token: Address; amount: bigint; recipient: Address },
+): Promise<Result<Plan, UnknownTokenError | ChainUnavailableError | QuoteError>> {
+  return Result.gen(async function* () {
+    const destination = yield* Result.await(readToken(chain, client, request.token));
+    const quote = yield* Result.await(
+      tradingApi(env, "human_mediated").quote({
+        tokenInChainId: chain.chainId,
+        tokenOutChainId: chain.chainId,
+        tokenIn: chain.token.address,
+        tokenOut: destination.address,
+        amount: request.amount,
+        swapper: request.account,
+        recipient: request.recipient,
+        slippageTolerance,
+        swapSource: "UNIVERSAL_ROUTER",
+      }),
+    );
+    if (quote.routing !== "CLASSIC") {
+      return Result.err(notClassic(quote.routing));
+    }
+    return Result.ok({
+      kind: TransferKind.SWAP,
+      destination,
+      minPrice: swapMinPrice({
+        amountIn: quote.input.amount,
+        minimumOutput: quote.output.minimumAmount,
+        decimalsIn: chain.token.decimals,
+      }),
+      quotedOutput: quote.output.amount,
+    });
+  });
+}
+
+export function notClassic(routing: string): NoRouteError {
+  return new NoRouteError({
+    endpoint: "/quote",
+    status: 200,
+    errorCode: undefined,
+    detail: `the Trading API offered a ${routing} route, and a same-chain swap needs CLASSIC`,
+    requestId: undefined,
+  });
+}
+
+async function readToken(
+  chain: EnabledChain,
+  client: PublicClient,
+  token: Address,
+): Promise<Result<Token, UnknownTokenError | ChainUnavailableError>> {
+  if (isAddressEqual(token, zeroAddress)) {
+    return Result.ok(chain.native);
+  }
+  const read = await Result.tryPromise({
+    try: () =>
+      Promise.all([
+        client.readContract({ address: token, abi: erc20Abi, functionName: "decimals" }),
+        client.readContract({ address: token, abi: erc20Abi, functionName: "symbol" }),
+      ]),
+    catch: (cause) =>
+      cause instanceof BaseError &&
+      cause.walk(
+        (error) =>
+          error instanceof ContractFunctionZeroDataError ||
+          error instanceof ContractFunctionRevertedError,
+      )
+        ? new UnknownTokenError({ chainName: chain.name, token })
+        : new ChainUnavailableError({ chainName: chain.name, cause }),
+  });
+  return read.map(([decimals, symbol]) => ({ address: token, symbol, decimals }));
 }
 
 export async function listWithdrawals(
@@ -377,6 +502,8 @@ async function storeWithdrawal(
     agentId,
     operator,
     withdrawal,
+    destination,
+    quotedOutput,
     now,
     limit,
   }: {
@@ -384,6 +511,8 @@ async function storeWithdrawal(
     agentId: string;
     operator: Address;
     withdrawal: Withdrawal;
+    destination: Token;
+    quotedOutput: bigint | null;
     now: Date;
     limit: number;
   },
@@ -395,8 +524,9 @@ async function storeWithdrawal(
       d1
         .prepare(
           `INSERT INTO withdrawals (id, agent_id, status, operator, account, nonce, deadline,
-            destination_chain_id, destination_token, recipient, created_at)
-          SELECT ?1, ?2, 'awaiting_approval', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+            destination_chain_id, destination_token, recipient, created_at, destination_symbol,
+            destination_decimals)
+          SELECT ?1, ?2, 'awaiting_approval', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?14, ?15
           WHERE (
             SELECT count(*) FROM withdrawals
             WHERE agent_id = ?2 AND created_at > ?11 AND status != 'expired'
@@ -417,13 +547,15 @@ async function storeWithdrawal(
           nowMs - dayMs,
           Math.floor(nowMs / 1000),
           limit,
+          destination.symbol,
+          destination.decimals,
         ),
       ...withdrawal.transfers.map((transfer, index) =>
         d1
           .prepare(
             `INSERT INTO transfers (withdrawal_id, "index", chain_id, kind, token, max_amount,
-              min_price, status, attempts)
-            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', 0
+              min_price, quoted_output, status, attempts)
+            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', 0
             WHERE EXISTS (SELECT 1 FROM withdrawals WHERE id = ?1)`,
           )
           .bind(
@@ -434,6 +566,7 @@ async function storeWithdrawal(
             transfer.token,
             transfer.maxAmount.toString(),
             transfer.minPrice.toString(),
+            quotedOutput?.toString() ?? null,
           ),
       ),
     ]),
@@ -457,6 +590,17 @@ function present(row: WithdrawalRow, transferRows: Array<TransferRow>, now: Date
     ).length,
     operator: getAddress(row.operator),
     message: withdrawalToJson(withdrawalOf(row, transferRows)),
+    destination: {
+      chainId: row.destinationChainId,
+      token:
+        row.destinationSymbol !== null && row.destinationDecimals !== null
+          ? {
+              address: getAddress(row.destinationToken),
+              symbol: row.destinationSymbol,
+              decimals: row.destinationDecimals,
+            }
+          : knownToken(row.destinationChainId, row.destinationToken),
+    },
     createdAt: row.createdAt.toISOString(),
     approvedAt: row.approvedAt?.toISOString() ?? null,
     endedAt: row.endedAt?.toISOString() ?? null,
@@ -464,12 +608,17 @@ function present(row: WithdrawalRow, transferRows: Array<TransferRow>, now: Date
   };
 }
 
+function knownToken(chainId: number, address: string): Token | { address: string } {
+  const found = findChain({ chainId });
+  return found && isAddressEqual(found.chain.token.address, getAddress(address))
+    ? found.chain.token
+    : { address };
+}
+
 function presentTransfer(transfer: TransferRow): TransferView {
+  const token = knownToken(transfer.chainId, transfer.token);
   const found = findChain({ chainId: transfer.chainId });
-  const token =
-    found && isAddressEqual(found.chain.token.address, getAddress(transfer.token))
-      ? found.chain.token
-      : { address: transfer.token };
+  const swap = transfer.kind === TransferKind.SWAP && "decimals" in token;
   return {
     index: transfer.index,
     chainId: transfer.chainId,
@@ -478,6 +627,14 @@ function presentTransfer(transfer: TransferRow): TransferView {
     kind: transferKindName(kindOf(transfer.kind)),
     token,
     maxAmount: transfer.maxAmount,
+    quotedOutput: transfer.quotedOutput,
+    minimumOutput: swap
+      ? swapMinimumOutput({
+          amountIn: BigInt(transfer.maxAmount),
+          minPrice: BigInt(transfer.minPrice),
+          decimalsIn: token.decimals,
+        }).toString()
+      : null,
     status: transfer.status,
     attempts: transfer.attempts,
     amount: transfer.amount,

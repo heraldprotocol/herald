@@ -1,17 +1,27 @@
-import { runCalldata, transferRanAmount } from "@hrld/core/withdrawals";
+import {
+  operatorAbi,
+  runCalldata,
+  swapRoute,
+  TransferKind,
+  transferRanAmount,
+} from "@hrld/core/withdrawals";
 import type { Withdrawal } from "@hrld/core/withdrawals";
 import { transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, eq } from "drizzle-orm";
-import { BaseError, getAddress, isHex } from "viem";
-import type { Address, Hex } from "viem";
+import { BaseError, decodeErrorResult, getAddress, isHex } from "viem";
+import type { Address, Hex, PublicClient } from "viem";
 import { chainClient, findEnabledChain, relayerAccount } from "../chains/clients.ts";
+import type { EnabledChain } from "../chains/clients.ts";
 import { sendAsRelayer } from "../chains/relayer-chain.ts";
 import { database, query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
+import type { ChainUnavailableError } from "../receiving-addresses/errors.ts";
+import { readBalance } from "./balances.ts";
 import { RunNotSentError, RunRefusedError } from "./errors.ts";
-import { pastDeadline, readTransfers, withdrawalOf } from "./withdrawals.ts";
-import type { TransferRow, WithdrawalRow } from "./withdrawals.ts";
+import { tradingApi } from "./trading-api.ts";
+import { notClassic, pastDeadline, readTransfers, withdrawalOf } from "./withdrawals.ts";
+import type { QuoteError, TransferRow, WithdrawalRow } from "./withdrawals.ts";
 
 const receiptPollMs = 2000;
 
@@ -20,6 +30,8 @@ const firstRetryMs = 2000;
 const longestRetryMs = 60_000;
 
 const confirmationMarginSeconds = 120;
+
+const slippageTolerance = 0.5;
 
 type TransferProgress = { next: number | undefined; ended: boolean; delivered: boolean };
 
@@ -142,12 +154,25 @@ async function advanceTransfer(
       })
     ).map(() => ({ next: undefined, ended: true, delivered: false }));
   }
+  const attempts = transfer.attempts + 1;
+  const route =
+    transfer.kind === TransferKind.SWAP && chain && client
+      ? await swapRouteFor(env, chain, client, withdrawal, transfer)
+      : Result.ok<Hex, QuoteError | ChainUnavailableError>("0x");
+  if (route.isErr()) {
+    return (
+      await updateTransfer(db, transfer, {
+        status: "failed",
+        attempts,
+        lastError: route.error.message,
+      })
+    ).map(() => ({ next: retryAt(nowMs, attempts, row.deadline), ended: false, delivered: false }));
+  }
   const sent = await submitRun(env, {
     chainId: transfer.chainId,
     operator,
-    data: runCalldata({ withdrawal, index: BigInt(transfer.index), route: "0x", signature }),
+    data: runCalldata({ withdrawal, index: BigInt(transfer.index), route: route.value, signature }),
   });
-  const attempts = transfer.attempts + 1;
   if (sent.isErr()) {
     return (
       await updateTransfer(db, transfer, {
@@ -166,6 +191,42 @@ async function advanceTransfer(
       lastError: null,
     })
   ).map(() => ({ next: nowMs + receiptPollMs, ended: false, delivered: false }));
+}
+
+async function swapRouteFor(
+  env: Env,
+  chain: EnabledChain,
+  client: PublicClient,
+  withdrawal: Withdrawal,
+  transfer: TransferRow,
+): Promise<Result<Hex, QuoteError | ChainUnavailableError>> {
+  return Result.gen(async function* () {
+    const balance = yield* Result.await(readBalance(client, chain, withdrawal.account));
+    const maxAmount = BigInt(transfer.maxAmount);
+    const amount = balance < maxAmount ? balance : maxAmount;
+    if (amount === 0n) {
+      return Result.ok<Hex>("0x");
+    }
+    const api = tradingApi(env, "autonomous");
+    const quote = yield* Result.await(
+      api.quote({
+        tokenInChainId: chain.chainId,
+        tokenOutChainId: chain.chainId,
+        tokenIn: chain.token.address,
+        tokenOut: withdrawal.destinationToken,
+        amount,
+        swapper: withdrawal.account,
+        recipient: withdrawal.recipient,
+        slippageTolerance,
+        swapSource: "UNIVERSAL_ROUTER",
+      }),
+    );
+    if (quote.routing !== "CLASSIC") {
+      return Result.err(notClassic(quote.routing));
+    }
+    const transaction = yield* Result.await(api.swap(quote));
+    return Result.ok(swapRoute({ to: transaction.to, data: transaction.data }));
+  });
 }
 
 async function submitRun(
@@ -193,11 +254,39 @@ async function submitRun(
 }
 
 function reason(error: unknown): string {
+  const operatorError = decodeOperatorError(error);
+  if (operatorError !== undefined) {
+    return operatorError;
+  }
   const cause = error instanceof Error && "cause" in error ? error.cause : error;
   if (cause instanceof BaseError) {
     return cause.shortMessage;
   }
   return error instanceof BaseError ? error.shortMessage : String(error);
+}
+
+function decodeOperatorError(error: unknown): string | undefined {
+  if (!(error instanceof BaseError)) {
+    return undefined;
+  }
+  const withData = error.walk((inner) => {
+    const data: unknown =
+      inner !== null && typeof inner === "object" && "data" in inner ? inner.data : undefined;
+    return typeof data === "string" && isHex(data) && data.length >= 10;
+  });
+  const data: unknown =
+    withData !== null && typeof withData === "object" && "data" in withData
+      ? withData.data
+      : undefined;
+  if (typeof data !== "string" || !isHex(data)) {
+    return undefined;
+  }
+  try {
+    const decoded = decodeErrorResult({ abi: operatorAbi, data });
+    return `${decoded.errorName}(${(decoded.args ?? []).map(String).join(", ")})`;
+  } catch {
+    return undefined;
+  }
 }
 
 function retryAt(nowMs: number, attempts: number, deadline: number): number {
