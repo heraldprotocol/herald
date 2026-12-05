@@ -2,8 +2,9 @@ import { Turnstile } from "@marsidev/react-turnstile";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BotIcon, CheckIcon, CopyIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { PaymentLog } from "@/components/payment-log";
+import { Withdraw } from "@/components/withdraw";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,7 +35,7 @@ const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 const nameCheckDelayMs = 300;
 
-export function Agents({ providerId }: { providerId: string }) {
+export function Agents({ providerId, signer }: { providerId: string; signer: string }) {
   const agentsKey = ["agents", providerId];
   const agents = useQuery({ queryKey: agentsKey, queryFn: fetchAgents });
 
@@ -69,7 +70,10 @@ export function Agents({ providerId }: { providerId: string }) {
         </CardContent>
       </Card>
       {list.map((agent) => (
-        <PaymentLog key={agent.id} agent={agent} />
+        <Fragment key={agent.id}>
+          <Withdraw agent={agent} signer={signer} />
+          <PaymentLog agent={agent} />
+        </Fragment>
       ))}
     </>
   );

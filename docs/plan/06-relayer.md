@@ -61,6 +61,16 @@ The dashboard shows the expected output and the fees, for example "≈ 0.000312 
 
 Transfers are independent. Making them all succeed or fail together is impossible across chains. If a Transfer fails, the Relayer retries it until the deadline.
 
+### Direct Withdrawals
+
+A Withdrawal of a chain's stablecoin to the same stablecoin on that chain is one `TRANSFER` ([#14](https://github.com/heraldprotocol/herald/issues/14)). Swaps and bridges come later, so the Relayer refuses any other token for now.
+
+- `GET /agents/:agentId/balances` reads the stablecoin balance of the Receiving Address on every enabled chain. A chain it can't read shows `null`.
+- `POST /agents/:agentId/withdrawals` takes the chain, token and recipient. The Receiving Address must be set up on that chain. `maxAmount` is the whole balance at build time, and anything that arrives later stays with the Agent. The nonce is the Withdrawal's ID as a 128-bit integer.
+- `POST /agents/:agentId/withdrawals/:id/approval` takes the signature. The Relayer checks it recovers to the Signer over the stored Withdrawal before it stores it, so the browser can't send different fields with it.
+- One `WithdrawalRun` Durable Object per Withdrawal, named by its ID, drives the lifecycle with alarms. D1 holds the state; the Durable Object only decides when to look again. It wakes at the deadline to mark an unapproved Withdrawal `Expired`, and right after the Approval to start. Each wake does one step: estimate and send `run`, or read the receipt. A Transfer that fails shows `Failed` and is retried with a backoff from 2 seconds to 1 minute until the deadline. The Withdrawal is `Failed` once the deadline passes without a delivery, or 2 minutes after it if a sent `run` never confirms.
+- The 24-hour limit counts every Withdrawal built in the last 24 hours except expired ones.
+
 ## Limits
 
 The platform pays every cost and has no revenue yet, so it limits what it sponsors. All limits are admin settings.

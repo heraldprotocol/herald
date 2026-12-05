@@ -2,7 +2,7 @@ import { setupMessages } from "@hrld/core/account-setup";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Result, TaggedError } from "better-result";
 import { useState } from "react";
-import { isAddressEqual } from "viem";
+import { formatUnits, isAddressEqual } from "viem";
 import type { Hex } from "viem";
 import { useAccount, useSignTypedData, useSwitchChain } from "wagmi";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -17,9 +17,27 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
-import { deployReceivingAddress, fetchChainSetups, requestSetup, submitSetup } from "@/lib/relayer";
-import type { ChainSetup, ChainStatus } from "@/lib/relayer";
+import {
+  deployReceivingAddress,
+  fetchBalances,
+  fetchChainSetups,
+  requestSetup,
+  submitSetup,
+} from "@/lib/relayer";
+import type { Balance, ChainSetup, ChainStatus } from "@/lib/relayer";
 import { wagmiConfig } from "@/lib/wallet";
+
+const balanceRefreshMs = 15_000;
+
+function formatBalance(balance: Balance | undefined): string {
+  if (balance === undefined) {
+    return "Balance loading";
+  }
+  if (balance.amount === null) {
+    return "Balance unavailable";
+  }
+  return `${formatUnits(balance.amount, balance.token.decimals)} ${balance.token.symbol}`;
+}
 
 const statusLabels: Record<ChainStatus, string> = {
   not_deployed: "Not deployed",
@@ -67,6 +85,12 @@ export function ReceivingAddressSetup({ agentId }: { agentId: string }) {
   const queryClient = useQueryClient();
   const setupsKey = ["chain-setups", agentId];
   const setups = useQuery({ queryKey: setupsKey, queryFn: () => fetchChainSetups(agentId) });
+  const balances = useQuery({
+    queryKey: ["balances", agentId],
+    queryFn: () => fetchBalances(agentId),
+    refetchInterval: balanceRefreshMs,
+  });
+  const balanceList = balances.data?.isOk() ? balances.data.value : [];
 
   if (setups.data === undefined) {
     return <Spinner />;
@@ -79,6 +103,7 @@ export function ReceivingAddressSetup({ agentId }: { agentId: string }) {
             key={chain.chainId}
             agentId={agentId}
             chain={chain}
+            balance={balanceList.find((balance) => balance.chainId === chain.chainId)}
             onChanged={() => void queryClient.invalidateQueries({ queryKey: setupsKey })}
           />
         ))}
@@ -96,10 +121,12 @@ export function ReceivingAddressSetup({ agentId }: { agentId: string }) {
 function ChainRow({
   agentId,
   chain,
+  balance,
   onChanged,
 }: {
   agentId: string;
   chain: ChainSetup;
+  balance: Balance | undefined;
   onChanged: () => void;
 }) {
   const { address } = useAccount();
@@ -176,7 +203,9 @@ function ChainRow({
               {statusLabels[chain.status]}
             </Badge>
           </ItemTitle>
-          {progress ? <ItemDescription>{progress}…</ItemDescription> : null}
+          <ItemDescription className="tabular-nums">
+            {progress ? `${progress}…` : formatBalance(balance)}
+          </ItemDescription>
         </ItemContent>
         {canSetUp ? (
           <ItemActions>

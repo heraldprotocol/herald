@@ -1,11 +1,23 @@
-import { getAddress, isHex, recoverAddress } from "viem";
-import type { Hex } from "viem";
+import {
+  decodeAbiParameters,
+  getAddress,
+  isHex,
+  pad,
+  parseAbiParameters,
+  recoverAddress,
+  toHex,
+} from "viem";
+import type { Address, Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildWithdrawal,
   hashWithdrawal,
+  runCalldata,
   TransferKind,
+  transferRanAmount,
+  withdrawalJson,
+  withdrawalToJson,
   withdrawalTypedData,
 } from "../withdrawals.ts";
 import type { Withdrawal } from "../withdrawals.ts";
@@ -101,5 +113,93 @@ describe("buildWithdrawal", () => {
     });
 
     expect(withdrawal.deadline).toBe(1_796_466_600n);
+  });
+});
+
+describe("runCalldata", () => {
+  it("calls the Operator contract's run with the signed Withdrawal unchanged", () => {
+    const withdrawal = withdrawalFrom(fixtures.cases[0].withdrawal);
+    const signature: Hex = `0x${"ab".repeat(65)}`;
+
+    const data = runCalldata({ withdrawal, index: 0n, route: "0x", signature });
+
+    expect(data.slice(0, 10)).toBe("0x042b7e92");
+    const [encoded, index, route, signed] = decodeAbiParameters(
+      parseAbiParameters(
+        "(address,uint256,uint256,uint256,address,address,(uint256,uint8,address,uint256,uint256)[]),uint256,bytes,bytes",
+      ),
+      `0x${data.slice(10)}`,
+    );
+    expect(encoded).toEqual([
+      "0x3FA8C6899a322feb654C150BbC98B6c94Eb24d88",
+      1n,
+      1_796_400_000n,
+      84_532n,
+      usdcBaseSepolia,
+      "0x13bFd00c2D9b7e38c38e66C96DcF78887Fa02a96",
+      [[84_532n, 1, usdcBaseSepolia, 1_000_000n, 0n]],
+    ]);
+    expect(index).toBe(0n);
+    expect(route).toBe("0x");
+    expect(signed).toBe(signature);
+  });
+});
+
+describe("transferRanAmount", () => {
+  const withdrawal = withdrawalFrom(fixtures.cases[0].withdrawal);
+  const transferRanTopic: Hex =
+    "0x106df75d7f61aef19b0bc86d8d0f67c2ec2895658d776534dbe8ef966bddd91e";
+
+  function transferRanLog(overrides: { address?: Address; digest?: Hex; index?: bigint } = {}) {
+    const topics: [Hex, ...Array<Hex>] = [
+      transferRanTopic,
+      overrides.digest ?? hex(fixtures.cases[0].digest),
+      pad(toHex(overrides.index ?? 0n)),
+      pad(withdrawal.account),
+    ];
+    return { address: overrides.address ?? operator, topics, data: pad(toHex(999_500n)) };
+  }
+
+  it("reads the amount the Operator contract moved for this Transfer", () => {
+    expect(transferRanAmount([transferRanLog()], { withdrawal, index: 0n, operator })).toBe(
+      999_500n,
+    );
+  });
+
+  it("ignores events for another Transfer, another Withdrawal or another contract", () => {
+    const logs = [
+      transferRanLog({ index: 1n }),
+      transferRanLog({ digest: hex(fixtures.cases[1].digest) }),
+      transferRanLog({ address: "0x000000000000000000000000000000000000dEaD" }),
+    ];
+
+    expect(transferRanAmount(logs, { withdrawal, index: 0n, operator })).toBeUndefined();
+  });
+});
+
+describe("withdrawalJson", () => {
+  it("round-trips a Withdrawal through JSON", () => {
+    const withdrawal = withdrawalFrom(fixtures.cases[1].withdrawal);
+
+    const sent = JSON.stringify(withdrawalToJson(withdrawal));
+    const json: unknown = JSON.parse(sent);
+
+    expect(withdrawalJson.parse(json)).toEqual(withdrawal);
+  });
+
+  it("writes every amount as a decimal string", () => {
+    const withdrawal = withdrawalFrom(fixtures.cases[0].withdrawal);
+
+    expect(withdrawalToJson(withdrawal)).toEqual(fixtures.cases[0].withdrawal);
+  });
+
+  it("refuses an unknown Transfer kind", () => {
+    const fixture = fixtures.cases[0].withdrawal;
+    const json = {
+      ...fixture,
+      transfers: fixture.transfers.map((transfer) => ({ ...transfer, kind: 7 })),
+    };
+
+    expect(withdrawalJson.safeParse(json).success).toBe(false);
   });
 });

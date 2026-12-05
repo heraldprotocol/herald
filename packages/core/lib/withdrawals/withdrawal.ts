@@ -5,6 +5,22 @@ export const TransferKind = { BRIDGE: 0, TRANSFER: 1, SWAP: 2 } as const;
 
 export type TransferKind = (typeof TransferKind)[keyof typeof TransferKind];
 
+export type TransferKindName = keyof typeof TransferKind;
+
+const kindNames: ReadonlyArray<TransferKindName> = ["BRIDGE", "TRANSFER", "SWAP"];
+
+export function transferKind(value: number): TransferKind | undefined {
+  return Object.values(TransferKind).find((kind) => kind === value);
+}
+
+export function transferKindName(kind: TransferKind): TransferKindName {
+  const name = kindNames.find((candidate) => TransferKind[candidate] === kind);
+  if (name === undefined) {
+    throw new Error(`Transfer kind ${kind} has no name.`);
+  }
+  return name;
+}
+
 export type Transfer = {
   chainId: bigint;
   kind: TransferKind;

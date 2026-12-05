@@ -9,6 +9,7 @@ export default defineConfig({
     entrypoint,
     exports: {
       RelayerChain: exports.durableObject({ storage: "sqlite" }),
+      WithdrawalRun: exports.durableObject({ storage: "sqlite" }),
     },
     observability: {
       enabled: true,
@@ -23,6 +24,10 @@ export default defineConfig({
       RELAYER_CHAIN: bindings.durableObject({
         worker: "herald-relayer",
         exportName: "RelayerChain",
+      }),
+      WITHDRAWAL_RUN: bindings.durableObject({
+        worker: "herald-relayer",
+        exportName: "WithdrawalRun",
       }),
       AGENT_CREATION_IP_LIMITER: bindings.rateLimit({
         namespace: "1001",

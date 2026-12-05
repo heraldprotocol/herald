@@ -1,4 +1,5 @@
 import { predictReceivingAddress } from "@hrld/core/receiving-addresses";
+import { hashWithdrawal, operatorAbi, TransferKind, transferKind } from "@hrld/core/withdrawals";
 import {
   decodeFunctionData,
   encodeAbiParameters,
@@ -91,12 +92,23 @@ type Account = {
 
 export type SentTransaction = {
   relayerNonce: number;
-  kind: "deploy" | "setup";
+  kind: "deploy" | "setup" | "run";
   account: Address;
   step?: Step;
   signerNonce?: bigint;
   succeeded: boolean;
 };
+
+type RunOutcome =
+  | {
+      ok: true;
+      account: Address;
+      recipient: Address;
+      amount: bigint;
+      withdrawalHash: Hex;
+      index: bigint;
+    }
+  | { ok: false; error: string };
 
 type Receipt = {
   status: boolean;
@@ -115,6 +127,12 @@ const callParams = z
 
 class RpcError extends Error {}
 
+class RevertError extends RpcError {
+  constructor(name: string) {
+    super(`execution reverted: ${name}`);
+  }
+}
+
 const relayerNonces = new Map<number, number>();
 
 export class FakeChain {
@@ -122,8 +140,13 @@ export class FakeChain {
   readonly rejectedNonces: Array<number> = [];
   readonly firstRelayerNonce: number;
   readonly failingInnerCalls = new Set<Step>();
+  revertingRuns = 0;
+  unreachable = false;
+  holdReceipts = false;
   #accounts = new Map<Address, Account>();
   #receipts = new Map<Hex, Receipt>();
+  #balances = new Map<Address, bigint>();
+  #ran = new Set<string>();
 
   readonly chainId: number;
 
@@ -168,11 +191,30 @@ export class FakeChain {
     return account;
   }
 
+  fund(account: Address, amount: bigint): void {
+    this.#balances.set(getAddress(account), this.balanceOf(account) + amount);
+  }
+
+  setBalance(account: Address, amount: bigint): void {
+    this.#balances.set(getAddress(account), amount);
+  }
+
+  balanceOf(account: Address): bigint {
+    return this.#balances.get(getAddress(account)) ?? 0n;
+  }
+
+  get runs(): Array<SentTransaction> {
+    return this.sent.filter((transaction) => transaction.kind === "run");
+  }
+
   useSignerNonce(account: Address): void {
     this.#accounts.get(getAddress(account))!.signerNonce += 1n;
   }
 
   handle(method: string, params: Array<unknown>) {
+    if (this.unreachable) {
+      throw new RpcError("The fake chain is unreachable.");
+    }
     switch (method) {
       case "eth_chainId":
         return toHex(this.chainId);
@@ -198,6 +240,17 @@ export class FakeChain {
         return toHex(this.relayerNonce);
       case "eth_call":
         return this.#call(callParams.parse(params)[0]);
+      case "eth_estimateGas": {
+        const { to, data, from } = callParams.parse(params)[0];
+        if (!isAddressEqual(getAddress(to), operator)) {
+          throw new RpcError("The fake chain only estimates calls to the Operator contract.");
+        }
+        const outcome = this.#simulateRun(hex(data), from);
+        if (!outcome.ok) {
+          throw new RevertError(outcome.error);
+        }
+        return toHex(120_000);
+      }
       case "eth_sendRawTransaction":
         return this.#sendRaw(z.string().parse(params[0]));
       case "eth_getTransactionReceipt":
@@ -209,11 +262,14 @@ export class FakeChain {
 
   #call({ to, data, from }: { to: string; data: string; from?: string }): Hex {
     if (isAddressEqual(getAddress(to), this.stablecoin)) {
-      const { functionName, args } = decodeFunctionData({ abi: erc20Abi, data: hex(data) });
-      if (functionName !== "allowance") {
-        throw new RpcError(`The fake stablecoin doesn't support ${functionName}.`);
+      const call = decodeFunctionData({ abi: erc20Abi, data: hex(data) });
+      if (call.functionName === "balanceOf") {
+        return encodeAbiParameters([{ type: "uint256" }], [this.balanceOf(call.args[0])]);
       }
-      const [owner, spender] = args;
+      if (call.functionName !== "allowance") {
+        throw new RpcError(`The fake stablecoin doesn't support ${call.functionName}.`);
+      }
+      const [owner, spender] = call.args;
       const allowance = isAddressEqual(spender, operator) ? this.allowance(owner) : 0n;
       return encodeAbiParameters([{ type: "uint256" }], [allowance]);
     }
@@ -302,6 +358,11 @@ export class FakeChain {
       }
       this.sent.push({ relayerNonce, kind: "deploy", account, succeeded });
       this.#receipts.set(hash, { status: succeeded, logs: [] });
+      return hash;
+    }
+    if (isAddressEqual(to, operator)) {
+      const receipt = await this.#runOperator(data, from, relayerNonce);
+      this.#receipts.set(hash, receipt);
       return hash;
     }
     const receipt = await this.#runMetaTransaction(to, from, data, relayerNonce);
@@ -438,9 +499,115 @@ export class FakeChain {
     };
   }
 
+  async #runOperator(data: Hex, from: Address, relayerNonce: number): Promise<Receipt> {
+    const outcome = await this.#checkRun(data, from);
+    const reverts = outcome.ok && this.revertingRuns > 0;
+    if (reverts) {
+      this.revertingRuns -= 1;
+    }
+    const account = outcome.ok ? outcome.account : zeroAddress;
+    if (!outcome.ok || reverts) {
+      this.sent.push({ relayerNonce, kind: "run", account, succeeded: false });
+      return { status: false, logs: [] };
+    }
+    this.#ran.add(`${outcome.withdrawalHash}:${outcome.index}`);
+    this.#balances.set(outcome.account, this.balanceOf(outcome.account) - outcome.amount);
+    this.fund(outcome.recipient, outcome.amount);
+    this.sent.push({ relayerNonce, kind: "run", account, succeeded: true });
+    return {
+      status: true,
+      logs: [
+        {
+          address: operator,
+          topics: encodeEventTopics({
+            abi: operatorAbi,
+            eventName: "TransferRan",
+            args: {
+              withdrawalHash: outcome.withdrawalHash,
+              index: outcome.index,
+              account: outcome.account,
+            },
+          }).filter((topic): topic is Hex => typeof topic === "string"),
+          data: encodeAbiParameters([{ type: "uint256" }], [outcome.amount]),
+        },
+      ],
+    };
+  }
+
+  #simulateRun(data: Hex, from: string | undefined): RunOutcome {
+    const { args } = decodeFunctionData({ abi: operatorAbi, data });
+    if (args.length !== 4) {
+      return { ok: false, error: "not a run call" };
+    }
+    const [withdrawal, index] = args;
+    const account = this.#accounts.get(getAddress(withdrawal.account));
+    const transfer = withdrawal.transfers[Number(index)];
+    if (!account || !transfer) {
+      return { ok: false, error: "execution reverted" };
+    }
+    if (!from || !isAddressEqual(getAddress(from), relayer)) {
+      return { ok: false, error: "the fake chain only simulates the Relayer's calls" };
+    }
+    const withdrawalHash = hashWithdrawal(
+      {
+        ...withdrawal,
+        transfers: withdrawal.transfers.map((signed) => ({ ...signed, kind: kindOf(signed.kind) })),
+      },
+      operator,
+    );
+    if (BigInt(Math.floor(Date.now() / 1000)) > withdrawal.deadline) {
+      return { ok: false, error: "Expired" };
+    }
+    if (transfer.chainId !== BigInt(this.chainId)) {
+      return { ok: false, error: "WrongChain" };
+    }
+    if (this.#ran.has(`${withdrawalHash}:${index}`)) {
+      return { ok: false, error: "AlreadyRun" };
+    }
+    if (transfer.kind !== TransferKind.TRANSFER) {
+      return { ok: false, error: "UnsupportedKind" };
+    }
+    const balance = this.balanceOf(withdrawal.account);
+    const amount = transfer.maxAmount < balance ? transfer.maxAmount : balance;
+    if (amount === 0n) {
+      return { ok: false, error: "NothingToPull" };
+    }
+    if (!isAddressEqual(transfer.token, this.stablecoin) || account.allowance < amount) {
+      return { ok: false, error: "ERC20InsufficientAllowance" };
+    }
+    return {
+      ok: true,
+      account: getAddress(withdrawal.account),
+      recipient: getAddress(withdrawal.recipient),
+      amount,
+      withdrawalHash,
+      index,
+    };
+  }
+
+  async #checkRun(data: Hex, from: string | undefined): Promise<RunOutcome> {
+    const outcome = this.#simulateRun(data, from);
+    if (!outcome.ok) {
+      return outcome;
+    }
+    const { args } = decodeFunctionData({ abi: operatorAbi, data });
+    if (args.length !== 4) {
+      return { ok: false, error: "not a run call" };
+    }
+    const [withdrawal, , , signature] = args;
+    const owner = this.#accounts.get(outcome.account)?.owner ?? zeroAddress;
+    const signedBy = await recoverAddress({
+      hash: outcome.withdrawalHash,
+      signature,
+    }).catch(() => zeroAddress);
+    return isAddressEqual(signedBy, owner) && withdrawal.transfers.length > 0
+      ? outcome
+      : { ok: false, error: "NotSignedByOwner" };
+  }
+
   #receipt(hash: string) {
     const receipt = this.#receipts.get(hex(hash));
-    if (!receipt) {
+    if (!receipt || this.holdReceipts) {
       return null;
     }
     return {
@@ -468,6 +635,10 @@ export class FakeChain {
       type: "0x2",
     };
   }
+}
+
+function kindOf(value: number): TransferKind {
+  return transferKind(value) ?? TransferKind.BRIDGE;
 }
 
 function hex(value: string): Hex {
@@ -501,7 +672,10 @@ export function fakeChains(): Record<number, FakeChain> {
       return Response.json({
         jsonrpc: "2.0",
         id,
-        error: { code: -32_000, message: error.message },
+        error: {
+          code: error instanceof RevertError ? 3 : -32_000,
+          message: error.message,
+        },
       });
     }
   });
