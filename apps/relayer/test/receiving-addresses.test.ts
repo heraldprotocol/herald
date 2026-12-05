@@ -68,11 +68,17 @@ async function signSetup(
   return { nonce: setup.nonce, deadline: setup.deadline, signatures };
 }
 
-async function statusOn(cookie: string, agentId: string, chainId: number) {
-  const { chains }: { chains: Array<{ chainId: number; status: string }> } = await (
+type ChainBody = { chainId: number; status: string; inFlight: string | null; error: string | null };
+
+async function chainOn(cookie: string, agentId: string, chainId: number) {
+  const { chains }: { chains: Array<ChainBody> } = await (
     await chainSetups(cookie, agentId)
   ).json();
-  return chains.find((chain) => chain.chainId === chainId)?.status;
+  return chains.find((chain) => chain.chainId === chainId);
+}
+
+async function statusOn(cookie: string, agentId: string, chainId: number) {
+  return (await chainOn(cookie, agentId, chainId))?.status;
 }
 
 describe("an Agent's Receiving Address per chain", () => {
@@ -85,14 +91,30 @@ describe("an Agent's Receiving Address per chain", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       chains: [
-        { chainId: 84_532, name: "Base Sepolia", environment: "testnet", status: "not_deployed" },
+        {
+          chainId: 84_532,
+          name: "Base Sepolia",
+          environment: "testnet",
+          status: "not_deployed",
+          inFlight: null,
+          error: null,
+        },
         {
           chainId: 421_614,
           name: "Arbitrum Sepolia",
           environment: "testnet",
           status: "not_deployed",
+          inFlight: null,
+          error: null,
         },
-        { chainId: 5_042_002, name: "Arc testnet", environment: "testnet", status: "not_deployed" },
+        {
+          chainId: 5_042_002,
+          name: "Arc testnet",
+          environment: "testnet",
+          status: "not_deployed",
+          inFlight: null,
+          error: null,
+        },
       ],
     });
   });
@@ -105,9 +127,9 @@ describe("deploying the account on a chain", () => {
 
     const response = await deployOn(cookie, agent.id, baseSepolia);
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(202);
     expect(await response.json()).toMatchObject({
-      chain: { chainId: baseSepolia, status: "deployed" },
+      chain: { chainId: baseSepolia, inFlight: "deploy" },
       transaction: expect.stringMatching(/^0x[0-9a-f]{64}$/),
     });
     expect(chains[baseSepolia].sent).toEqual([
@@ -133,8 +155,38 @@ describe("deploying the account on a chain", () => {
   });
 });
 
+describe("deploying on a slow chain", () => {
+  test("answers 202 once the deploy is sent, and reports it in flight until the chain mines it", async () => {
+    const chains = fakeChains();
+    const chain = chains[baseSepolia];
+    chain.holdTransactions = true;
+    const { cookie, agent } = await newAgent();
+
+    const response = await deployOn(cookie, agent.id, baseSepolia);
+
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({
+      chain: { chainId: baseSepolia, status: "not_deployed", inFlight: "deploy", error: null },
+      transaction: expect.stringMatching(/^0x[0-9a-f]{64}$/),
+    });
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "not_deployed",
+      inFlight: "deploy",
+      error: null,
+    });
+
+    await chain.mineHeldTransactions();
+
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "deployed",
+      inFlight: null,
+      error: null,
+    });
+  });
+});
+
 describe("deploying the same account twice at once", () => {
-  test("deploys it once and reports it deployed to both requests", async () => {
+  test("deploys it once, and the chain then reports it deployed with no error", async () => {
     const chains = fakeChains();
     const { cookie, agent } = await newAgent();
 
@@ -143,10 +195,14 @@ describe("deploying the same account twice at once", () => {
       deployOn(cookie, agent.id, baseSepolia),
     ]);
 
-    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect(responses.map((response) => response.status)).toEqual([202, 202]);
     const deploys = chains[baseSepolia].sent.filter((sent) => sent.succeeded);
     expect(deploys).toHaveLength(1);
-    expect(await statusOn(cookie, agent.id, baseSepolia)).toBe("deployed");
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "deployed",
+      inFlight: null,
+      error: null,
+    });
   });
 });
 
@@ -159,9 +215,9 @@ describe("setting up the account on a chain", () => {
 
     const response = await submitSetup(cookie, agent.id, baseSepolia, signed);
 
-    expect(response.status).toBe(200);
-    const body: { chain: { status: string }; transactions: Array<string> } = await response.json();
-    expect(body.chain.status).toBe("set_up");
+    expect(response.status).toBe(202);
+    const body: { chain: ChainBody; transactions: Array<string> } = await response.json();
+    expect(body.chain).toMatchObject({ status: "deployed", inFlight: "setup", error: null });
     expect(body.transactions).toHaveLength(3);
     const chain = chains[baseSepolia];
     expect(chain.sent.filter((sent) => sent.kind === "setup")).toEqual([
@@ -227,8 +283,12 @@ describe("setting up the account on a chain", () => {
       baseSepolia,
       await signSetup(cookie, agent.id, baseSepolia, wallet),
     );
-    expect(failed.status).toBe(502);
-    expect(await failed.json()).toMatchObject({ error: { code: "transaction_failed" } });
+    expect(failed.status).toBe(202);
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "deployed",
+      inFlight: null,
+      error: expect.stringContaining("setup step 1 of 3 on Base Sepolia failed"),
+    });
 
     const retry = setupBody.parse(await (await requestSetup(cookie, agent.id, baseSepolia)).json());
     const response = await submitSetup(
@@ -238,9 +298,13 @@ describe("setting up the account on a chain", () => {
       await signSetup(cookie, agent.id, baseSepolia, wallet),
     );
 
-    expect(retry.setup).toMatchObject({ nonce: "1", steps: [1, 2, 3] });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ chain: { status: "set_up" } });
+    expect(retry.setup).toMatchObject({ nonce: "3", steps: [1, 3] });
+    expect(response.status).toBe(202);
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "set_up",
+      inFlight: null,
+      error: null,
+    });
     expect(chain.allowance(getAddress(agent.receivingAddress))).toBe(maxUint256);
   });
 
@@ -285,6 +349,122 @@ describe("setting up the account on a chain", () => {
   });
 });
 
+describe("setting up on a slow chain", () => {
+  test("answers 202 once the 3 steps are sent, and reports the setup in flight until the chain mines them", async () => {
+    const chains = fakeChains();
+    const chain = chains[baseSepolia];
+    const { cookie, agent, wallet } = await newAgent();
+    chain.deployDirectly(wallet.address, 0);
+    const signed = await signSetup(cookie, agent.id, baseSepolia, wallet);
+    chain.holdTransactions = true;
+
+    const response = await submitSetup(cookie, agent.id, baseSepolia, signed);
+
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({
+      chain: { status: "deployed", inFlight: "setup", error: null },
+      transactions: [
+        expect.stringMatching(/^0x[0-9a-f]{64}$/),
+        expect.stringMatching(/^0x[0-9a-f]{64}$/),
+        expect.stringMatching(/^0x[0-9a-f]{64}$/),
+      ],
+    });
+    expect(chain.sent).toEqual([]);
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "deployed",
+      inFlight: "setup",
+      error: null,
+    });
+
+    await chain.mineHeldTransactions();
+
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "set_up",
+      inFlight: null,
+      error: null,
+    });
+    expect(chain.sent.map((sent) => sent.step)).toEqual([1, 2, 3]);
+  });
+
+  test("sending the setup again while it's in flight sends nothing more", async () => {
+    const chains = fakeChains();
+    const chain = chains[baseSepolia];
+    const { cookie, agent, wallet } = await newAgent();
+    chain.deployDirectly(wallet.address, 0);
+    const signed = await signSetup(cookie, agent.id, baseSepolia, wallet);
+    chain.holdTransactions = true;
+    const first: { transactions: Array<string> } = await (
+      await submitSetup(cookie, agent.id, baseSepolia, signed)
+    ).json();
+
+    const again = await submitSetup(cookie, agent.id, baseSepolia, signed);
+
+    expect(again.status).toBe(202);
+    expect(await again.json()).toMatchObject({
+      chain: { inFlight: "setup" },
+      transactions: first.transactions,
+    });
+    await chain.mineHeldTransactions();
+    expect(chain.sent).toHaveLength(3);
+    expect(await statusOn(cookie, agent.id, baseSepolia)).toBe("set_up");
+  });
+
+  test("a step that reverts is reported with its error, and sending setup again continues from the account's state", async () => {
+    const chains = fakeChains();
+    const chain = chains[baseSepolia];
+    const { cookie, agent, wallet } = await newAgent();
+    const account = chain.deployDirectly(wallet.address, 0);
+    const signed = await signSetup(cookie, agent.id, baseSepolia, wallet);
+    chain.holdTransactions = true;
+    await submitSetup(cookie, agent.id, baseSepolia, signed);
+    chain.useSignerNonce(account);
+
+    await chain.mineHeldTransactions();
+
+    expect(chain.sent.map((sent) => sent.succeeded)).toEqual([false, true, true]);
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "deployed",
+      inFlight: null,
+      error:
+        "The Relayer's transaction to submit setup step 1 of 3 on Base Sepolia failed. Retry. Steps that already went through are kept.",
+    });
+
+    const retry = await signSetup(cookie, agent.id, baseSepolia, wallet);
+    const response = await submitSetup(cookie, agent.id, baseSepolia, retry);
+
+    expect(retry.nonce).toBe("3");
+    expect(response.status).toBe(202);
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "set_up",
+      inFlight: null,
+      error: null,
+    });
+    expect(chain.allowance(account)).toBe(maxUint256);
+  });
+
+  test("a deploy the chain hasn't mined after 3 minutes is no longer in flight, without an error, and can be sent again", async () => {
+    const chains = fakeChains();
+    const chain = chains[baseSepolia];
+    const { cookie, agent } = await newAgent();
+    chain.holdTransactions = true;
+    await deployOn(cookie, agent.id, baseSepolia);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 3 * 60_000 + 1000);
+
+    const reported = await chainOn(cookie, agent.id, baseSepolia);
+
+    vi.useRealTimers();
+    expect(reported).toMatchObject({ status: "not_deployed", inFlight: null, error: null });
+    expect((await deployOn(cookie, agent.id, baseSepolia)).status).toBe(202);
+    await chain.mineHeldTransactions();
+    expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({
+      status: "deployed",
+      inFlight: null,
+      error: null,
+    });
+  });
+});
+
 describe("Agents of other Providers", () => {
   test("can't be read, deployed or set up", async () => {
     const chains = fakeChains();
@@ -315,15 +495,16 @@ describe("two setups on one chain at once", () => {
       }),
     );
 
-    expect(results.map((response) => response.status)).toEqual([200, 200]);
+    expect(results.map((response) => response.status)).toEqual([202, 202]);
     const chain = chains[baseSepolia];
     expect(chain.rejectedNonces).toEqual([]);
     expect(chain.sent.map((sent) => sent.relayerNonce - chain.firstRelayerNonce)).toEqual([
       0, 1, 2, 3, 4, 5, 6, 7,
     ]);
     expect(chain.sent.every((sent) => sent.succeeded)).toBe(true);
-    for (const { agent } of agents) {
+    for (const { cookie, agent } of agents) {
       expect(chain.allowance(getAddress(agent.receivingAddress))).toBe(maxUint256);
+      expect(await statusOn(cookie, agent.id, baseSepolia)).toBe("set_up");
     }
   });
 });
@@ -340,7 +521,7 @@ describe("after the Relayer's key changes", () => {
 
     const response = await deployOn(cookie, agent.id, arcTestnet);
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(202);
     expect(chains[arcTestnet].rejectedNonces).toEqual([]);
     expect(chains[arcTestnet].sent).toEqual([
       expect.objectContaining({ kind: "deploy", succeeded: true }),

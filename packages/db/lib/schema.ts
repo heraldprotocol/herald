@@ -142,3 +142,22 @@ export const transfers = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.withdrawalId, table.index] })],
 );
+
+export type SetupSendTransaction = { hash: `0x${string}`; step?: 1 | 2 | 3 };
+
+export const setupSends = sqliteTable(
+  "setup_sends",
+  {
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id),
+    chainId: integer("chain_id").notNull(),
+    action: text("action", { enum: ["deploy", "setup"] }).notNull(),
+    transactions: text("transactions", { mode: "json" })
+      .$type<Array<SetupSendTransaction>>()
+      .notNull(),
+    sentAt: integer("sent_at", { mode: "timestamp_ms" }).notNull(),
+    error: text("error"),
+  },
+  (table) => [primaryKey({ columns: [table.agentId, table.chainId] })],
+);
