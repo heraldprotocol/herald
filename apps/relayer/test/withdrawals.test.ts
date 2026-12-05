@@ -784,6 +784,132 @@ describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", 
   });
 });
 
+describe("withdrawing part of a Balance", () => {
+  test("moves exactly the amount asked for, and the rest stays with the Agent", async () => {
+    const { cookie, agent, wallet, chain } = await fundedAgent(5_000_000n);
+    const recipient = newWallet().address;
+
+    const response = await buildWithdrawal(cookie, agent.id, {
+      ...directWithdrawal(recipient),
+      amount: "2.50",
+    });
+
+    expect(response.status).toBe(201);
+    const { withdrawal }: WithdrawalBody = await response.json();
+    expect(withdrawal.message.transfers).toEqual([
+      expect.objectContaining({ kind: 1, maxAmount: "2500000" }),
+    ]);
+    await approveWithdrawal(cookie, agent.id, withdrawal.id, await sign(wallet, withdrawal));
+    const completed = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.status === "completed",
+    );
+    expect(completed.transfers).toEqual([
+      expect.objectContaining({ status: "delivered", amount: "2500000" }),
+    ]);
+    expect(chain.balanceOf(recipient)).toBe(2_500_000n);
+    expect(chain.balanceOf(agent.receivingAddress)).toBe(2_500_000n);
+  });
+
+  test("refuses more than the chain holds, and stores no Withdrawal", async () => {
+    const { cookie, agent } = await fundedAgent(5_000_000n);
+
+    const response = await buildWithdrawal(cookie, agent.id, {
+      ...directWithdrawal(newWallet().address),
+      amount: "5.000001",
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "amount_too_large",
+        message:
+          "The Agent holds 5 USDC on Base Sepolia, less than the 5.000001 USDC asked for. Nothing was built.",
+      },
+    });
+    const listed: { withdrawals: Array<unknown> } = await (
+      await listWithdrawals(cookie, agent.id)
+    ).json();
+    expect(listed.withdrawals).toEqual([]);
+  });
+
+  test("refuses more than the chain holds when the chain holds under $1", async () => {
+    const { cookie, agent } = await fundedAgent(400_000n);
+
+    const response = await buildWithdrawal(cookie, agent.id, {
+      ...directWithdrawal(newWallet().address),
+      amount: "1",
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: { code: "amount_too_large" } });
+  });
+
+  test("refuses an amount under $1, and stores no Withdrawal", async () => {
+    const { cookie, agent } = await fundedAgent(5_000_000n);
+
+    const response = await buildWithdrawal(cookie, agent.id, {
+      ...directWithdrawal(newWallet().address),
+      amount: "0.999999",
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "below_minimum",
+        message:
+          "A Transfer must move at least $1.00, and 0.999999 USDC was asked for on Base Sepolia. Nothing was built.",
+      },
+    });
+    const listed: { withdrawals: Array<unknown> } = await (
+      await listWithdrawals(cookie, agent.id)
+    ).json();
+    expect(listed.withdrawals).toEqual([]);
+  });
+
+  test("builds an amount of exactly $1, and the whole Balance as an amount", async () => {
+    const { cookie, agent } = await fundedAgent(2_000_000n);
+    const recipient = newWallet().address;
+
+    const least = await buildWithdrawal(cookie, agent.id, {
+      ...directWithdrawal(recipient),
+      amount: "1.00",
+    });
+    const all = await buildWithdrawal(cookie, agent.id, {
+      ...directWithdrawal(recipient),
+      amount: "2",
+    });
+
+    const built = await Promise.all(
+      [least, all].map(async (response) => {
+        const { withdrawal }: WithdrawalBody = await response.json();
+        return [response.status, withdrawal.message.transfers[0]?.maxAmount];
+      }),
+    );
+    expect(built).toEqual([
+      [201, "1000000"],
+      [201, "2000000"],
+    ]);
+  });
+
+  test.each([["2.5000001"], ["-1"], ["1e6"], [""], ["2."], [2.5]])(
+    "refuses the amount %j as an invalid request",
+    async (amount) => {
+      const { cookie, agent } = await fundedAgent(5_000_000n);
+
+      const response = await buildWithdrawal(cookie, agent.id, {
+        ...directWithdrawal(newWallet().address),
+        amount,
+      });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
+    },
+  );
+});
+
 describe("listing an Agent's Withdrawals", () => {
   test("shows them newest first with their statuses", async () => {
     const { cookie, agent } = await fundedAgent();

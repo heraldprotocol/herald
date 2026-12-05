@@ -142,7 +142,7 @@ export async function balances(cookie: string, agentId: string): Promise<Respons
 export async function buildWithdrawal(
   cookie: string,
   agentId: string,
-  body: { chainId: number; token: string; recipient: string },
+  body: { chainId: number; token: string; recipient: string; amount?: unknown },
 ): Promise<Response> {
   return exports.default.fetch(`${relayerUrl}/agents/${agentId}/withdrawals`, {
     method: "POST",

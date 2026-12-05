@@ -14,7 +14,7 @@ import type { TransferKindName, Withdrawal, WithdrawalJson } from "@hrld/core/wi
 import { agents, transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { formatUnits, getAddress, isAddressEqual, recoverTypedDataAddress } from "viem";
+import { formatUnits, getAddress, isAddressEqual, parseUnits, recoverTypedDataAddress } from "viem";
 import type { Address, Hex, PublicClient } from "viem";
 import { query } from "../database.ts";
 import type { EnabledChain } from "../chains/clients.ts";
@@ -36,6 +36,7 @@ import { wakeWithdrawalRun } from "./wake.ts";
 import type { UnknownTokenError } from "./errors.ts";
 import {
   AlreadyApprovedError,
+  AmountTooLargeError,
   NotSetUpError,
   SwapUnavailableError,
   TransferBelowMinimumError,
@@ -89,6 +90,7 @@ export type BuildError =
   | SwapQuoteError
   | NotSetUpError
   | TransferBelowMinimumError
+  | AmountTooLargeError
   | WithdrawalLimitReachedError
   | DatabaseError;
 
@@ -118,7 +120,7 @@ export async function buildSameChainWithdrawal(
   deps: SetupDeps,
   provider: Provider,
   agentId: string,
-  request: { chainId: number; token: Address; recipient: Address },
+  request: { chainId: number; token: Address; recipient: Address; amount?: string },
 ): Promise<Result<WithdrawalView, BuildError>> {
   return Result.gen(async function* () {
     const target = yield* Result.await(
@@ -137,15 +139,28 @@ export async function buildSameChainWithdrawal(
     }
     const limits = yield* Result.await(readLimits(deps.db));
     const balance = yield* Result.await(readBalance(client, chain, agent.account));
-    if (
-      balance * 100n <
-      BigInt(limits.transfer_minimum_cents) * 10n ** BigInt(chain.token.decimals)
-    ) {
+    const units = (value: bigint) =>
+      `${formatUnits(value, chain.token.decimals)} ${chain.token.symbol}`;
+    const minimum = BigInt(limits.transfer_minimum_cents) * 10n ** BigInt(chain.token.decimals);
+    const amount =
+      request.amount === undefined ? balance : parseUnits(request.amount, chain.token.decimals);
+    if (amount * 100n < minimum) {
       return Result.err(
         new TransferBelowMinimumError({
           chainName: chain.name,
           minimumCents: limits.transfer_minimum_cents,
-          balance: `${formatUnits(balance, chain.token.decimals)} ${chain.token.symbol}`,
+          ...(request.amount === undefined
+            ? { balance: units(balance) }
+            : { amount: units(amount) }),
+        }),
+      );
+    }
+    if (amount > balance) {
+      return Result.err(
+        new AmountTooLargeError({
+          chainName: chain.name,
+          balance: units(balance),
+          amount: units(amount),
         }),
       );
     }
@@ -156,7 +171,7 @@ export async function buildSameChainWithdrawal(
             account: agent.account,
             recipient,
             tokenOut: getAddress(request.token),
-            amount: balance,
+            amount,
           }),
         )
       : { kind: TransferKind.TRANSFER, destination: chain.token, minPrice: 0n, quotedOutput: null };
@@ -174,7 +189,7 @@ export async function buildSameChainWithdrawal(
           chainId: BigInt(chain.chainId),
           kind: plan.kind,
           token: chain.token.address,
-          maxAmount: balance,
+          maxAmount: amount,
           minPrice: plan.minPrice,
         },
       ],
