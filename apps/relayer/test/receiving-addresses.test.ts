@@ -186,7 +186,7 @@ describe("deploying on a slow chain", () => {
 });
 
 describe("deploying the same account twice at once", () => {
-  test("deploys it once and reports it deployed to both requests", async () => {
+  test("deploys it once, and the chain then reports it deployed with no error", async () => {
     const chains = fakeChains();
     const { cookie, agent } = await newAgent();
 
@@ -442,7 +442,7 @@ describe("setting up on a slow chain", () => {
     expect(chain.allowance(account)).toBe(maxUint256);
   });
 
-  test("a deploy the chain hasn't mined after 3 minutes is reported unconfirmed, and can be sent again", async () => {
+  test("a deploy the chain hasn't mined after 3 minutes is no longer in flight, without an error, and can be sent again", async () => {
     const chains = fakeChains();
     const chain = chains[baseSepolia];
     const { cookie, agent } = await newAgent();
@@ -454,11 +454,7 @@ describe("setting up on a slow chain", () => {
     const reported = await chainOn(cookie, agent.id, baseSepolia);
 
     vi.useRealTimers();
-    expect(reported).toMatchObject({
-      status: "not_deployed",
-      inFlight: null,
-      error: expect.stringContaining("deploy the Receiving Address on Base Sepolia failed"),
-    });
+    expect(reported).toMatchObject({ status: "not_deployed", inFlight: null, error: null });
     expect((await deployOn(cookie, agent.id, baseSepolia)).status).toBe(202);
     await chain.mineHeldTransactions();
     expect(await chainOn(cookie, agent.id, baseSepolia)).toMatchObject({

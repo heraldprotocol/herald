@@ -125,8 +125,7 @@ export async function deployAccount(
   return Result.gen(async function* () {
     const target = yield* Result.await(resolveTarget(deps, provider, agentId, chainId));
     const state = yield* Result.await(readAccount(deps.env, target));
-    const send = yield* Result.await(sendOn(deps.db, agentId, target));
-    const progress = yield* Result.await(follow(deps, target, state.status, send));
+    const { send, progress } = yield* Result.await(progressOn(deps, agentId, target, state.status));
     if (state.status !== "not_deployed" || progress.inFlight === "deploy") {
       return Result.ok({
         chain: present(target.chain, state.status, progress),
@@ -167,8 +166,7 @@ export async function requestSetup(
     if (state.status === "not_deployed") {
       return Result.err(new NotDeployedError({ chainName: target.chain.name }));
     }
-    const send = yield* Result.await(sendOn(deps.db, agentId, target));
-    const progress = yield* Result.await(follow(deps, target, state.status, send));
+    const { progress } = yield* Result.await(progressOn(deps, agentId, target, state.status));
     const setup = accountSetup(deps.env, target, state, nowSeconds(deps) + setupLifetimeSeconds);
     return Result.ok({
       chain: present(target.chain, state.status, progress),
@@ -195,8 +193,7 @@ export async function submitSetup(
     if (state.status === "not_deployed") {
       return Result.err(new NotDeployedError({ chainName: target.chain.name }));
     }
-    const send = yield* Result.await(sendOn(deps.db, agentId, target));
-    const progress = yield* Result.await(follow(deps, target, state.status, send));
+    const { send, progress } = yield* Result.await(progressOn(deps, agentId, target, state.status));
     if (state.status === "set_up" || progress.inFlight === "setup") {
       return Result.ok({
         chain: present(target.chain, state.status, progress),
@@ -334,6 +331,20 @@ export async function readAccount(
   });
 }
 
+async function progressOn(
+  deps: SetupDeps,
+  agentId: string,
+  target: Target,
+  status: SetupStatus,
+): Promise<Result<{ send: SetupSend | undefined; progress: Progress }, DatabaseError>> {
+  const send = await sendOn(deps.db, agentId, target);
+  if (send.isErr()) {
+    return Result.err(send.error);
+  }
+  const progress = await follow(deps, target, status, send.value);
+  return progress.map((value) => ({ send: send.value, progress: value }));
+}
+
 async function sendOn(
   db: Database,
   agentId: string,
@@ -363,18 +374,14 @@ function firstHash(send: SetupSend | undefined): Hex | null {
 }
 
 function hashes(send: SetupSend | undefined): Array<Hex> {
-  return (send?.transactions ?? []).map((transaction) => hexOf(transaction.hash));
-}
-
-function hexOf(value: string): Hex {
-  return `0x${value.slice(2)}`;
+  return (send?.transactions ?? []).map((transaction) => transaction.hash);
 }
 
 function reached(action: SetupAction, status: SetupStatus): boolean {
   return action === "deploy" ? status !== "not_deployed" : status === "set_up";
 }
 
-function actionOf(step: number | undefined): string {
+function actionOf(step: SetupStep | undefined): string {
   return step === undefined ? "deploy the Receiving Address" : `submit setup step ${step} of 3`;
 }
 
@@ -393,9 +400,13 @@ async function follow(
   if (send.error !== null) {
     return Result.ok(recorded(send));
   }
-  const failure = (await failedReceipt(target, send)) ?? unconfirmed(deps, target, send);
+  const failure = await failedReceipt(target, send);
   if (!failure) {
-    return Result.ok({ inFlight: send.action, error: null });
+    return Result.ok(
+      deps.now().getTime() - send.sentAt.getTime() > unconfirmedAfterMs
+        ? settled
+        : { inFlight: send.action, error: null },
+    );
   }
   console.error(failure.message, `${failure.failure}: ${failure.detail}`);
   const marked = await query("record a failed setup send", () =>
@@ -410,7 +421,7 @@ async function failedReceipt(
 ): Promise<TransactionFailedError | undefined> {
   for (const transaction of send.transactions) {
     const receipt = await Result.tryPromise(() =>
-      client.getTransactionReceipt({ hash: hexOf(transaction.hash) }),
+      client.getTransactionReceipt({ hash: transaction.hash }),
     );
     if (receipt.isErr()) {
       return undefined;
@@ -431,23 +442,6 @@ async function failedReceipt(
     }
   }
   return undefined;
-}
-
-function unconfirmed(
-  deps: SetupDeps,
-  { chain }: Target,
-  send: SetupSend,
-): TransactionFailedError | undefined {
-  if (deps.now().getTime() - send.sentAt.getTime() <= unconfirmedAfterMs) {
-    return undefined;
-  }
-  const last = send.transactions.at(-1);
-  return new TransactionFailedError({
-    chainName: chain.name,
-    action: actionOf(last?.step),
-    failure: "unconfirmed",
-    detail: last?.hash ?? "no transaction",
-  });
 }
 
 function sameSend(send: SetupSend) {
@@ -510,7 +504,5 @@ async function sendAll(
       return Result.err(stored.error);
     }
   }
-  return failure
-    ? Result.err(failure)
-    : Result.ok(sent.map((transaction) => hexOf(transaction.hash)));
+  return failure ? Result.err(failure) : Result.ok(sent.map((transaction) => transaction.hash));
 }

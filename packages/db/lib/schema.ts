@@ -143,7 +143,7 @@ export const transfers = sqliteTable(
   (table) => [primaryKey({ columns: [table.withdrawalId, table.index] })],
 );
 
-export type SetupSendTransaction = { hash: string; step?: number };
+export type SetupSendTransaction = { hash: `0x${string}`; step?: 1 | 2 | 3 };
 
 export const setupSends = sqliteTable(
   "setup_sends",
