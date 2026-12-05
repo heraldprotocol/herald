@@ -17,6 +17,7 @@ abstract contract ReceivingAddressTest is Test {
     address signer;
     uint256 signerKey;
     IBlox account;
+    address stablecoin = USDC;
 
     struct Call {
         address target;
@@ -28,6 +29,10 @@ abstract contract ReceivingAddressTest is Test {
 
     function _forkAndDeployAccount() internal {
         vm.createSelectFork(vm.envOr("BASE_SEPOLIA_RPC_URL", string("https://sepolia.base.org")), FORK_BLOCK);
+        _deployAccount();
+    }
+
+    function _deployAccount() internal {
         (signer, signerKey) = makeAddrAndKey("signer");
         ReceivingAddressFactory factory = new ReceivingAddressFactory(relayer);
         account = IBlox(factory.deploy(signer, 0));
@@ -53,7 +58,7 @@ abstract contract ReceivingAddressTest is Test {
             Blox.GuardConfigActionType.REGISTER_FUNCTION, abi.encode(APPROVE_SIGNATURE, "ERC20_APPROVE", supported)
         );
         actions[1] = Blox.GuardConfigAction(
-            Blox.GuardConfigActionType.ADD_TARGET_TO_WHITELIST, abi.encode(APPROVE_SELECTOR, USDC)
+            Blox.GuardConfigActionType.ADD_TARGET_TO_WHITELIST, abi.encode(APPROVE_SELECTOR, stablecoin)
         );
 
         return Call(
@@ -96,8 +101,8 @@ abstract contract ReceivingAddressTest is Test {
         );
     }
 
-    function _approval(address spender) internal pure returns (Call memory) {
-        return Call(USDC, 100_000, ERC20_APPROVE, APPROVE_SELECTOR, abi.encode(spender, type(uint256).max));
+    function _approval(address spender) internal view returns (Call memory) {
+        return Call(stablecoin, 100_000, ERC20_APPROVE, APPROVE_SELECTOR, abi.encode(spender, type(uint256).max));
     }
 
     function _signed(bytes4 handlerSelector, Call memory call)

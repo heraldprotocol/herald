@@ -63,13 +63,24 @@ Transfers are independent. Making them all succeed or fail together is impossibl
 
 ### Direct Withdrawals
 
-A Withdrawal of a chain's stablecoin to the same stablecoin on that chain is one `TRANSFER` ([#14](https://github.com/heraldprotocol/herald/issues/14)). Swaps and bridges come later, so the Relayer refuses any other token for now.
+A Withdrawal of a chain's stablecoin to the same stablecoin on that chain is one `TRANSFER` ([#14](https://github.com/heraldprotocol/herald/issues/14)). Any other token on the same chain is one `SWAP` (see [Same-chain swaps](#same-chain-swaps)). Bridges come later.
 
 - `GET /agents/:agentId/balances` reads the stablecoin balance of the Receiving Address on every enabled chain. A chain it can't read shows `null`.
 - `POST /agents/:agentId/withdrawals` takes the chain, token and recipient. The Receiving Address must be set up on that chain. `maxAmount` is the whole balance at build time, and anything that arrives later stays with the Agent. The nonce is the Withdrawal's ID as a 128-bit integer.
 - `POST /agents/:agentId/withdrawals/:id/approval` takes the signature. The Relayer checks it recovers to the Signer over the stored Withdrawal before it stores it, so the browser can't send different fields with it.
 - One `WithdrawalRun` Durable Object per Withdrawal, named by its ID, drives the lifecycle with alarms. D1 holds the state; the Durable Object only decides when to look again. It wakes at the deadline to mark an unapproved Withdrawal `Expired`, and right after the Approval to start. Each wake does one step: estimate and send `run`, or read the receipt. A Transfer that fails shows `Failed` and is retried with a backoff from 2 seconds to 1 minute until the deadline. The Withdrawal is `Failed` once the deadline passes without a delivery, or 2 minutes after it if a sent `run` never confirms.
 - The 24-hour limit counts every Withdrawal built in the last 24 hours except expired ones.
+
+### Same-chain swaps
+
+When the token in `POST /agents/:agentId/withdrawals` isn't the chain's stablecoin, the Relayer builds one `SWAP` ([#15](https://github.com/heraldprotocol/herald/issues/15)). `0x0` means the chain's native token, and any other address must be an ERC-20 on that chain.
+
+- The chain must have a pinned Universal Router in `@hrld/core/environments`, the same table as the Operator contract. Otherwise the Relayer answers `400 swap_unavailable` without quoting. On testnet, only Base Sepolia has one.
+- The Relayer reads the token's `decimals()` and `symbol()` from the chain. An address that answers neither is `422 unknown_token`.
+- After the $1 minimum check, it asks the Trading API for a `human_mediated` quote of the whole balance: `swapSource: UNIVERSAL_ROUTER`, swapper the Receiving Address, recipient the Withdrawal's recipient, slippage 0.5%. `minPrice` is the quote's `minimumAmount` per whole stablecoin ([ADR-0012](../adr/0012-min-price-per-whole-input-token.md)). The quote's expected output, the destination token's symbol and decimals, and the minimum output the Operator contract will require are stored and returned with the Withdrawal, so the dashboard shows them before the Approval.
+- Trading API failures map to `422 no_route`, `422 amount_too_small`, `503 quote_rate_limited` and `502 quote_failed`. A quote that isn't `CLASSIC` counts as no route.
+- When it runs the `SWAP`, the Relayer reads the balance again, gets a fresh `autonomous` quote for `min(maxAmount, balance)`, calls `/swap`, and sends `run` with `abi.encode(to, data)` as the route. A `/swap` transaction that asks for native value is refused, because the Operator contract sends none. A quote failure counts as a failed attempt and is retried like a failed `run`. A swap that would pay less than the signed `minPrice` fails estimation with `BelowMinPrice`, which the Relayer decodes from the revert data and shows as the Transfer's error, then retries until the deadline.
+- `UNISWAP_API_KEY` is a Relayer secret, never sent to the browser.
 
 ## Limits
 

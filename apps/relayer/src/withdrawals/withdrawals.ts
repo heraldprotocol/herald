@@ -2,6 +2,8 @@ import { findChain } from "@hrld/core/environments";
 import type { Token } from "@hrld/core/environments";
 import {
   buildWithdrawal,
+  swapMinimumOutput,
+  swapMinPrice,
   TransferKind,
   transferKind,
   transferKindName,
@@ -13,8 +15,9 @@ import { agents, transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { formatUnits, getAddress, isAddressEqual, recoverTypedDataAddress } from "viem";
-import type { Address, Hex } from "viem";
+import type { Address, Hex, PublicClient } from "viem";
 import { query } from "../database.ts";
+import type { EnabledChain } from "../chains/clients.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import { readLimits } from "../limits.ts";
 import type {
@@ -26,11 +29,15 @@ import { ownedAgent, readAccount, resolveTarget } from "../receiving-addresses/s
 import type { SetupDeps } from "../receiving-addresses/setup.ts";
 import type { Provider } from "../session/sessions.ts";
 import { readBalance } from "./balances.ts";
+import { quoteSwap, readToken } from "./swaps.ts";
+import type { SwapRequest } from "./swaps.ts";
+import type { SwapQuoteError } from "./trading-api.ts";
 import { wakeWithdrawalRun } from "./wake.ts";
+import type { UnknownTokenError } from "./errors.ts";
 import {
   AlreadyApprovedError,
   NotSetUpError,
-  RouteUnavailableError,
+  SwapUnavailableError,
   TransferBelowMinimumError,
   WithdrawalExpiredError,
   WithdrawalLimitReachedError,
@@ -49,6 +56,7 @@ export type WithdrawalView = {
   transfersEnded: number;
   operator: Address;
   message: WithdrawalJson;
+  destination: { chainId: number; token: Token | { address: string } };
   createdAt: string;
   approvedAt: string | null;
   endedAt: string | null;
@@ -63,6 +71,8 @@ export type TransferView = {
   kind: TransferKindName;
   token: Token | { address: string };
   maxAmount: string;
+  quotedOutput: string | null;
+  minimumOutput: string | null;
   status: TransferStatus;
   attempts: number;
   amount: string | null;
@@ -74,7 +84,9 @@ export type BuildError =
   | AgentNotFoundError
   | ChainNotFoundError
   | ChainUnavailableError
-  | RouteUnavailableError
+  | SwapUnavailableError
+  | UnknownTokenError
+  | SwapQuoteError
   | NotSetUpError
   | TransferBelowMinimumError
   | WithdrawalLimitReachedError
@@ -95,7 +107,14 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 const listLength = 20;
 
-export async function buildDirectWithdrawal(
+type TransferTerms = {
+  kind: TransferKind;
+  destination: Token;
+  minPrice: bigint;
+  quotedOutput: bigint | null;
+};
+
+export async function buildSameChainWithdrawal(
   deps: SetupDeps,
   provider: Provider,
   agentId: string,
@@ -106,13 +125,10 @@ export async function buildDirectWithdrawal(
       resolveTarget(deps, provider, agentId, String(request.chainId)),
     );
     const { chain, client, agent } = target;
-    if (!isAddressEqual(request.token, chain.token.address)) {
+    const swapping = !isAddressEqual(request.token, chain.token.address);
+    if (swapping && chain.universalRouter === undefined) {
       return Result.err(
-        new RouteUnavailableError({
-          chainName: chain.name,
-          token: request.token,
-          stablecoin: chain.token.symbol,
-        }),
+        new SwapUnavailableError({ chainName: chain.name, stablecoin: chain.token.symbol }),
       );
     }
     const state = yield* Result.await(readAccount(deps.env, target));
@@ -133,6 +149,17 @@ export async function buildDirectWithdrawal(
         }),
       );
     }
+    const recipient = getAddress(request.recipient);
+    const plan: TransferTerms = swapping
+      ? yield* Result.await(
+          swapTerms(deps.env, chain, client, {
+            account: agent.account,
+            recipient,
+            tokenOut: getAddress(request.token),
+            amount: balance,
+          }),
+        )
+      : { kind: TransferKind.TRANSFER, destination: chain.token, minPrice: 0n, quotedOutput: null };
     const id = crypto.randomUUID();
     const now = deps.now();
     const withdrawal = buildWithdrawal({
@@ -140,15 +167,15 @@ export async function buildDirectWithdrawal(
       nonce: BigInt(`0x${id.replaceAll("-", "")}`),
       builtAt: now,
       destinationChainId: BigInt(chain.chainId),
-      destinationToken: chain.token.address,
-      recipient: getAddress(request.recipient),
+      destinationToken: plan.destination.address,
+      recipient,
       transfers: [
         {
           chainId: BigInt(chain.chainId),
-          kind: TransferKind.TRANSFER,
+          kind: plan.kind,
           token: chain.token.address,
           maxAmount: balance,
-          minPrice: 0n,
+          minPrice: plan.minPrice,
         },
       ],
     });
@@ -159,6 +186,8 @@ export async function buildDirectWithdrawal(
         agentId,
         operator,
         withdrawal,
+        destination: plan.destination,
+        quotedOutput: plan.quotedOutput,
         now,
         limit: limits.withdrawals_per_agent_per_day,
       }),
@@ -174,6 +203,8 @@ export async function buildDirectWithdrawal(
       deadline: Number(withdrawal.deadline),
       destinationChainId: Number(withdrawal.destinationChainId),
       destinationToken: withdrawal.destinationToken,
+      destinationSymbol: plan.destination.symbol,
+      destinationDecimals: plan.destination.decimals,
       recipient: withdrawal.recipient,
       signature: null,
       createdAt: now,
@@ -188,6 +219,7 @@ export async function buildDirectWithdrawal(
       token: transfer.token,
       maxAmount: transfer.maxAmount.toString(),
       minPrice: transfer.minPrice.toString(),
+      quotedOutput: plan.quotedOutput?.toString() ?? null,
       status: "pending",
       attempts: 0,
       transactionHash: null,
@@ -196,6 +228,30 @@ export async function buildDirectWithdrawal(
       lastError: null,
     }));
     return Result.ok(present(row, transferRows, now));
+  });
+}
+
+async function swapTerms(
+  env: Env,
+  chain: EnabledChain,
+  client: PublicClient,
+  request: SwapRequest,
+): Promise<Result<TransferTerms, UnknownTokenError | ChainUnavailableError | SwapQuoteError>> {
+  return Result.gen(async function* () {
+    const destination = yield* Result.await(readToken(chain, client, request.tokenOut));
+    const quote = yield* Result.await(
+      quoteSwap(env, "human_mediated", chain, { ...request, tokenOut: destination.address }),
+    );
+    return Result.ok({
+      kind: TransferKind.SWAP,
+      destination,
+      minPrice: swapMinPrice({
+        amountIn: quote.input.amount,
+        minimumOutput: quote.output.minimumAmount,
+        decimalsIn: chain.token.decimals,
+      }),
+      quotedOutput: quote.output.amount,
+    });
   });
 }
 
@@ -377,6 +433,8 @@ async function storeWithdrawal(
     agentId,
     operator,
     withdrawal,
+    destination,
+    quotedOutput,
     now,
     limit,
   }: {
@@ -384,6 +442,8 @@ async function storeWithdrawal(
     agentId: string;
     operator: Address;
     withdrawal: Withdrawal;
+    destination: Token;
+    quotedOutput: bigint | null;
     now: Date;
     limit: number;
   },
@@ -395,8 +455,9 @@ async function storeWithdrawal(
       d1
         .prepare(
           `INSERT INTO withdrawals (id, agent_id, status, operator, account, nonce, deadline,
-            destination_chain_id, destination_token, recipient, created_at)
-          SELECT ?1, ?2, 'awaiting_approval', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+            destination_chain_id, destination_token, recipient, created_at, destination_symbol,
+            destination_decimals)
+          SELECT ?1, ?2, 'awaiting_approval', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?14, ?15
           WHERE (
             SELECT count(*) FROM withdrawals
             WHERE agent_id = ?2 AND created_at > ?11 AND status != 'expired'
@@ -417,13 +478,15 @@ async function storeWithdrawal(
           nowMs - dayMs,
           Math.floor(nowMs / 1000),
           limit,
+          destination.symbol,
+          destination.decimals,
         ),
       ...withdrawal.transfers.map((transfer, index) =>
         d1
           .prepare(
             `INSERT INTO transfers (withdrawal_id, "index", chain_id, kind, token, max_amount,
-              min_price, status, attempts)
-            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', 0
+              min_price, quoted_output, status, attempts)
+            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', 0
             WHERE EXISTS (SELECT 1 FROM withdrawals WHERE id = ?1)`,
           )
           .bind(
@@ -434,6 +497,7 @@ async function storeWithdrawal(
             transfer.token,
             transfer.maxAmount.toString(),
             transfer.minPrice.toString(),
+            quotedOutput?.toString() ?? null,
           ),
       ),
     ]),
@@ -457,6 +521,17 @@ function present(row: WithdrawalRow, transferRows: Array<TransferRow>, now: Date
     ).length,
     operator: getAddress(row.operator),
     message: withdrawalToJson(withdrawalOf(row, transferRows)),
+    destination: {
+      chainId: row.destinationChainId,
+      token:
+        row.destinationSymbol !== null && row.destinationDecimals !== null
+          ? {
+              address: getAddress(row.destinationToken),
+              symbol: row.destinationSymbol,
+              decimals: row.destinationDecimals,
+            }
+          : knownToken(row.destinationChainId, row.destinationToken),
+    },
     createdAt: row.createdAt.toISOString(),
     approvedAt: row.approvedAt?.toISOString() ?? null,
     endedAt: row.endedAt?.toISOString() ?? null,
@@ -464,12 +539,17 @@ function present(row: WithdrawalRow, transferRows: Array<TransferRow>, now: Date
   };
 }
 
+function knownToken(chainId: number, address: string): Token | { address: string } {
+  const found = findChain({ chainId });
+  return found && isAddressEqual(found.chain.token.address, getAddress(address))
+    ? found.chain.token
+    : { address };
+}
+
 function presentTransfer(transfer: TransferRow): TransferView {
   const found = findChain({ chainId: transfer.chainId });
-  const token =
-    found && isAddressEqual(found.chain.token.address, getAddress(transfer.token))
-      ? found.chain.token
-      : { address: transfer.token };
+  const token = knownToken(transfer.chainId, transfer.token);
+  const swap = transfer.kind === TransferKind.SWAP && "decimals" in token;
   return {
     index: transfer.index,
     chainId: transfer.chainId,
@@ -478,6 +558,14 @@ function presentTransfer(transfer: TransferRow): TransferView {
     kind: transferKindName(kindOf(transfer.kind)),
     token,
     maxAmount: transfer.maxAmount,
+    quotedOutput: transfer.quotedOutput,
+    minimumOutput: swap
+      ? swapMinimumOutput({
+          amountIn: BigInt(transfer.maxAmount),
+          minPrice: BigInt(transfer.minPrice),
+          decimalsIn: token.decimals,
+        }).toString()
+      : null,
     status: transfer.status,
     attempts: transfer.attempts,
     amount: transfer.amount,

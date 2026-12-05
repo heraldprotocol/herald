@@ -12,7 +12,7 @@ import type { Provider } from "../session/sessions.ts";
 import { listBalances } from "./balances.ts";
 import {
   approveWithdrawal,
-  buildDirectWithdrawal,
+  buildSameChainWithdrawal,
   listWithdrawals,
   loadWithdrawal,
 } from "./withdrawals.ts";
@@ -57,10 +57,32 @@ function present(error: BuildError | ApproveError): Failure {
       code: "chain_unavailable",
       message: e.message,
     }),
-    RouteUnavailableError: (e): Failure => ({
+    SwapUnavailableError: (e): Failure => ({
       status: 400,
-      code: "route_unavailable",
+      code: "swap_unavailable",
       message: e.message,
+    }),
+    UnknownTokenError: (e): Failure => ({
+      status: 422,
+      code: "unknown_token",
+      message: e.message,
+    }),
+    NoRouteError: (e): Failure => ({ status: 422, code: "no_route", message: e.message }),
+    NotClassicRouteError: (e): Failure => ({ status: 422, code: "no_route", message: e.message }),
+    AmountTooSmallError: (e): Failure => ({
+      status: 422,
+      code: "amount_too_small",
+      message: e.message,
+    }),
+    TradingApiRateLimitedError: (): Failure => ({
+      status: 503,
+      code: "quote_rate_limited",
+      message: "Uniswap is rate-limiting quotes right now. Nothing was built. Retry in a moment.",
+    }),
+    TradingApiError: (): Failure => ({
+      status: 502,
+      code: "quote_failed",
+      message: "Uniswap couldn't quote this swap right now. Nothing was built. Retry shortly.",
     }),
     NotSetUpError: (e): Failure => ({ status: 409, code: "not_set_up", message: e.message }),
     TransferBelowMinimumError: (e): Failure => ({
@@ -98,7 +120,11 @@ function present(error: BuildError | ApproveError): Failure {
 }
 
 function fail(c: Context, error: BuildError | ApproveError) {
-  if (error._tag === "DatabaseError" || error._tag === "ChainUnavailableError") {
+  if (
+    error._tag === "DatabaseError" ||
+    error._tag === "ChainUnavailableError" ||
+    error._tag === "TradingApiError"
+  ) {
     console.error(error.message, error.cause);
   }
   const { status, code, message } = present(error);
@@ -138,7 +164,7 @@ export const withdrawalRoutes = new Hono<{
       return parsed.success ? parsed.data : invalid(c, parsed.error);
     }),
     async (c) => {
-      const built = await buildDirectWithdrawal(
+      const built = await buildSameChainWithdrawal(
         deps(c.env),
         c.var.provider,
         c.req.param("agentId"),

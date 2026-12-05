@@ -13,9 +13,11 @@ fs_permissions = [
   { access = "read", path = "../packages/core/tests/fixtures/ens-gateway" },
   { access = "read", path = "../packages/core/tests/fixtures/receiving-addresses" },
   { access = "read", path = "../packages/core/tests/fixtures/account-setup" },
+  { access = "read", path = "../packages/core/tests/fixtures/trading-api" },
 ]
 
 [rpc_endpoints]
+base = "${BASE_RPC_URL}"
 base_sepolia = "${BASE_SEPOLIA_RPC_URL}"
 sepolia = "${SEPOLIA_RPC_URL}"
 ethereum = "${ETHEREUM_RPC_URL}"

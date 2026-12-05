@@ -9,12 +9,14 @@ export const operatorAbi = parseAbi([
   "function run(Withdrawal withdrawal, uint256 index, bytes route, bytes signature)",
   "function hashWithdrawal(Withdrawal withdrawal) view returns (bytes32)",
   "event TransferRan(bytes32 indexed withdrawalHash, uint256 indexed index, address indexed account, uint256 amount)",
-  "error NotSignedByOwner()",
+  "error WrongSigner()",
   "error WrongChain()",
   "error Expired()",
   "error AlreadyRun()",
   "error NothingToPull()",
   "error UnsupportedKind(uint8 kind)",
+  "error UnpinnedTarget(address target)",
+  "error BelowMinPrice(uint256 received, uint256 minimum)",
 ]);
 
 export function runCalldata({

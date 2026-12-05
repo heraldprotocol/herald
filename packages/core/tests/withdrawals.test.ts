@@ -14,6 +14,9 @@ import {
   buildWithdrawal,
   hashWithdrawal,
   runCalldata,
+  swapMinimumOutput,
+  swapMinPrice,
+  swapRoute,
   TransferKind,
   transferRanAmount,
   withdrawalJson,
@@ -21,6 +24,7 @@ import {
   withdrawalTypedData,
 } from "../withdrawals.ts";
 import type { Withdrawal } from "../withdrawals.ts";
+import swapFixture from "./fixtures/trading-api/swap-classic-base-usdc-eth.json" with { type: "json" };
 import fixtures from "./fixtures/withdrawals/digests.json" with { type: "json" };
 
 type FixtureWithdrawal = (typeof fixtures.cases)[number]["withdrawal"];
@@ -201,5 +205,58 @@ describe("withdrawalJson", () => {
     };
 
     expect(withdrawalJson.safeParse(json).success).toBe(false);
+  });
+});
+
+describe("swapMinPrice", () => {
+  it("is the quoted minimum output per one whole input token", () => {
+    expect(
+      swapMinPrice({ amountIn: 5_000_000n, minimumOutput: 3_141_725_684_465_230n, decimalsIn: 6 }),
+    ).toBe(628_345_136_893_046n);
+  });
+
+  it("scales by the input token's own decimals", () => {
+    expect(
+      swapMinPrice({
+        amountIn: 2_000_000_000_000_000_000n,
+        minimumOutput: 1_000_001n,
+        decimalsIn: 18,
+      }),
+    ).toBe(500_000n);
+  });
+
+  it("rounds down so the signed price never asks for more than the quote", () => {
+    expect(swapMinPrice({ amountIn: 3_000_000n, minimumOutput: 1000n, decimalsIn: 6 })).toBe(333n);
+  });
+});
+
+describe("swapMinimumOutput", () => {
+  it("is what the Operator contract requires for the amount it pulls, rounded up", () => {
+    expect(
+      swapMinimumOutput({ amountIn: 1_000_001n, minPrice: 628_345_136_893_046n, decimalsIn: 6 }),
+    ).toBe(628_345_765_238_183n);
+  });
+
+  it("never exceeds the quoted minimum it was signed from", () => {
+    const minPrice = swapMinPrice({ amountIn: 3_000_000n, minimumOutput: 1000n, decimalsIn: 6 });
+
+    expect(swapMinimumOutput({ amountIn: 3_000_000n, minPrice, decimalsIn: 6 })).toBe(999n);
+  });
+});
+
+describe("swapRoute", () => {
+  it("encodes the Trading API's target and calldata unchanged for run", () => {
+    const { to, data } = swapFixture.response.body.swap;
+
+    const route = swapRoute({ to: getAddress(to), data: hex(data) });
+
+    expect(route.slice(0, 130)).toBe(
+      "0x000000000000000000000000d6145b2d3f379919e8cdeda7b97e37c4b2ca9c40" +
+        "0000000000000000000000000000000000000000000000000000000000000040",
+    );
+    expect(decodeAbiParameters(parseAbiParameters("address, bytes"), route)).toEqual([
+      getAddress(to),
+      data,
+    ]);
   });
 });

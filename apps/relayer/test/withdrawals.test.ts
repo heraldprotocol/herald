@@ -277,19 +277,6 @@ describe("refusing to build a Withdrawal", () => {
     expect(await response.json()).toMatchObject({ error: { code: "not_set_up" } });
   });
 
-  test("refuses another token, since swaps aren't supported yet", async () => {
-    const { cookie, agent } = await fundedAgent();
-
-    const response = await buildWithdrawal(cookie, agent.id, {
-      chainId: baseSepolia,
-      token: "0x4200000000000000000000000000000000000006",
-      recipient: newWallet().address,
-    });
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: { code: "route_unavailable" } });
-  });
-
   test("refuses a chain outside the enabled Environments", async () => {
     const { cookie, agent } = await fundedAgent();
 
