@@ -39,8 +39,10 @@ The factory is `0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36` on every chain, with
 | Base Sepolia     | `0x5e341721b072178420909dfaaec27aa027674075ad2c45a37722d785e48051b2` | 272,146 |
 | Arbitrum Sepolia | `0xe1c193df24623a85203443243feb0f7a80472377422482bd7b7437612655d7d5` | 272,146 |
 | Arc testnet      | `0xf6822d9709bec99342e406d2d442640cbd2159d89d86c0afe8200c6330c01d8d` | 272,146 |
+| Base             | `0x426b63e9237031c9ea6f29794cdff7d2b38b6af7c3bab2bf6b62d4090e6e5c34` | 272,146 |
+| Arbitrum One     | `0x8d284b5f4a3a56c8473547b4e659b98a064cb2fe20b36982e35212c71489978d` | 272,146 |
 
-It isn't deployed on mainnet yet.
+It isn't deployed on Arc, Robinhood or Monad mainnet yet.
 
 Every Receiving Address depends on the factory's address, which depends on the Relayer's address. Changing the Relayer key means a new factory and new Receiving Addresses everywhere.
 
@@ -177,15 +179,19 @@ An Agent moves to version 3 the same way, by signing setup step 3 again on each 
 
 ### Deployment
 
-`contracts/script/DeployOperator.s.sol` deploys through CreateX with `deployCreate2` and the salt `0x000000000000000000000000000000000000000000686572616c642d6f707632` (`herald-opv2`), the same unpermissioned pattern as the factory ([ADR-0009](../adr/0009-factory-address-is-chain-independent.md)). The Operator contract has no constructor arguments, so its address depends only on its source and the compiler settings.
+`contracts/script/DeployOperator.s.sol` deploys through CreateX with `deployCreate2` and the salt `0x000000000000000000000000000000000000000000686572616c642d6f707633` (`herald-opv3`), the same unpermissioned pattern as the factory ([ADR-0009](../adr/0009-factory-address-is-chain-independent.md)). The Operator contract has no constructor arguments, so its address depends only on its source and the compiler settings.
 
-Version 2 is `0xef95636B41D284653d6b04307273c78ADfBfD587` on every chain. Its source is verified on Sourcify (`match`) on each chain below, and the Relayer reads it as `OPERATOR_ADDRESS`.
+Version 3 is `0xC8e5ffC954C4EE211bD81832BE053ce703d4bc4C` on every chain below. Its source is verified on Sourcify (`match`) on each, and the Relayer reads it as `OPERATOR_ADDRESS`. It isn't deployed on Arc, Robinhood or Monad mainnet yet.
 
 | Chain            | Deploy tx                                                            | Gas       |
 | ---------------- | -------------------------------------------------------------------- | --------- |
-| Base Sepolia     | `0xa6bdffaa755dc71cb4cdc6056cde0a4a78c02e2714658bf3f563f211cdd85c1e` | 1,230,449 |
-| Arbitrum Sepolia | `0x05d93ac36258bf090afd6ac1a3b06e4ae4360a384d3735574b336b36d9af076d` | 1,230,449 |
-| Arc testnet      | `0xc92f4384dd5b4a50010315ded10dc90575d3d60087156a2928d20b57fa963d8e` | 1,230,449 |
+| Base             | `0xd7d19f1e1e81ef55eefcdfa0a198ad8ae3fccf8d5d88808f7837b8ce633925a4` | 1,793,904 |
+| Arbitrum One     | `0xd10585823b311217bce8b9f04b92f3ccdc21c06d10a5379140bcf3fbd2a016b6` | 1,793,904 |
+| Base Sepolia     | `0xb40c3aa6e1bbc9f5a5b825f15ede852331b3ced8b7fdb7ea1d9e1b4f2a63d55f` | 1,793,904 |
+| Arbitrum Sepolia | `0x560bddc0d701dddf5e23a5ffff7865c682dc75e966467408ba5c84a8ce490173` | 1,793,904 |
+| Arc testnet      | `0xb543ccdac70769ad83197ba745d8b1f5a053b6a0d5cbf262b22466c55be5a371` | 1,793,904 |
+
+**Version 2,** `herald-opv2`, is `0xef95636B41D284653d6b04307273c78ADfBfD587` on Base Sepolia, Arbitrum Sepolia and Arc testnet (deploy txs `0xa6bdffaa755dc71cb4cdc6056cde0a4a78c02e2714658bf3f563f211cdd85c1e`, `0x05d93ac36258bf090afd6ac1a3b06e4ae4360a384d3735574b336b36d9af076d` and `0xc92f4384dd5b4a50010315ded10dc90575d3d60087156a2928d20b57fa963d8e`, 1,230,449 gas each). It's superseded. Withdrawals built against it keep its address in D1 and still run against it.
 
 **Version 1,** `herald-opv1`, is `0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0` on Base Sepolia (deploy tx `0xec707305ccf07351ac621c923497740005bcf77a5c02c694288b2ad1a8e74e18`, 722,395 gas). It's superseded. Withdrawals built against it keep its address in D1 and still run against it. The live runs below used it.
 

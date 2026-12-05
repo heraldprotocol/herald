@@ -24,7 +24,7 @@ import { RelayerRefusedError } from "@/lib/relayer";
 
 const signer: Address = "0x16D726c2052ac8FC26618A0e8dceDc03AF1F704b";
 
-const operator: Address = "0xef95636B41D284653d6b04307273c78ADfBfD587";
+const operator: Address = "0xC8e5ffC954C4EE211bD81832BE053ce703d4bc4C";
 
 const latencyMs = 450;
 
