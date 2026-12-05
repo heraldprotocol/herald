@@ -7,7 +7,7 @@ import {ICreateX} from "./ICreateX.sol";
 
 contract DeployOperator is Script {
     ICreateX constant CREATEX = ICreateX(0xba5Ed099633D3B313e4D5F7bdc1305d3c28ba5Ed);
-    bytes32 constant SALT = 0x000000000000000000000000000000000000000000686572616c642d6f707631;
+    bytes32 constant SALT = 0x000000000000000000000000000000000000000000686572616c642d6f707632;
 
     function run() external returns (address operator) {
         bytes memory initCode = type(Operator).creationCode;

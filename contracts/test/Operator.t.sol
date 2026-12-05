@@ -42,7 +42,7 @@ contract OperatorTest is ReceivingAddressTest {
         (, uint256 strangerKey) = makeAddrAndKey("stranger");
         bytes memory signature = _sign(strangerKey, withdrawal);
 
-        vm.expectRevert(Operator.NotSignedByOwner.selector);
+        vm.expectRevert(Operator.WrongSigner.selector);
         operator.run(withdrawal, 0, "", signature);
     }
 
@@ -51,7 +51,7 @@ contract OperatorTest is ReceivingAddressTest {
         bytes memory signature = _sign(signerKey, withdrawal);
         withdrawal.recipient = relayer;
 
-        vm.expectRevert(Operator.NotSignedByOwner.selector);
+        vm.expectRevert(Operator.WrongSigner.selector);
         operator.run(withdrawal, 0, "", signature);
     }
 
@@ -61,7 +61,7 @@ contract OperatorTest is ReceivingAddressTest {
             bytes memory signature = _sign(signerKey, withdrawal);
             _tamper(withdrawal, field);
 
-            vm.expectRevert(Operator.NotSignedByOwner.selector);
+            vm.expectRevert(Operator.WrongSigner.selector);
             operator.run(withdrawal, 0, "", signature);
         }
         assertEq(IERC20(USDC).balanceOf(address(account)), 5_000_000);
@@ -143,8 +143,8 @@ contract OperatorTest is ReceivingAddressTest {
         assertEq(IERC20(USDC).balanceOf(recipient), 1_000_000);
     }
 
-    function test_refusesKindsOtherThanTransfer() public {
-        uint8[2] memory kinds = [BRIDGE, SWAP];
+    function test_refusesBridgeAndUnknownKinds() public {
+        uint8[2] memory kinds = [BRIDGE, 3];
         for (uint256 i; i < kinds.length; i++) {
             Operator.Transfer memory transfer = _transfer(BASE_SEPOLIA, 1_000_000);
             transfer.kind = kinds[i];
