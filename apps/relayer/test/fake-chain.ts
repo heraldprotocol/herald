@@ -150,8 +150,12 @@ export class FakeChain {
   readonly firstRelayerNonce: number;
   readonly failingInnerCalls = new Set<Step>();
   revertingRuns = 0;
+  droppingSends = 0;
   unreachable = false;
   holdReceipts = false;
+  holdTransactions = false;
+  #held: Array<TransactionSerializedEIP1559> = [];
+  #known = new Map<Hex, TransactionSerializedEIP1559>();
   #accounts = new Map<Address, Account>();
   #receipts = new Map<Hex, Receipt>();
   #balances = new Map<Address, bigint>();
@@ -256,7 +260,11 @@ export class FakeChain {
         return this.isDeployed(getAddress(address)) ? "0x363d3d373d3d3d363d73" : "0x";
       }
       case "eth_getTransactionCount":
-        return toHex(this.relayerNonce);
+        return toHex(
+          params[1] === "pending" ? this.relayerNonce + this.#held.length : this.relayerNonce,
+        );
+      case "eth_getTransactionByHash":
+        return this.#transaction(z.string().parse(params[0]));
       case "eth_call":
         return this.#call(callParams.parse(params)[0]);
       case "eth_estimateGas": {
@@ -359,16 +367,40 @@ export class FakeChain {
     }
     const serializedTransaction: TransactionSerializedEIP1559 = `0x02${hex(raw).slice(4)}`;
     const transaction = parseTransaction(serializedTransaction);
-    const from = await recoverTransactionAddress({ serializedTransaction });
     if (transaction.chainId !== this.chainId) {
       throw new RpcError("invalid chain id");
     }
-    if (transaction.nonce !== this.relayerNonce) {
+    const pendingNonce = this.relayerNonce + this.#held.length;
+    if (transaction.nonce !== pendingNonce) {
       this.rejectedNonces.push(transaction.nonce ?? -1);
       throw new RpcError(
-        `nonce too low: next nonce ${this.relayerNonce}, tx nonce ${transaction.nonce}`,
+        `nonce too low: next nonce ${pendingNonce}, tx nonce ${transaction.nonce}`,
       );
     }
+    const hash = keccak256(serializedTransaction);
+    if (this.droppingSends > 0) {
+      this.droppingSends -= 1;
+      return hash;
+    }
+    this.#known.set(hash, serializedTransaction);
+    if (this.holdTransactions) {
+      this.#held.push(serializedTransaction);
+      return hash;
+    }
+    await this.#mine(serializedTransaction);
+    return hash;
+  }
+
+  async mineHeldTransactions(): Promise<void> {
+    this.holdTransactions = false;
+    for (const serializedTransaction of this.#held.splice(0)) {
+      await this.#mine(serializedTransaction);
+    }
+  }
+
+  async #mine(serializedTransaction: TransactionSerializedEIP1559): Promise<void> {
+    const transaction = parseTransaction(serializedTransaction);
+    const from = await recoverTransactionAddress({ serializedTransaction });
     const relayerNonce = this.relayerNonce;
     relayerNonces.set(this.chainId, relayerNonce + 1);
     const hash = keccak256(serializedTransaction);
@@ -388,16 +420,15 @@ export class FakeChain {
       }
       this.sent.push({ relayerNonce, kind: "deploy", account, succeeded });
       this.#receipts.set(hash, { status: succeeded, logs: [] });
-      return hash;
+      return;
     }
     if (isAddressEqual(to, operator)) {
       const receipt = await this.#runOperator(data, from, relayerNonce);
       this.#receipts.set(hash, receipt);
-      return hash;
+      return;
     }
     const receipt = await this.#runMetaTransaction(to, from, data, relayerNonce);
     this.#receipts.set(hash, receipt);
-    return hash;
   }
 
   async #runMetaTransaction(
@@ -665,6 +696,35 @@ export class FakeChain {
     return isAddressEqual(signedBy, owner) && withdrawal.transfers.length > 0
       ? outcome
       : { ok: false, error: "WrongSigner" };
+  }
+
+  #transaction(hash: string) {
+    const serializedTransaction = this.#known.get(hex(hash));
+    if (!serializedTransaction) {
+      return null;
+    }
+    const transaction = parseTransaction(serializedTransaction);
+    const mined = this.#receipts.has(hex(hash));
+    return {
+      hash,
+      type: "0x2",
+      chainId: toHex(this.chainId),
+      nonce: toHex(transaction.nonce ?? 0),
+      from: relayer,
+      to: transaction.to ?? null,
+      input: transaction.data ?? "0x",
+      value: "0x0",
+      gas: toHex(transaction.gas ?? 0n),
+      maxFeePerGas: toHex(transaction.maxFeePerGas ?? 0n),
+      maxPriorityFeePerGas: toHex(transaction.maxPriorityFeePerGas ?? 0n),
+      accessList: [],
+      blockHash: mined ? keccak256(hex(hash)) : null,
+      blockNumber: mined ? toHex(1000) : null,
+      transactionIndex: mined ? "0x0" : null,
+      v: "0x0",
+      r: "0x0",
+      s: "0x0",
+    };
   }
 
   #receipt(hash: string) {

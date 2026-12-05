@@ -1,7 +1,7 @@
 import { Result } from "better-result";
 import { DurableObject } from "cloudflare:workers";
-import { isAddress, isHex } from "viem";
-import type { Address, Hex } from "viem";
+import { isAddress, isHex, TransactionNotFoundError } from "viem";
+import type { Address, Hex, PublicClient } from "viem";
 import { z } from "zod";
 import { chainClient, findEnabledChain, relayerAccount } from "./clients.ts";
 import { TransactionNotSentError } from "./errors.ts";
@@ -36,8 +36,20 @@ const transactionBody = z.object({
   gas: z.string().regex(/^\d+$/).transform(BigInt),
 });
 
+const droppedAfterMs = 60_000;
+
+type SentRecord = { nonce: number; hash: Hex; raw: Hex; sentAt: number; rebroadcast: boolean };
+
 function nonceKey(relayer: Address): string {
   return `nonce:${relayer}`;
+}
+
+function sentPrefix(relayer: Address): string {
+  return `sent:${relayer}:`;
+}
+
+function sentKey(relayer: Address, nonce: number): string {
+  return `${sentPrefix(relayer)}${nonce}`;
 }
 
 export class RelayerChain extends DurableObject<Env> {
@@ -66,6 +78,7 @@ export class RelayerChain extends DurableObject<Env> {
     const account = relayerAccount(this.env);
     return Result.tryPromise({
       try: async () => {
+        await this.#reconcile(client, account.address);
         const stored = (await this.ctx.storage.get<number>(nonceKey(account.address))) ?? 0;
         const pending = await client.getTransactionCount({
           address: account.address,
@@ -85,12 +98,69 @@ export class RelayerChain extends DurableObject<Env> {
           maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
         });
         const hash = await client.sendRawTransaction({ serializedTransaction });
-        await this.ctx.storage.put(nonceKey(account.address), nonce + 1);
+        const sent: SentRecord = {
+          nonce,
+          hash,
+          raw: serializedTransaction,
+          sentAt: Date.now(),
+          rebroadcast: false,
+        };
+        await this.ctx.storage.put({
+          [nonceKey(account.address)]: nonce + 1,
+          [sentKey(account.address, nonce)]: sent,
+        });
         return hash;
       },
       catch: (cause) => new TransactionNotSentError({ chainId, reason: errorReason(cause) }),
     });
   }
+
+  async #reconcile(client: PublicClient, relayer: Address): Promise<void> {
+    const records = await this.ctx.storage.list<SentRecord>({ prefix: sentPrefix(relayer) });
+    if (records.size === 0) {
+      return;
+    }
+    const mined = await client.getTransactionCount({ address: relayer, blockTag: "latest" });
+    const outstanding = [...records.values()].sort((a, b) => a.nonce - b.nonce);
+    for (const record of outstanding) {
+      const key = sentKey(relayer, record.nonce);
+      if (record.nonce < mined) {
+        await this.ctx.storage.delete(key);
+        continue;
+      }
+      if (Date.now() - record.sentAt < droppedAfterMs || (await isKnown(client, record.hash))) {
+        continue;
+      }
+      if (!record.rebroadcast && (await rebroadcast(client, record))) {
+        await this.ctx.storage.put(key, { ...record, sentAt: Date.now(), rebroadcast: true });
+        continue;
+      }
+      const pending = await client.getTransactionCount({ address: relayer, blockTag: "pending" });
+      await Promise.all([
+        this.ctx.storage.delete(key),
+        this.ctx.storage.put(nonceKey(relayer), pending),
+      ]);
+    }
+  }
+}
+
+async function isKnown(client: PublicClient, hash: Hex): Promise<boolean> {
+  return client.getTransaction({ hash }).then(
+    () => true,
+    (error: unknown) => {
+      if (error instanceof TransactionNotFoundError) {
+        return false;
+      }
+      throw error;
+    },
+  );
+}
+
+async function rebroadcast(client: PublicClient, record: SentRecord): Promise<boolean> {
+  const sent = await Result.tryPromise(() =>
+    client.sendRawTransaction({ serializedTransaction: record.raw }),
+  );
+  return sent.isOk() && (await isKnown(client, record.hash));
 }
 
 function errorReason(cause: unknown): string {
