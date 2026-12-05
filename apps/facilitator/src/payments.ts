@@ -1,6 +1,7 @@
 import { agents, payments } from "@hrld/db/schema";
 import type { PaymentPayload, PaymentRequirements, SettleResponse } from "@x402/core/types";
 import { Result, TaggedError } from "better-result";
+import { exports } from "cloudflare:workers";
 import { and, eq } from "drizzle-orm";
 import { getAddress, isAddress } from "viem";
 import { paymentChain } from "./chains.ts";
@@ -67,35 +68,69 @@ export async function checkPayment(
   );
 }
 
+export type SettledPayment = {
+  payment: CheckedPayment;
+  paymentPayload: PaymentPayload;
+  requirements: PaymentRequirements;
+  settled: SettleResponse;
+  now: Date;
+};
+
+export type PaymentRow = typeof payments.$inferInsert & { settledAt: Date };
+
+export class PaymentNotKeptError extends TaggedError("PaymentNotKeptError")<{
+  transaction: string;
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { transaction: string; cause: unknown }) {
+    super({
+      ...args,
+      message: `D1 refused Payment ${args.transaction} and the Facilitator could not keep it to retry.`,
+    });
+  }
+}
+
 export async function recordPayment(
   db: Database,
-  input: {
-    payment: CheckedPayment;
-    paymentPayload: PaymentPayload;
-    requirements: PaymentRequirements;
-    settled: SettleResponse;
-    now: Date;
-  },
+  input: SettledPayment,
+): Promise<Result<void, PaymentNotKeptError>> {
+  const row = paymentRow(input);
+  const inserted = await insertPayment(db, row);
+  if (inserted.isOk()) {
+    return Result.ok(undefined);
+  }
+  console.error(inserted.error.message, inserted.error.cause);
+  return Result.tryPromise({
+    try: () => exports.UnrecordedPayments.getByName(input.payment.chain.network).keep(row),
+    catch: (cause) => new PaymentNotKeptError({ transaction: row.transactionHash, cause }),
+  });
+}
+
+export async function insertPayment(
+  db: Database,
+  row: PaymentRow,
 ): Promise<Result<void, DatabaseError>> {
-  const { payment, requirements, settled } = input;
-  const buyer = settled.payer ?? payerOf(input.paymentPayload) ?? "";
   const stored = await query("record a settled Payment", () =>
-    db
-      .insert(payments)
-      .values({
-        id: crypto.randomUUID(),
-        agentId: payment.agentId,
-        chainId: payment.chain.chainId,
-        scheme: requirements.scheme,
-        buyer: isAddress(buyer, { strict: false }) ? getAddress(buyer) : buyer,
-        asset: getAddress(requirements.asset),
-        amount: settled.amount ?? requirements.amount,
-        transactionHash: settled.transaction,
-        settledAt: input.now,
-      })
-      .onConflictDoNothing(),
+    db.insert(payments).values(row).onConflictDoNothing(),
   );
   return stored.map(() => undefined);
+}
+
+function paymentRow(input: SettledPayment): PaymentRow {
+  const { payment, requirements, settled } = input;
+  const buyer = settled.payer ?? payerOf(input.paymentPayload) ?? "";
+  return {
+    id: crypto.randomUUID(),
+    agentId: payment.agentId,
+    chainId: payment.chain.chainId,
+    scheme: requirements.scheme,
+    buyer: isAddress(buyer, { strict: false }) ? getAddress(buyer) : buyer,
+    asset: getAddress(requirements.asset),
+    amount: settled.amount ?? requirements.amount,
+    transactionHash: settled.transaction,
+    settledAt: input.now,
+  };
 }
 
 export function payerOf(paymentPayload: PaymentPayload): string | undefined {
