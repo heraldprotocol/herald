@@ -32,6 +32,14 @@ _Avoid_: Transfer, charge, transaction
 The address of one Agent, which Payments pay into. It is the same address on every chain, and it can receive funds on a chain before the platform has set it up there.
 _Avoid_: Wallet, deposit address, payTo, smart account
 
+**Balance**:
+What one Agent's Receiving Address holds, summed over every chain and read from the chains. It counts Payments settled by any Facilitator, and it is what a Withdrawal can move. The Provider sees one Balance; which chains hold it matters only to the Transfers.
+_Avoid_: Earnings, revenue, funds
+
+**Payments received**:
+The sum of an Agent's Payments that the platform's Facilitator recorded over a period. It misses Payments settled by other Facilitators, so it can differ from the Balance.
+_Avoid_: Earnings, revenue, volume
+
 **Withdrawal**:
 Moving funds out of one Agent's Receiving Address, from one or more chains, into one token on one chain the Provider picks. It has one overall status.
 _Avoid_: Sweep, payout, cash out
@@ -47,7 +55,7 @@ _Avoid_: Sweep Plan, consent, authorization
 ### Integration
 
 **Environment**:
-Either mainnet or testnet: which set of chains a Provider accepts Payments on and withdraws on. A Provider's Agents, their Agent names and Receiving Addresses, and its API key are the same in both.
+Either mainnet or testnet: which set of chains a Provider accepts Payments on and withdraws on. A Provider's Agents, their Agent names and Receiving Addresses, and its API keys are the same in both. Each Environment has its own dashboard.
 _Avoid_: Network, mode, stage
 
 **Agent name**:
@@ -55,7 +63,7 @@ The public name of an Agent, for example `agent001.xhrld.eth`, safe to ship in c
 _Avoid_: Provider ID, handle, username, client ID
 
 **API key**:
-The secret a Provider's server presents to the platform's Facilitator.
+One named secret a Provider's server presents to the platform's Facilitator. A Provider can hold several, and each one is revoked on its own.
 _Avoid_: Token, secret key, access key
 
 **Facilitator**:

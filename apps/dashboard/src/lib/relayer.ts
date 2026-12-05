@@ -399,3 +399,84 @@ export async function approveWithdrawal(
   );
   return reply.map((body) => body.withdrawal);
 }
+
+const apiKey = z.object({
+  id: z.string(),
+  name: z.string(),
+  prefix: z.string().nullable(),
+  createdAt: z.string(),
+  lastUsedAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+});
+
+export type ApiKey = z.infer<typeof apiKey>;
+
+export async function fetchApiKeys(): Promise<Result<Array<ApiKey>, RelayerError>> {
+  const reply = await call("/api-keys", { method: "GET" }, z.object({ apiKeys: z.array(apiKey) }));
+  return reply.map((body) => body.apiKeys);
+}
+
+export async function createApiKey(
+  name: string,
+): Promise<Result<{ apiKey: ApiKey; secret: string }, RelayerError>> {
+  return call(
+    "/api-keys",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name }),
+    },
+    z.object({ apiKey, secret: z.string() }),
+  );
+}
+
+export async function revokeApiKey(id: string): Promise<Result<ApiKey, RelayerError>> {
+  const reply = await call(
+    `/api-keys/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    z.object({ apiKey }),
+  );
+  return reply.map((body) => body.apiKey);
+}
+
+export type WithdrawalPlan = {
+  sources: Array<{ chainId: number; amount: bigint | undefined }>;
+  destination: { chainId: number; token: Address };
+  recipient: Address;
+};
+
+export async function buildPlannedWithdrawal(
+  agentId: string,
+  plan: WithdrawalPlan,
+): Promise<Result<WithdrawalView, RelayerError>> {
+  const [only] = plan.sources;
+  if (
+    plan.sources.length === 1 &&
+    only !== undefined &&
+    only.chainId === plan.destination.chainId &&
+    only.amount === undefined
+  ) {
+    return buildWithdrawal(agentId, {
+      chainId: only.chainId,
+      token: plan.destination.token,
+      recipient: plan.recipient,
+    });
+  }
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/withdrawals`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        sources: plan.sources.map((source) => ({
+          chainId: source.chainId,
+          amount: source.amount?.toString(),
+        })),
+        destination: plan.destination,
+        recipient: plan.recipient,
+      }),
+    },
+    withdrawalResponse,
+  );
+  return reply.map((body) => body.withdrawal);
+}
