@@ -23,7 +23,7 @@ import {
   signOut,
   submitSetup,
 } from "@/lib/relayer";
-import type { RelayerError, WithdrawalPlan, WithdrawalView } from "@/lib/relayer";
+import type { ChainStatus, RelayerError, WithdrawalPlan, WithdrawalView } from "@/lib/relayer";
 
 export const api = {
   session: () => (fixtureMode ? fixtures.session() : fetchSession()),
@@ -52,11 +52,58 @@ export class WalletDeclinedError extends TaggedError("WalletDeclinedError")<{
   message: string;
 }> {}
 
-export type FlowError = RelayerError | WalletDeclinedError;
+export class SetupFailedError extends TaggedError("SetupFailedError")<{
+  message: string;
+}> {}
+
+export type FlowError = RelayerError | WalletDeclinedError | SetupFailedError;
 
 export type SetupTypedData = ReturnType<typeof setupMessages>[number]["typedData"];
 
 export type SetupProgress = (step: "deploy" | "switch" | 1 | 2 | 3 | "submit") => void;
+
+const pollMs = 3000;
+
+const giveUpAfterMs = 5 * 60_000;
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function untilChain(
+  agentId: string,
+  chainId: number,
+  reached: (status: ChainStatus) => boolean,
+  stalled: string,
+): Promise<Result<void, SetupFailedError>> {
+  const giveUpAt = Date.now() + giveUpAfterMs;
+  while (Date.now() < giveUpAt) {
+    await pause(pollMs);
+    const chains = await api.chainSetups(agentId);
+    const chain = chains.isOk() ? chains.value.find((each) => each.chainId === chainId) : undefined;
+    if (chain && reached(chain.status)) {
+      return Result.ok(undefined);
+    }
+    if (chain?.error) {
+      return Result.err(new SetupFailedError({ message: chain.error }));
+    }
+  }
+  return Result.err(new SetupFailedError({ message: stalled }));
+}
+
+function deployed(status: ChainStatus): boolean {
+  return status !== "not_deployed";
+}
+
+function setUp(status: ChainStatus): boolean {
+  return status === "set_up";
+}
+
+function stalledMessage(what: string): string {
+  return `Herald hasn’t seen ${what} after 5 minutes. It may still go through. Try again to continue from where it stopped.`;
+}
 
 export async function setUpChain(
   agentId: string,
@@ -69,10 +116,19 @@ export async function setUpChain(
 ): Promise<Result<void, FlowError>> {
   if (fixtureMode) {
     const status = (await fixtures.chainSetups(agentId)).unwrapOr([]);
-    const current = status.find((chain) => chain.chainId === chainId)?.status;
-    if (current === "not_deployed") {
+    const current = status.find((chain) => chain.chainId === chainId);
+    if (current?.status === "not_deployed") {
       progress("deploy");
       await fixtures.deploy(agentId, chainId);
+      const mined = await untilChain(
+        agentId,
+        chainId,
+        deployed,
+        stalledMessage(`your Address deployed on ${current.name}`),
+      );
+      if (mined.isErr()) {
+        return mined;
+      }
     }
     progress("switch");
     await fixtures.signature();
@@ -82,13 +138,29 @@ export async function setUpChain(
     }
     progress("submit");
     await fixtures.setUp(agentId, chainId);
-    return Result.ok(undefined);
+    return untilChain(
+      agentId,
+      chainId,
+      setUp,
+      stalledMessage(`the setup finish on ${current?.name ?? "this chain"}`),
+    );
   }
   return Result.gen(async function* () {
     const chains = yield* Result.await(fetchChainSetups(agentId));
-    if (chains.find((chain) => chain.chainId === chainId)?.status === "not_deployed") {
+    const before = chains.find((chain) => chain.chainId === chainId);
+    if (before?.status === "not_deployed") {
       progress("deploy");
-      yield* Result.await(deployReceivingAddress(agentId, chainId));
+      const sent = yield* Result.await(deployReceivingAddress(agentId, chainId));
+      if (!deployed(sent.status)) {
+        yield* Result.await(
+          untilChain(
+            agentId,
+            chainId,
+            deployed,
+            stalledMessage(`your Address deployed on ${sent.name}`),
+          ),
+        );
+      }
     }
     const requested = yield* Result.await(requestSetup(agentId, chainId));
     if (requested.chain.status === "set_up") {
@@ -120,14 +192,22 @@ export async function setUpChain(
       );
     }
     progress("submit");
-    yield* Result.await(
+    const sent = yield* Result.await(
       submitSetup(agentId, chainId, {
         nonce: requested.setup.nonce,
         deadline: requested.setup.deadline,
         signatures,
       }),
     );
-    return Result.ok(undefined);
+    if (setUp(sent.status)) {
+      return Result.ok(undefined);
+    }
+    return untilChain(
+      agentId,
+      chainId,
+      setUp,
+      stalledMessage(`the setup finish on ${requested.chain.name}`),
+    );
   });
 }
 

@@ -6,6 +6,8 @@ export {
   payments,
   providers,
   sessions,
+  setupSends,
+  type SetupSendTransaction,
   signInNonces,
   transfers,
   withdrawals,

@@ -164,6 +164,8 @@ const chainSetup = z.object({
   name: z.string(),
   environment: z.string(),
   status: chainStatus,
+  inFlight: z.enum(["deploy", "setup"]).nullable(),
+  error: z.string().nullable(),
 });
 
 export type ChainSetup = z.infer<typeof chainSetup>;

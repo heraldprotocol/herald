@@ -117,7 +117,7 @@ export const receivingAddressRoutes = new Hono<{
     if (deployed.isErr()) {
       return fail(c, deployed.error);
     }
-    return c.json(deployed.value, 200);
+    return c.json(deployed.value, deployed.value.chain.inFlight ? 202 : 200);
   })
   .get("/:agentId/chains/:chainId/setup", async (c) => {
     const requested = await requestSetup(
@@ -154,6 +154,6 @@ export const receivingAddressRoutes = new Hono<{
       if (submitted.isErr()) {
         return fail(c, submitted.error);
       }
-      return c.json(submitted.value, 200);
+      return c.json(submitted.value, submitted.value.chain.inFlight ? 202 : 200);
     },
   );

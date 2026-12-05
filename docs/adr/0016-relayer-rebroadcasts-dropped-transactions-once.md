@@ -12,5 +12,5 @@ The `RelayerChain` Durable Object keeps the next nonce in storage, unlike the Fa
 
 - Each send with an unconfirmed earlier transaction costs one more `eth_getTransactionCount` (`latest`), plus one `eth_getTransactionByHash` per record older than 60 seconds and one more per rebroadcast. If any of these calls fails, the send fails.
 - A send within 60 seconds of a silent drop still takes a nonce above the gap. It mines once the gap is filled by the rebroadcast or by a later send.
-- When the fallback gives a dropped nonce to another transaction, whatever waited on the dropped hash ends as unconfirmed: a deploy or setup after its 90-second wait, a Transfer at its Withdrawal's deadline.
+- When the fallback gives a dropped nonce to another transaction, whatever waited on the dropped hash ends as unconfirmed: a deploy or setup 3 minutes after it was sent ([ADR-0017](./0017-account-setup-answers-once-sent.md)), a Transfer at its Withdrawal's deadline.
 - Slow transactions are not fee-bumped.

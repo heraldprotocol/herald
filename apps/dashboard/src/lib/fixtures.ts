@@ -113,6 +113,27 @@ function makePayments(agentId: string): Array<Payment> {
 
 const setups = new Map<string, Map<number, ChainSetup["status"]>>();
 
+const inFlight = new Map<string, NonNullable<ChainSetup["inFlight"]>>();
+
+const deployMinedAfterMs = 7000;
+
+const setupMinedAfterMs = 10_000;
+
+function sendFor(
+  agentId: string,
+  chainId: number,
+  action: NonNullable<ChainSetup["inFlight"]>,
+  minedAs: ChainSetup["status"],
+  ms: number,
+) {
+  const key = `${agentId}:${chainId}`;
+  inFlight.set(key, action);
+  setTimeout(() => {
+    inFlight.delete(key);
+    setupOf(agentId).set(chainId, minedAs);
+  }, ms);
+}
+
 function setupOf(agentId: string): Map<number, ChainSetup["status"]> {
   const known = setups.get(agentId);
   if (known) {
@@ -342,16 +363,18 @@ export const fixtures = {
         name: chain.name,
         environment,
         status: setupOf(agentId).get(chain.chainId) ?? "not_deployed",
+        inFlight: inFlight.get(`${agentId}:${chain.chainId}`) ?? null,
+        error: null,
       })),
     ),
   deploy: async (agentId: string, chainId: number) => {
-    await wait(undefined, 1400);
-    setupOf(agentId).set(chainId, "deployed");
+    await wait(undefined);
+    sendFor(agentId, chainId, "deploy", "deployed", deployMinedAfterMs);
     return Result.ok(undefined);
   },
   setUp: async (agentId: string, chainId: number) => {
-    await wait(undefined, 1100);
-    setupOf(agentId).set(chainId, "set_up");
+    await wait(undefined);
+    sendFor(agentId, chainId, "setup", "set_up", setupMinedAfterMs);
     return Result.ok(undefined);
   },
   withdrawals: (agentId: string) => ok([...seedWithdrawals(agentId)]),
