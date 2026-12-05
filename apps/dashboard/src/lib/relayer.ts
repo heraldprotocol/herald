@@ -1,3 +1,4 @@
+import type { Environment } from "@hrld/core/environments";
 import { withdrawalJson } from "@hrld/core/withdrawals";
 import { Result, TaggedError } from "better-result";
 import { isAddress } from "viem";
@@ -276,6 +277,63 @@ export async function fetchPayments(
     paymentsResponse,
   );
   return reply.map((body) => body.payments);
+}
+
+const paymentsPageResponse = z.object({
+  payments: z.array(payment.extend({ agentId: z.string() })),
+  nextCursor: z.string().nullable(),
+});
+
+export type PaymentsPage = z.infer<typeof paymentsPageResponse>;
+
+export type PaymentPeriod = 7 | 30 | 90;
+
+export type PaymentScope = { agentId: string | undefined; environment: Environment };
+
+function scopeParams(scope: PaymentScope): URLSearchParams {
+  const params = new URLSearchParams({ environment: scope.environment });
+  if (scope.agentId !== undefined) {
+    params.set("agent", scope.agentId);
+  }
+  return params;
+}
+
+export async function fetchPaymentsPage(
+  scope: PaymentScope,
+  cursor: string | undefined,
+): Promise<Result<PaymentsPage, RelayerError>> {
+  const params = scopeParams(scope);
+  if (cursor !== undefined) {
+    params.set("cursor", cursor);
+  }
+  return call(`/payments?${params.toString()}`, { method: "GET" }, paymentsPageResponse);
+}
+
+const paymentTotalsResponse = z.object({
+  days: z.array(
+    z.object({
+      day: z.string(),
+      totals: z.array(
+        z.object({ token: payment.shape.token, amount: z.string(), count: z.number() }),
+      ),
+    }),
+  ),
+});
+
+export type PaymentTotals = z.infer<typeof paymentTotalsResponse>["days"];
+
+export async function fetchPaymentTotals(
+  scope: PaymentScope,
+  days: PaymentPeriod,
+): Promise<Result<PaymentTotals, RelayerError>> {
+  const params = scopeParams(scope);
+  params.set("days", days.toString());
+  const reply = await call(
+    `/payments/totals?${params.toString()}`,
+    { method: "GET" },
+    paymentTotalsResponse,
+  );
+  return reply.map((body) => body.days);
 }
 
 const token = z.object({

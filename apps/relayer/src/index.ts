@@ -4,6 +4,7 @@ import { agentRoutes } from "./agents/routes.ts";
 import { apiKeyRoutes } from "./api-keys/routes.ts";
 import { ensRoutes } from "./ens/routes.ts";
 import { nameRoutes } from "./names/routes.ts";
+import { paymentRoutes } from "./payments/routes.ts";
 import { sessionRoutes } from "./session/routes.ts";
 
 export { RelayerChain } from "./chains/relayer-chain.ts";
@@ -20,6 +21,8 @@ app.route("/session", sessionRoutes);
 app.route("/agents", agentRoutes);
 
 app.route("/api-keys", apiKeyRoutes);
+
+app.route("/payments", paymentRoutes);
 
 app.route("/ens", ensRoutes);
 

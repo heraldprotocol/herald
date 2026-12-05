@@ -1,23 +1,14 @@
-import { findChain } from "@hrld/core/environments";
-import type { Environment } from "@hrld/core/environments";
 import { agents, payments } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, desc, eq } from "drizzle-orm";
 import { query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
+import { presentPayment } from "../payments/present.ts";
+import type { LoggedPayment } from "../payments/present.ts";
 import type { Provider } from "../session/sessions.ts";
 import { AgentNotFoundError } from "./errors.ts";
 
 const logLength = 100;
-
-export type LoggedPayment = {
-  chain: { chainId: number; name: string; environment: Environment; explorer: string } | null;
-  buyer: string;
-  amount: string;
-  token: { address: string; symbol?: string; decimals?: number };
-  transactionHash: string;
-  settledAt: string;
-};
 
 export async function paymentLog(
   db: Database,
@@ -47,29 +38,6 @@ export async function paymentLog(
           .limit(logLength),
       ),
     );
-    return Result.ok(rows.map(present));
+    return Result.ok(rows.map(presentPayment));
   });
-}
-
-function present(row: typeof payments.$inferSelect): LoggedPayment {
-  const found = findChain({ chainId: row.chainId });
-  const token =
-    found?.chain.token.address.toLowerCase() === row.asset.toLowerCase()
-      ? found.chain.token
-      : { address: row.asset };
-  return {
-    chain: found
-      ? {
-          chainId: found.chain.chainId,
-          name: found.chain.name,
-          environment: found.environment,
-          explorer: found.chain.explorer,
-        }
-      : null,
-    buyer: row.buyer,
-    amount: row.amount,
-    token,
-    transactionHash: row.transactionHash,
-    settledAt: row.settledAt.toISOString(),
-  };
 }

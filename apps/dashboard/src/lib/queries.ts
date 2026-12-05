@@ -1,9 +1,17 @@
 import type { Environment } from "@hrld/core/environments";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { api } from "@/lib/api";
-import type { Agent, Balance, Payment, WithdrawalStatus, WithdrawalView } from "@/lib/relayer";
+import type {
+  Agent,
+  Balance,
+  Payment,
+  PaymentPeriod,
+  PaymentScope,
+  WithdrawalStatus,
+  WithdrawalView,
+} from "@/lib/relayer";
 import { chainById, isTestnetChain } from "@/lib/marks";
 
 const root = getRouteApi("__root__");
@@ -27,6 +35,20 @@ export const keys = {
   agents: ["agents"],
   balances: (agentId: string) => ["balances", agentId],
   payments: (agentId: string) => ["payments", agentId],
+  paymentsPages: ["payments-page"],
+  paymentsPage: (scope: PaymentScope, cursor: string | undefined) => [
+    "payments-page",
+    scope.environment,
+    scope.agentId ?? "all",
+    cursor ?? "first",
+  ],
+  paymentTotals: ["payment-totals"],
+  paymentTotalsFor: (scope: PaymentScope, days: PaymentPeriod) => [
+    "payment-totals",
+    scope.environment,
+    scope.agentId ?? "all",
+    days,
+  ],
   setups: (agentId: string) => ["chain-setups", agentId],
   withdrawals: (agentId: string) => ["withdrawals", agentId],
   apiKeys: ["api-keys"],
@@ -99,6 +121,61 @@ export function usePayments(agents: Array<Agent>): {
     .sort((a, b) => b.settledAt.localeCompare(a.settledAt));
   const error = failed?.data?.isErr() ? failed.data.error.message : undefined;
   return error === undefined ? { payments, loading } : { payments, loading, error };
+}
+
+export type PagedPayments = {
+  payments: Array<AgentPayment>;
+  nextCursor: string | null;
+  loading: boolean;
+  error?: string;
+};
+
+export function usePaymentsPage(
+  agents: Array<Agent>,
+  agentId: string | undefined,
+  cursor: string | undefined,
+): PagedPayments {
+  const scope: PaymentScope = { agentId, environment: useEnvironment() };
+  const query = useQuery({
+    queryKey: keys.paymentsPage(scope, cursor),
+    queryFn: () => api.paymentsPage(scope, cursor),
+    refetchInterval: cursor === undefined ? 20_000 : false,
+    placeholderData: keepPreviousData,
+  });
+  if (query.data === undefined) {
+    return { payments: [], nextCursor: null, loading: true };
+  }
+  return query.data.match({
+    ok: (page) => ({
+      payments: page.payments.flatMap(({ agentId: paidAgentId, ...payment }) => {
+        const agent = agents.find((candidate) => candidate.id === paidAgentId);
+        return agent === undefined ? [] : [{ ...payment, agent }];
+      }),
+      nextCursor: query.isPlaceholderData ? null : page.nextCursor,
+      loading: false,
+    }),
+    err: (error) => ({ payments: [], nextCursor: null, loading: false, error: error.message }),
+  });
+}
+
+export function usePaymentTotals(
+  agentId: string | undefined,
+  days: PaymentPeriod,
+  enabled: boolean,
+) {
+  const scope: PaymentScope = { agentId, environment: useEnvironment() };
+  const query = useQuery({
+    queryKey: keys.paymentTotalsFor(scope, days),
+    queryFn: () => api.paymentTotals(scope, days),
+    refetchInterval: 20_000,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+  return {
+    days: query.data?.isOk() ? query.data.value : [],
+    loading: query.data === undefined,
+    error: query.data?.isErr() ? query.data.error.message : undefined,
+  };
 }
 
 export function ended(status: WithdrawalStatus): boolean {

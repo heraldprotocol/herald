@@ -15,7 +15,9 @@ import {
   fetchApiKeys,
   fetchBalances,
   fetchChainSetups,
+  fetchPaymentTotals,
   fetchPayments,
+  fetchPaymentsPage,
   fetchSession,
   fetchWithdrawals,
   requestSetup,
@@ -23,7 +25,14 @@ import {
   signOut,
   submitSetup,
 } from "@/lib/relayer";
-import type { ChainStatus, RelayerError, WithdrawalPlan, WithdrawalView } from "@/lib/relayer";
+import type {
+  ChainStatus,
+  PaymentPeriod,
+  PaymentScope,
+  RelayerError,
+  WithdrawalPlan,
+  WithdrawalView,
+} from "@/lib/relayer";
 
 export const api = {
   session: () => (fixtureMode ? fixtures.session() : fetchSession()),
@@ -37,6 +46,10 @@ export const api = {
     fixtureMode ? fixtures.balances(agentId) : fetchBalances(agentId),
   payments: (agentId: string) =>
     fixtureMode ? fixtures.payments(agentId) : fetchPayments(agentId),
+  paymentsPage: (scope: PaymentScope, cursor: string | undefined) =>
+    fixtureMode ? fixtures.paymentsPage(scope, cursor) : fetchPaymentsPage(scope, cursor),
+  paymentTotals: (scope: PaymentScope, days: PaymentPeriod) =>
+    fixtureMode ? fixtures.paymentTotals(scope, days) : fetchPaymentTotals(scope, days),
   chainSetups: (agentId: string) =>
     fixtureMode ? fixtures.chainSetups(agentId) : fetchChainSetups(agentId),
   withdrawals: (agentId: string) =>

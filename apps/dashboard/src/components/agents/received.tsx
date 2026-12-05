@@ -5,7 +5,10 @@ import { Panel } from "@/components/layout";
 import { PaymentsChart, dayTotals } from "@/components/payments-chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
-import { formatAgo, formatUsd } from "@/lib/format";
+import { flags } from "@/lib/flags";
+import { formatAgo, formatUsd, units } from "@/lib/format";
+import { usePaymentTotals } from "@/lib/queries";
+import type { PaymentTotals } from "@/lib/relayer";
 
 type Settled = { settledAt: string; amount: string; token: { decimals?: number | undefined } };
 
@@ -21,6 +24,28 @@ export function receivedOf(payments: Array<Settled>, days: number = receivedDays
     days: totals,
     total: totals.reduce((sum, day) => sum + day.total, 0),
     count: totals.reduce((sum, day) => sum + day.count, 0),
+  };
+}
+
+export function receivedFromTotals(totals: PaymentTotals) {
+  const days = totals.map((entry) => {
+    const [year = 1970, month = 1, date = 1] = entry.day.split("-").map(Number);
+    return {
+      day: new Date(year, month - 1, date),
+      total: entry.totals.reduce(
+        (sum, total) =>
+          total.token.decimals === undefined
+            ? sum
+            : sum + units(total.amount, total.token.decimals),
+        0,
+      ),
+      count: entry.totals.reduce((sum, total) => sum + total.count, 0),
+    };
+  });
+  return {
+    days,
+    total: days.reduce((sum, day) => sum + day.total, 0),
+    count: days.reduce((sum, day) => sum + day.count, 0),
   };
 }
 
@@ -49,18 +74,25 @@ export function LastPaymentLine({
 }
 
 export function PaymentsReceived({
+  agentId,
   payments,
-  loading,
-  error,
+  loading: logLoading,
+  error: logError,
   className,
 }: {
+  agentId: string | undefined;
   payments: Array<Settled>;
   loading: boolean;
   error?: string | undefined;
   className?: string;
 }) {
   const [period, setPeriod] = useState<Period>(receivedDays);
-  const { days, total, count } = receivedOf(payments, period);
+  const totals = usePaymentTotals(agentId, period, flags.paymentsHistory);
+  const { days, total, count } = flags.paymentsHistory
+    ? receivedFromTotals(totals.days)
+    : receivedOf(payments, period);
+  const loading = flags.paymentsHistory ? totals.loading : logLoading;
+  const error = flags.paymentsHistory ? totals.error : logError;
   return (
     <Panel className={cn("flex flex-col gap-5 p-6", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

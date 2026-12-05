@@ -61,7 +61,12 @@ function Overview() {
           incomplete={unavailable(flat).length > 0}
           loading={balancesLoading}
         />
-        <PaymentsReceived payments={payments} loading={paymentsLoading} error={logged.error} />
+        <PaymentsReceived
+          agentId={selected?.id}
+          payments={payments}
+          loading={paymentsLoading}
+          error={logged.error}
+        />
       </div>
       <Section id="agents-heading" title="Agents" aside={`${agents.length} of 3`}>
         <div className="grid gap-4 md:grid-cols-3">
