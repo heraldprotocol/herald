@@ -33,7 +33,7 @@ Buyers pay on their own chain, and nothing is swapped per Payment. Funds sit in 
 - Up to 3 Agents per Provider. Agent names are `<label>.xhrld.eth`, 3 to 32 lowercase letters, digits and hyphens, and never change. Agents can't be renamed or deleted.
 - Several named API keys per Provider, each shown once at creation and revoked on its own.
 - Withdrawals: the Provider picks an Agent and an amount of its Balance, then the destination chain, token and recipient. Herald draws from whichever chains hold the Balance. The token is the chain's stablecoin, its native token, or a pasted token address. Per-chain Transfers appear only in the detail of what the wallet signs.
-- Features that the backend doesn't support yet stay visible but disabled with a reason, behind flags: API key management, partial Withdrawal amounts, cross-chain Withdrawals, full Payments history. A dev-only fixture mode turns them all on with fake data.
+- Features that the backend doesn't support yet stay visible but disabled with a reason, behind flags: API key management, cross-chain Withdrawals, full Payments history. A dev-only fixture mode turns them all on with fake data.
 - Mainnet shows an "unaudited contracts, demo amounts only" banner. Uniswap routes show "Powered by Uniswap Labs" and link to Uniswap's terms.
 - Terminology follows the repo's GLOSSARY.md: Provider, Agent, Buyer, Payment, Balance, Payments received, Withdrawal, Transfer, Approval, Environment, Agent name, API key. On screen the Signer is labelled Owner and the Receiving Address is labelled Address. Never "user", "earnings", "wallet" for an Agent's Address, or "sweep".
 

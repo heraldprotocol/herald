@@ -1,6 +1,6 @@
 # The Relayer picks a Withdrawal's sources
 
-A Provider withdraws an amount of an Agent's Balance into one token on one chain. It doesn't say which chains the amount comes from: the Relayer picks them ([#47](https://github.com/heraldprotocol/herald/issues/47)). `POST /agents/:agentId/withdrawals` takes `{ chainId, token, recipient, amount? }`, where `amount` is a decimal string in the stablecoin's units with at most 6 decimals, such as `"2.50"`. Without `amount`, the whole Balance on the chain moves.
+A Provider withdraws an amount of an Agent's Balance into one token on one chain. It doesn't say which chains the amount comes from: the Relayer picks them ([#47](https://github.com/heraldprotocol/herald/issues/47)). `POST /agents/:agentId/withdrawals` takes `{ chainId, token, recipient, amount? }`, where `amount` is a decimal string in the stablecoin's units with at most 6 decimals, such as `"2.50"`. Without `amount`, everything the Agent holds on the chain moves.
 
 The Relayer reads the chain balances, picks the sources, and sets each Transfer's `maxAmount` from the part it takes there. Today a Withdrawal has one Transfer, on the destination chain, so `maxAmount` is the amount and a swap is quoted for it. The Relayer refuses an amount under the $1 minimum per Transfer (`below_minimum`) or above what the chains it can draw from hold (`amount_too_large`), and stores nothing.
 

@@ -835,6 +835,33 @@ describe("withdrawing part of a Balance", () => {
     expect(listed.withdrawals).toEqual([]);
   });
 
+  test("counts no refused amount toward the 10 Withdrawals a day", async () => {
+    const { cookie, agent } = await fundedAgent(5_000_000n);
+    const recipient = newWallet().address;
+    const statuses: Array<number> = [];
+    for (let built = 0; built < 9; built += 1) {
+      statuses.push((await buildWithdrawal(cookie, agent.id, directWithdrawal(recipient))).status);
+    }
+    for (const amount of ["0.50", "6"]) {
+      statuses.push(
+        (await buildWithdrawal(cookie, agent.id, { ...directWithdrawal(recipient), amount }))
+          .status,
+      );
+    }
+
+    const tenth = await buildWithdrawal(cookie, agent.id, {
+      ...directWithdrawal(recipient),
+      amount: "2.50",
+    });
+    const eleventh = await buildWithdrawal(cookie, agent.id, {
+      ...directWithdrawal(recipient),
+      amount: "2.50",
+    });
+
+    expect(statuses).toEqual([...Array(9).fill(201), 422, 422]);
+    expect([tenth.status, eleventh.status]).toEqual([201, 429]);
+  });
+
   test("refuses more than the chain holds when the chain holds under $1", async () => {
     const { cookie, agent } = await fundedAgent(400_000n);
 
@@ -869,7 +896,7 @@ describe("withdrawing part of a Balance", () => {
     expect(listed.withdrawals).toEqual([]);
   });
 
-  test("builds an amount of exactly $1, and the whole Balance as an amount", async () => {
+  test("builds an amount of exactly $1, and an amount of everything the chain holds", async () => {
     const { cookie, agent } = await fundedAgent(2_000_000n);
     const recipient = newWallet().address;
 

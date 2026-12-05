@@ -9,7 +9,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const baseSepolia = chains.testnet.find((chain) => chain.key === "BASE_SEPOLIA");
+function baseSepolia(): Chain {
+  const found = chains.testnet.find((chain) => chain.key === "BASE_SEPOLIA");
+  if (found === undefined) {
+    throw new Error("No Base Sepolia");
+  }
+  return found;
+}
 
 const recipient = "0x2222222222222222222222222222222222222222";
 
@@ -25,7 +31,7 @@ function balanceOn(chain: Chain, amount: bigint): Balance {
 
 type Sent = { path: string; method: string | undefined; body: unknown };
 
-async function sentBody(chain: Chain, amount: string | undefined): Promise<Array<Sent>> {
+async function sentRequests(chain: Chain, amount: string | undefined): Promise<Array<Sent>> {
   const bodies: Array<Sent> = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     bodies.push({
@@ -34,8 +40,8 @@ async function sentBody(chain: Chain, amount: string | undefined): Promise<Array
       body: JSON.parse(String(init?.body)),
     });
     return Response.json(
-      { error: { code: "below_minimum", message: "Refused for the test." } },
-      { status: 422 },
+      { error: { code: "unavailable", message: "Not built in this test." } },
+      { status: 503 },
     );
   });
   const funding = fundingOf({
@@ -60,17 +66,15 @@ async function sentBody(chain: Chain, amount: string | undefined): Promise<Array
 
 describe("building a Withdrawal from the Withdraw page", () => {
   it("sends the amount the Provider typed with the build route's body", async () => {
-    if (baseSepolia === undefined) {
-      throw new Error("No Base Sepolia");
-    }
+    const chain = baseSepolia();
 
-    expect(await sentBody(baseSepolia, "2.50")).toEqual([
+    expect(await sentRequests(chain, "2.50")).toEqual([
       {
         path: "/api/agents/agent_test/withdrawals",
         method: "POST",
         body: {
-          chainId: baseSepolia.chainId,
-          token: baseSepolia.token.address,
+          chainId: chain.chainId,
+          token: chain.token.address,
           recipient,
           amount: "2.5",
         },
@@ -78,16 +82,14 @@ describe("building a Withdrawal from the Withdraw page", () => {
     ]);
   });
 
-  it("sends no amount for Max, so the whole Balance on the chain moves", async () => {
-    if (baseSepolia === undefined) {
-      throw new Error("No Base Sepolia");
-    }
+  it("sends no amount for Max, so everything the Agent holds on the chain moves", async () => {
+    const chain = baseSepolia();
 
-    expect(await sentBody(baseSepolia, undefined)).toEqual([
+    expect(await sentRequests(chain, undefined)).toEqual([
       {
         path: "/api/agents/agent_test/withdrawals",
         method: "POST",
-        body: { chainId: baseSepolia.chainId, token: baseSepolia.token.address, recipient },
+        body: { chainId: chain.chainId, token: chain.token.address, recipient },
       },
     ]);
   });

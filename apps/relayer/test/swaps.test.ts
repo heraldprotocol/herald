@@ -243,6 +243,19 @@ describe("swapping part of a Balance", () => {
     expect(chain.nativeBalanceOf(recipient)).toBe(1_578_756_625_359_412n);
     expect(chain.balanceOf(agent.receivingAddress)).toBe(2_500_000n);
   });
+
+  test.each([
+    ["5.01", "amount_too_large"],
+    ["0.99", "below_minimum"],
+  ])("refuses to swap %s of 5 USDC with %s, before quoting", async (amount, code) => {
+    const { cookie, agent, api } = await fundedAgent(5_000_000n);
+
+    const response = await buildSwap(cookie, agent.id, newWallet().address, eth, amount);
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: { code } });
+    expect(api.quotes).toEqual([]);
+  });
 });
 
 describe("running a swap", () => {
