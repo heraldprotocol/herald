@@ -367,7 +367,7 @@ export async function fetchWithdrawals(
 
 export async function buildWithdrawal(
   agentId: string,
-  request: { chainId: number; token: Address; recipient: Address },
+  request: { chainId: number; token: Address; recipient: Address; amount?: string | undefined },
 ): Promise<Result<WithdrawalView, RelayerError>> {
   const reply = await call(
     `/agents/${encodeURIComponent(agentId)}/withdrawals`,
@@ -438,6 +438,7 @@ export async function revokeApiKey(id: string): Promise<Result<ApiKey, RelayerEr
 }
 
 export type WithdrawalPlan = {
+  amount: string | undefined;
   sources: Array<{ chainId: number; amount: bigint | undefined }>;
   destination: { chainId: number; token: Address };
   recipient: Address;
@@ -447,34 +448,10 @@ export async function buildPlannedWithdrawal(
   agentId: string,
   plan: WithdrawalPlan,
 ): Promise<Result<WithdrawalView, RelayerError>> {
-  const [only] = plan.sources;
-  if (
-    plan.sources.length === 1 &&
-    only !== undefined &&
-    only.chainId === plan.destination.chainId &&
-    only.amount === undefined
-  ) {
-    return buildWithdrawal(agentId, {
-      chainId: only.chainId,
-      token: plan.destination.token,
-      recipient: plan.recipient,
-    });
-  }
-  const reply = await call(
-    `/agents/${encodeURIComponent(agentId)}/withdrawals`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        sources: plan.sources.map((source) => ({
-          chainId: source.chainId,
-          amount: source.amount?.toString(),
-        })),
-        destination: plan.destination,
-        recipient: plan.recipient,
-      }),
-    },
-    withdrawalResponse,
-  );
-  return reply.map((body) => body.withdrawal);
+  return buildWithdrawal(agentId, {
+    chainId: plan.destination.chainId,
+    token: plan.destination.token,
+    recipient: plan.recipient,
+    amount: plan.amount,
+  });
 }

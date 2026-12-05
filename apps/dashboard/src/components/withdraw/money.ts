@@ -1,6 +1,6 @@
 import { formatUsd } from "@/lib/format";
 
-const scale = 18;
+export const scale = 18;
 
 export const oneDollar = 10n ** 18n;
 
