@@ -101,6 +101,7 @@ function AgentDetail({ agent }: { agent: Agent }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <AgentCheque agent={agent} balances={balances} loading={entry?.loading ?? true} />
         <PaymentsReceived
+          agentId={agent.id}
           payments={logged.payments}
           loading={logged.loading}
           error={logged.error}

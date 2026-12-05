@@ -11,6 +11,9 @@ import type {
   ChainSetup,
   NameCheck,
   Payment,
+  PaymentScope,
+  PaymentTotals,
+  PaymentsPage,
   Provider,
   RelayerError,
   WithdrawalPlan,
@@ -109,6 +112,57 @@ function makePayments(agentId: string): Array<Payment> {
     });
   }
   return list.sort((a, b) => b.settledAt.localeCompare(a.settledAt));
+}
+
+const pageSize = 25;
+
+const dayMs = 86_400_000;
+
+function scopedPayments(scope: PaymentScope): PaymentsPage["payments"] {
+  return agents
+    .filter((agent) => scope.agentId === undefined || agent.id === scope.agentId)
+    .flatMap((agent) =>
+      makePayments(agent.id).map((payment) => ({ ...payment, agentId: agent.id })),
+    )
+    .toSorted((a, b) => b.settledAt.localeCompare(a.settledAt));
+}
+
+function pageOf(scope: PaymentScope, cursor: string | undefined): PaymentsPage {
+  const list = scopedPayments(scope);
+  const start = cursor === undefined ? 0 : Number(cursor);
+  const end = start + pageSize;
+  return {
+    payments: list.slice(start, end),
+    nextCursor: end < list.length ? end.toString() : null,
+  };
+}
+
+function totalsOf(scope: PaymentScope, days: number): PaymentTotals {
+  const now = new Date();
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + dayMs;
+  const start = end - days * dayMs;
+  const buckets = Array.from({ length: days }, (_, index) => ({
+    day: new Date(start + index * dayMs).toISOString().slice(0, 10),
+    totals: new Map<string, PaymentTotals[number]["totals"][number]>(),
+  }));
+  for (const payment of scopedPayments(scope)) {
+    const bucket = buckets[Math.floor((Date.parse(payment.settledAt) - start) / dayMs)];
+    if (bucket === undefined) {
+      continue;
+    }
+    const key = payment.token.address.toLowerCase();
+    const total = bucket.totals.get(key);
+    bucket.totals.set(key, {
+      token: payment.token,
+      amount: (BigInt(total?.amount ?? "0") + BigInt(payment.amount)).toString(),
+      count: (total?.count ?? 0) + 1,
+    });
+  }
+  return buckets.map((bucket) => ({ day: bucket.day, totals: [...bucket.totals.values()] }));
+}
+
+function ownsScope(scope: PaymentScope): boolean {
+  return scope.agentId === undefined || agents.some((agent) => agent.id === scope.agentId);
 }
 
 const setups = new Map<string, Map<number, ChainSetup["status"]>>();
@@ -356,6 +410,14 @@ export const fixtures = {
   },
   balances: (agentId: string) => ok(balancesFor(agentId)),
   payments: (agentId: string) => ok(makePayments(agentId)),
+  paymentsPage: (scope: PaymentScope, cursor: string | undefined) =>
+    ownsScope(scope)
+      ? ok(pageOf(scope, cursor))
+      : refused("agent_not_found", "You have no Agent with this ID.", 404),
+  paymentTotals: (scope: PaymentScope, days: number) =>
+    ownsScope(scope)
+      ? ok(totalsOf(scope, days))
+      : refused("agent_not_found", "You have no Agent with this ID.", 404),
   chainSetups: (agentId: string): Promise<Result<Array<ChainSetup>, RelayerError>> =>
     ok(
       activeChains().map((chain) => ({
