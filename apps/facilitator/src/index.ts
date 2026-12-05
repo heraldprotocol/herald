@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { paymentRoutes } from "./routes.ts";
 
 export { GasKey } from "./gas-key.ts";
+export { UnrecordedPayments } from "./unrecorded-payments.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 

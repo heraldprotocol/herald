@@ -26,6 +26,7 @@ export default defineConfig({
     },
     exports: {
       GasKey: exports.durableObject({ storage: "sqlite" }),
+      UnrecordedPayments: exports.durableObject({ storage: "sqlite" }),
     },
   },
 });
