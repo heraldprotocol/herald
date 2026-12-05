@@ -40,6 +40,8 @@ const droppedAfterMs = 60_000;
 
 type SentRecord = { nonce: number; hash: Hex; raw: Hex; sentAt: number; rebroadcast: boolean };
 
+type UnrecordedGap = { nonce: number; seenAt: number };
+
 function nonceKey(relayer: Address): string {
   return `nonce:${relayer}`;
 }
@@ -50,6 +52,10 @@ function sentPrefix(relayer: Address): string {
 
 function sentKey(relayer: Address, nonce: number): string {
   return `${sentPrefix(relayer)}${nonce}`;
+}
+
+function gapKey(relayer: Address): string {
+  return `gap:${relayer}`;
 }
 
 export class RelayerChain extends DurableObject<Env> {
@@ -79,11 +85,11 @@ export class RelayerChain extends DurableObject<Env> {
     return Result.tryPromise({
       try: async () => {
         const outstanding = await this.#recoverDropped(client, account.address);
-        const stored = (await this.ctx.storage.get<number>(nonceKey(account.address))) ?? 0;
         const pending = await client.getTransactionCount({
           address: account.address,
           blockTag: "pending",
         });
+        const stored = await this.#closeUnrecordedGap(account.address, pending, outstanding);
         let nonce = Math.max(stored, pending);
         while (outstanding.has(nonce)) {
           nonce += 1;
@@ -148,6 +154,33 @@ export class RelayerChain extends DurableObject<Env> {
       });
     }
     return outstanding;
+  }
+
+  async #closeUnrecordedGap(
+    relayer: Address,
+    pending: number,
+    outstanding: Set<number>,
+  ): Promise<number> {
+    const stored = (await this.ctx.storage.get<number>(nonceKey(relayer))) ?? 0;
+    const gap = await this.ctx.storage.get<UnrecordedGap>(gapKey(relayer));
+    if (stored <= pending || outstanding.has(pending)) {
+      if (gap) {
+        await this.ctx.storage.delete(gapKey(relayer));
+      }
+      return stored;
+    }
+    if (gap?.nonce !== pending) {
+      await this.ctx.storage.put(gapKey(relayer), { nonce: pending, seenAt: Date.now() });
+      return stored;
+    }
+    if (Date.now() - gap.seenAt < droppedAfterMs) {
+      return stored;
+    }
+    await this.ctx.storage.transaction(async (storage) => {
+      await storage.delete(gapKey(relayer));
+      await storage.put(nonceKey(relayer), pending);
+    });
+    return pending;
   }
 }
 

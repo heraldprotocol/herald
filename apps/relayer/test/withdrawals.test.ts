@@ -1,10 +1,10 @@
 import { withdrawalJson, withdrawalTypedData } from "@hrld/core/withdrawals";
 import type { WithdrawalJson } from "@hrld/core/withdrawals";
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import { fakeChains, operator } from "./fake-chain.ts";
+import { fakeChains, operator, relayer } from "./fake-chain.ts";
 import type { FakeChain } from "./fake-chain.ts";
 import {
   approveWithdrawal,
@@ -749,6 +749,37 @@ describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", 
     expect(minedRuns(chain)).toEqual([
       { nonce: 0, account: first.agent.receivingAddress, succeeded: true },
       { nonce: 1, account: second.agent.receivingAddress, succeeded: true },
+    ]);
+  });
+
+  test("fills a gap it has no record of, such as one left from before records were kept", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chain, first, second } = await agentsOnOneChain();
+    await runInDurableObject(
+      env.RELAYER_CHAIN.getByName(String(baseSepolia)),
+      async (_instance, state) => {
+        await state.storage.put(`nonce:${relayer}`, chain.firstRelayerNonce + 1);
+      },
+    );
+    const stuck = await approvedWithdrawal(first);
+    await runUntil(
+      first.cookie,
+      first.agent.id,
+      stuck.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+    expect(minedRuns(chain)).toEqual([]);
+
+    vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
+    const next = await approvedWithdrawal(second);
+
+    await runUntil(second.cookie, second.agent.id, next.id, (seen) => seen.status === "completed");
+    await runUntil(first.cookie, first.agent.id, stuck.id, (seen) => seen.status === "completed");
+    expect(chain.rejectedNonces).toEqual([]);
+    expect(minedRuns(chain)).toEqual([
+      { nonce: 0, account: second.agent.receivingAddress, succeeded: true },
+      { nonce: 1, account: first.agent.receivingAddress, succeeded: true },
     ]);
   });
 });
