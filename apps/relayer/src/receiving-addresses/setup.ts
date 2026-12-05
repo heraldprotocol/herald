@@ -68,7 +68,7 @@ export type SetupError =
 
 type OwnedAgent = { signer: Address; agentNumber: number; account: Address };
 
-type Target = { agent: OwnedAgent; chain: EnabledChain; client: PublicClient };
+export type Target = { agent: OwnedAgent; chain: EnabledChain; client: PublicClient };
 
 type SetupSend = typeof setupSends.$inferSelect;
 

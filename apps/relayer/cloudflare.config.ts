@@ -41,6 +41,10 @@ export default defineConfig({
         namespace: "1003",
         simple: { limit: 10, period: 60 },
       }),
+      WITHDRAWAL_QUOTE_SIGNER_LIMITER: bindings.rateLimit({
+        namespace: "1004",
+        simple: { limit: 30, period: 60 },
+      }),
       ENS_GATEWAY_SIGNER_KEY: bindings.secret(),
       RELAYER_KEY: bindings.secret(),
       UNISWAP_API_KEY: bindings.secret(),

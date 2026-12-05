@@ -20,13 +20,14 @@ import { query } from "../database.ts";
 import type { EnabledChain } from "../chains/clients.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import { readLimits } from "../limits.ts";
+import type { Limits } from "../limits.ts";
 import type {
   AgentNotFoundError,
   ChainNotFoundError,
   ChainUnavailableError,
 } from "../receiving-addresses/errors.ts";
 import { ownedAgent, readAccount, resolveTarget } from "../receiving-addresses/setup.ts";
-import type { SetupDeps } from "../receiving-addresses/setup.ts";
+import type { SetupDeps, Target } from "../receiving-addresses/setup.ts";
 import type { Provider } from "../session/sessions.ts";
 import { readBalance } from "./balances.ts";
 import { quoteSwap, readToken } from "./swaps.ts";
@@ -38,6 +39,8 @@ import {
   AlreadyApprovedError,
   AmountTooLargeError,
   NotSetUpError,
+  QuoteRateLimitedError,
+  QuoteRateLimiterUnavailableError,
   SwapUnavailableError,
   TransferBelowMinimumError,
   WithdrawalExpiredError,
@@ -116,12 +119,167 @@ type TransferTerms = {
   quotedOutput: bigint | null;
 };
 
+export type QuoteView = {
+  destination: { chainId: number; token: Token };
+  transfers: Array<{
+    index: number;
+    chainId: number;
+    kind: TransferKindName;
+    token: Token;
+    maxAmount: string;
+    quotedOutput: string | null;
+    minimumOutput: string | null;
+  }>;
+};
+
+type PlanError = Exclude<BuildError, NotSetUpError | WithdrawalLimitReachedError>;
+
+export type QuoteError = PlanError | QuoteRateLimitedError | QuoteRateLimiterUnavailableError;
+
+type WithdrawalRequest = { chainId: number; token: Address; recipient: Address; amount?: string };
+
+type SameChainPlan = {
+  target: Target;
+  amount: bigint;
+  recipient: Address;
+  terms: TransferTerms;
+  limits: Limits;
+};
+
+export async function quoteSameChainWithdrawal(
+  deps: SetupDeps,
+  provider: Provider,
+  agentId: string,
+  request: WithdrawalRequest,
+): Promise<Result<QuoteView, QuoteError>> {
+  return Result.gen(async function* () {
+    yield* Result.await(withinQuoteBurstLimit(deps.env, provider));
+    const { target, amount, terms } = yield* Result.await(
+      planSameChain(deps, provider, agentId, request, async () => Result.ok(undefined)),
+    );
+    const { chain } = target;
+    return Result.ok({
+      destination: { chainId: chain.chainId, token: terms.destination },
+      transfers: [
+        {
+          index: 0,
+          chainId: chain.chainId,
+          kind: transferKindName(terms.kind),
+          token: chain.token,
+          maxAmount: amount.toString(),
+          quotedOutput: terms.quotedOutput?.toString() ?? null,
+          minimumOutput:
+            terms.kind === TransferKind.SWAP
+              ? minimumOutputOf(amount, terms.minPrice, chain.token.decimals)
+              : null,
+        },
+      ],
+    });
+  });
+}
+
+async function withinQuoteBurstLimit(
+  env: Env,
+  provider: Provider,
+): Promise<Result<void, QuoteRateLimitedError | QuoteRateLimiterUnavailableError>> {
+  const outcome = await Result.tryPromise({
+    try: () => env.WITHDRAWAL_QUOTE_SIGNER_LIMITER.limit({ key: provider.signer }),
+    catch: (cause) => new QuoteRateLimiterUnavailableError({ cause }),
+  });
+  return outcome.andThen(({ success }) =>
+    success ? Result.ok(undefined) : Result.err(new QuoteRateLimitedError()),
+  );
+}
+
 export async function buildSameChainWithdrawal(
   deps: SetupDeps,
   provider: Provider,
   agentId: string,
-  request: { chainId: number; token: Address; recipient: Address; amount?: string },
+  request: WithdrawalRequest,
 ): Promise<Result<WithdrawalView, BuildError>> {
+  return Result.gen(async function* () {
+    const { target, amount, recipient, terms, limits } = yield* Result.await(
+      planSameChain(deps, provider, agentId, request, (target) => setUpOn(deps.env, target)),
+    );
+    const { chain, agent } = target;
+    const id = crypto.randomUUID();
+    const now = deps.now();
+    const withdrawal = buildWithdrawal({
+      account: agent.account,
+      nonce: BigInt(`0x${id.replaceAll("-", "")}`),
+      builtAt: now,
+      destinationChainId: BigInt(chain.chainId),
+      destinationToken: terms.destination.address,
+      recipient,
+      transfers: [
+        {
+          chainId: BigInt(chain.chainId),
+          kind: terms.kind,
+          token: chain.token.address,
+          maxAmount: amount,
+          minPrice: terms.minPrice,
+        },
+      ],
+    });
+    const operator = getAddress(deps.env.OPERATOR_ADDRESS);
+    yield* Result.await(
+      storeWithdrawal(deps.db, {
+        id,
+        agentId,
+        operator,
+        withdrawal,
+        destination: terms.destination,
+        quotedOutput: terms.quotedOutput,
+        now,
+        limit: limits.withdrawals_per_agent_per_day,
+      }),
+    );
+    await wakeRun(deps.env, id, Number(withdrawal.deadline) * 1000);
+    const row: WithdrawalRow = {
+      id,
+      agentId,
+      status: "awaiting_approval",
+      operator,
+      account: withdrawal.account,
+      nonce: withdrawal.nonce.toString(),
+      deadline: Number(withdrawal.deadline),
+      destinationChainId: Number(withdrawal.destinationChainId),
+      destinationToken: withdrawal.destinationToken,
+      destinationSymbol: terms.destination.symbol,
+      destinationDecimals: terms.destination.decimals,
+      recipient: withdrawal.recipient,
+      signature: null,
+      createdAt: now,
+      approvedAt: null,
+      endedAt: null,
+    };
+    const transferRows = withdrawal.transfers.map((transfer, index): TransferRow => ({
+      withdrawalId: id,
+      index,
+      chainId: Number(transfer.chainId),
+      kind: transfer.kind,
+      token: transfer.token,
+      maxAmount: transfer.maxAmount.toString(),
+      minPrice: transfer.minPrice.toString(),
+      quotedOutput: terms.quotedOutput?.toString() ?? null,
+      status: "pending",
+      attempts: 0,
+      transactionHash: null,
+      submittedAt: null,
+      amount: null,
+      lastError: null,
+    }));
+    return Result.ok(present(row, transferRows, now));
+  });
+}
+
+async function planSameChain<E>(
+  deps: SetupDeps,
+  provider: Provider,
+  agentId: string,
+  request: WithdrawalRequest,
+  checkSetUp: (target: Target) => Promise<Result<void, E>>,
+): Promise<Result<SameChainPlan, PlanError | E>> {
   return Result.gen(async function* () {
     const target = yield* Result.await(
       resolveTarget(deps, provider, agentId, String(request.chainId)),
@@ -133,10 +291,7 @@ export async function buildSameChainWithdrawal(
         new SwapUnavailableError({ chainName: chain.name, stablecoin: chain.token.symbol }),
       );
     }
-    const state = yield* Result.await(readAccount(deps.env, target));
-    if (state.status !== "set_up") {
-      return Result.err(new NotSetUpError({ chainName: chain.name }));
-    }
+    yield* Result.await(checkSetUp(target));
     const limits = yield* Result.await(readLimits(deps.db));
     const balance = yield* Result.await(readBalance(client, chain, agent.account));
     const units = (value: bigint) =>
@@ -165,7 +320,7 @@ export async function buildSameChainWithdrawal(
       );
     }
     const recipient = getAddress(request.recipient);
-    const plan: TransferTerms = swapping
+    const terms: TransferTerms = swapping
       ? yield* Result.await(
           swapTerms(deps.env, chain, client, {
             account: agent.account,
@@ -175,75 +330,20 @@ export async function buildSameChainWithdrawal(
           }),
         )
       : { kind: TransferKind.TRANSFER, destination: chain.token, minPrice: 0n, quotedOutput: null };
-    const id = crypto.randomUUID();
-    const now = deps.now();
-    const withdrawal = buildWithdrawal({
-      account: agent.account,
-      nonce: BigInt(`0x${id.replaceAll("-", "")}`),
-      builtAt: now,
-      destinationChainId: BigInt(chain.chainId),
-      destinationToken: plan.destination.address,
-      recipient,
-      transfers: [
-        {
-          chainId: BigInt(chain.chainId),
-          kind: plan.kind,
-          token: chain.token.address,
-          maxAmount: amount,
-          minPrice: plan.minPrice,
-        },
-      ],
-    });
-    const operator = getAddress(deps.env.OPERATOR_ADDRESS);
-    yield* Result.await(
-      storeWithdrawal(deps.db, {
-        id,
-        agentId,
-        operator,
-        withdrawal,
-        destination: plan.destination,
-        quotedOutput: plan.quotedOutput,
-        now,
-        limit: limits.withdrawals_per_agent_per_day,
-      }),
-    );
-    await wakeRun(deps.env, id, Number(withdrawal.deadline) * 1000);
-    const row: WithdrawalRow = {
-      id,
-      agentId,
-      status: "awaiting_approval",
-      operator,
-      account: withdrawal.account,
-      nonce: withdrawal.nonce.toString(),
-      deadline: Number(withdrawal.deadline),
-      destinationChainId: Number(withdrawal.destinationChainId),
-      destinationToken: withdrawal.destinationToken,
-      destinationSymbol: plan.destination.symbol,
-      destinationDecimals: plan.destination.decimals,
-      recipient: withdrawal.recipient,
-      signature: null,
-      createdAt: now,
-      approvedAt: null,
-      endedAt: null,
-    };
-    const transferRows = withdrawal.transfers.map((transfer, index): TransferRow => ({
-      withdrawalId: id,
-      index,
-      chainId: Number(transfer.chainId),
-      kind: transfer.kind,
-      token: transfer.token,
-      maxAmount: transfer.maxAmount.toString(),
-      minPrice: transfer.minPrice.toString(),
-      quotedOutput: plan.quotedOutput?.toString() ?? null,
-      status: "pending",
-      attempts: 0,
-      transactionHash: null,
-      submittedAt: null,
-      amount: null,
-      lastError: null,
-    }));
-    return Result.ok(present(row, transferRows, now));
+    return Result.ok({ target, amount, recipient, terms, limits });
   });
+}
+
+async function setUpOn(
+  env: Env,
+  target: Target,
+): Promise<Result<void, NotSetUpError | ChainUnavailableError>> {
+  const state = await readAccount(env, target);
+  return state.andThen(({ status }) =>
+    status === "set_up"
+      ? Result.ok(undefined)
+      : Result.err(new NotSetUpError({ chainName: target.chain.name })),
+  );
 }
 
 async function swapTerms(
@@ -575,11 +675,7 @@ function presentTransfer(transfer: TransferRow): TransferView {
     maxAmount: transfer.maxAmount,
     quotedOutput: transfer.quotedOutput,
     minimumOutput: swap
-      ? swapMinimumOutput({
-          amountIn: BigInt(transfer.maxAmount),
-          minPrice: BigInt(transfer.minPrice),
-          decimalsIn: token.decimals,
-        }).toString()
+      ? minimumOutputOf(BigInt(transfer.maxAmount), BigInt(transfer.minPrice), token.decimals)
       : null,
     status: transfer.status,
     attempts: transfer.attempts,
@@ -587,4 +683,8 @@ function presentTransfer(transfer: TransferRow): TransferView {
     transactionHash: transfer.transactionHash,
     error: transfer.lastError,
   };
+}
+
+function minimumOutputOf(amountIn: bigint, minPrice: bigint, decimalsIn: number): string {
+  return swapMinimumOutput({ amountIn, minPrice, decimalsIn }).toString();
 }

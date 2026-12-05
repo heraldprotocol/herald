@@ -1,6 +1,6 @@
 import { formatToken, shorten } from "@/lib/format";
 import { chainById } from "@/lib/marks";
-import type { WithdrawalView } from "@/lib/relayer";
+import type { WithdrawalQuote, WithdrawalView } from "@/lib/relayer";
 
 export type Transfer = WithdrawalView["transfers"][number];
 
@@ -17,13 +17,17 @@ export function hasSwap(withdrawal: WithdrawalView): boolean {
   return withdrawal.transfers.some((transfer) => transfer.kind === "SWAP");
 }
 
-export function outputOf(withdrawal: WithdrawalView): bigint {
+export function outputOf(withdrawal: WithdrawalView | WithdrawalQuote): bigint {
   return withdrawal.transfers.reduce((sum, transfer) => {
     if (transfer.kind === "SWAP") {
       return sum + BigInt(transfer.quotedOutput ?? transfer.minimumOutput ?? "0");
     }
-    return sum + BigInt(transfer.amount ?? transfer.maxAmount);
+    return sum + BigInt(("amount" in transfer ? transfer.amount : null) ?? transfer.maxAmount);
   }, 0n);
+}
+
+export function estimateText(quote: WithdrawalQuote): string {
+  return `≈ ${amountText(outputOf(quote), quote.destination.token)}`;
 }
 
 export function minimumOf(withdrawal: WithdrawalView): bigint {

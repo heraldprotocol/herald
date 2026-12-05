@@ -27,6 +27,7 @@ export type SummaryFace =
       destination: Chain | undefined;
       token: TokenMark | undefined;
       recipient: string | undefined;
+      estimate: string | undefined;
     }
   | { mode: "built"; withdrawal: WithdrawalView; approved: boolean };
 
@@ -51,7 +52,9 @@ export function WithdrawalSummary({ face }: { face: SummaryFace }) {
   const swap = built ? hasSwap(built) : false;
   const quote = built
     ? `${swap ? "≈ " : ""}${amountText(outputOf(built), built.destination.token)}`
-    : undefined;
+    : face.mode === "draft"
+      ? face.estimate
+      : undefined;
 
   return (
     <Panel aria-label="Withdrawal summary" className="flex flex-col gap-5 p-6 sm:p-7">

@@ -184,3 +184,28 @@ export class WithdrawalRunUnavailableError extends TaggedError("WithdrawalRunUna
     });
   }
 }
+
+export class QuoteRateLimitedError extends TaggedError("QuoteRateLimitedError")<{
+  message: string;
+}> {
+  constructor() {
+    super({
+      message:
+        "Too many Withdrawal quotes from this Signer in the last minute. Nothing was quoted. Wait a minute and retry.",
+    });
+  }
+}
+
+export class QuoteRateLimiterUnavailableError extends TaggedError(
+  "QuoteRateLimiterUnavailableError",
+)<{
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { cause: unknown }) {
+    super({
+      ...args,
+      message: "The Rate Limiting binding failed, so nothing was quoted. Retry shortly.",
+    });
+  }
+}

@@ -15,8 +15,9 @@ import {
   buildSameChainWithdrawal,
   listWithdrawals,
   loadWithdrawal,
+  quoteSameChainWithdrawal,
 } from "./withdrawals.ts";
-import type { ApproveError, BuildError } from "./withdrawals.ts";
+import type { ApproveError, BuildError, QuoteError } from "./withdrawals.ts";
 
 const address = z
   .string()
@@ -44,7 +45,9 @@ type Failure = { status: ContentfulStatusCode; code: string; message: string };
 
 const unavailable = "The Relayer is unavailable right now. Retry shortly.";
 
-function present(error: BuildError | ApproveError): Failure {
+type WithdrawalError = BuildError | QuoteError | ApproveError;
+
+function present(error: WithdrawalError): Failure {
   return matchError(error, {
     AgentNotFoundError: (e): Failure => ({
       status: 404,
@@ -124,17 +127,31 @@ function present(error: BuildError | ApproveError): Failure {
       code: "wrong_signer",
       message: e.message,
     }),
+    QuoteRateLimitedError: (e): Failure => ({
+      status: 429,
+      code: "rate_limited",
+      message: e.message,
+    }),
+    QuoteRateLimiterUnavailableError: (): Failure => ({
+      status: 503,
+      code: "unavailable",
+      message: unavailable,
+    }),
     DatabaseError: (): Failure => ({ status: 503, code: "unavailable", message: unavailable }),
   });
 }
 
-function fail(c: Context, error: BuildError | ApproveError) {
+function fail(c: Context, error: WithdrawalError) {
   if (
     error._tag === "DatabaseError" ||
     error._tag === "ChainUnavailableError" ||
-    error._tag === "TradingApiError"
+    error._tag === "TradingApiError" ||
+    error._tag === "QuoteRateLimiterUnavailableError"
   ) {
     console.error(error.message, error.cause);
+  }
+  if (error._tag === "QuoteRateLimitedError") {
+    c.header("retry-after", "60");
   }
   const { status, code, message } = present(error);
   return c.json({ error: { code, message } }, status);
@@ -183,6 +200,25 @@ export const withdrawalRoutes = new Hono<{
         return fail(c, built.error);
       }
       return c.json({ withdrawal: built.value }, 201);
+    },
+  )
+  .post(
+    "/:agentId/withdrawals/quote",
+    validator("json", (value, c) => {
+      const parsed = buildBody.safeParse(value);
+      return parsed.success ? parsed.data : invalid(c, parsed.error);
+    }),
+    async (c) => {
+      const quoted = await quoteSameChainWithdrawal(
+        deps(c.env),
+        c.var.provider,
+        c.req.param("agentId"),
+        c.req.valid("json"),
+      );
+      if (quoted.isErr()) {
+        return fail(c, quoted.error);
+      }
+      return c.json({ quote: quoted.value }, 200);
     },
   )
   .get("/:agentId/withdrawals/:withdrawalId", async (c) => {
