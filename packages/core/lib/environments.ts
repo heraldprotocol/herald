@@ -1,4 +1,4 @@
-import { parseGwei, toCoinType } from "viem";
+import { parseGwei, toCoinType, zeroAddress } from "viem";
 import type { Address } from "viem";
 
 export type Environment = "mainnet" | "testnet";
@@ -15,6 +15,8 @@ export type Chain = {
   coinType: bigint;
   token: Token;
   explorer: string;
+  native: Token;
+  universalRouter: Address | undefined;
   minBaseFeePerGas: bigint;
   deployGas: bigint;
 };
@@ -23,6 +25,10 @@ const eip7825Cap = 16_777_216n;
 
 const usdc = (address: Address): Token => ({ address, symbol: "USDC", decimals: 6 });
 
+const native = (symbol: string): Token => ({ address: zeroAddress, symbol, decimals: 18 });
+
+const eth = native("ETH");
+
 function chain(
   name: string,
   key: string,
@@ -30,9 +36,16 @@ function chain(
   token: Token,
   explorer: string,
   {
+    nativeToken = eth,
+    universalRouter,
     minBaseFeePerGas = 0n,
     deployGas = eip7825Cap,
-  }: { minBaseFeePerGas?: bigint; deployGas?: bigint } = {},
+  }: {
+    nativeToken?: Token;
+    universalRouter?: Address;
+    minBaseFeePerGas?: bigint;
+    deployGas?: bigint;
+  } = {},
 ): Chain {
   return {
     name,
@@ -42,6 +55,8 @@ function chain(
     coinType: toCoinType(chainId),
     token,
     explorer,
+    native: nativeToken,
+    universalRouter,
     minBaseFeePerGas,
     deployGas,
   };
@@ -57,6 +72,7 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       8453,
       usdc("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
       "https://basescan.org",
+      { universalRouter: "0xd6145b2D3F379919E8CdEda7B97e37c4b2Ca9c40" },
     ),
     chain(
       "Arbitrum One",
@@ -64,7 +80,7 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       42_161,
       usdc("0xaf88d065e77c8cC2239327C5EDb3A432268e5831"),
       "https://arbiscan.io",
-      { deployGas: 25_000_000n },
+      { universalRouter: "0x2d01411773c8C24805306E89A41F7855C3c4Fe65", deployGas: 25_000_000n },
     ),
     chain(
       "Arc",
@@ -72,7 +88,11 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       5042,
       usdc("0x3600000000000000000000000000000000000000"),
       "https://explorer.arc.io",
-      { minBaseFeePerGas: arcMinBaseFee },
+      {
+        nativeToken: native("USDC"),
+        universalRouter: "0x8702463e73f74d0b6765aBceb314Ef07aCb92650",
+        minBaseFeePerGas: arcMinBaseFee,
+      },
     ),
     chain(
       "Robinhood",
@@ -80,7 +100,7 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       4663,
       { address: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168", symbol: "USDG", decimals: 6 },
       "https://robinhoodchain.blockscout.com",
-      { deployGas: 30_000_000n },
+      { universalRouter: "0x204FAca1764B154221e35c0d20aBb3c525710498", deployGas: 30_000_000n },
     ),
     chain(
       "Monad",
@@ -88,6 +108,10 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       143,
       usdc("0x754704Bc059F8C67012fEd69BC8A327a5aafb603"),
       "https://monadscan.com",
+      {
+        nativeToken: native("MON"),
+        universalRouter: "0xa6CE4F10d83dBdDAc17E68e1837ca9cE6a1b596e",
+      },
     ),
   ],
   testnet: [
@@ -97,6 +121,7 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       84_532,
       usdc("0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
       "https://sepolia.basescan.org",
+      { universalRouter: "0x8702463e73f74d0b6765aBceb314Ef07aCb92650" },
     ),
     chain(
       "Arbitrum Sepolia",
@@ -112,7 +137,7 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       5_042_002,
       usdc("0x3600000000000000000000000000000000000000"),
       "https://explorer.testnet.arc.io",
-      { minBaseFeePerGas: arcMinBaseFee },
+      { nativeToken: native("USDC"), minBaseFeePerGas: arcMinBaseFee },
     ),
   ],
 };
