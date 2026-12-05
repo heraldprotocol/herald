@@ -69,7 +69,7 @@ export async function listApiKeys(
     db
       .select(columns)
       .from(apiKeys)
-      .where(eq(apiKeys.providerId, providerId))
+      .where(and(eq(apiKeys.providerId, providerId), isNull(apiKeys.revokedAt)))
       .orderBy(desc(apiKeys.createdAt), desc(sql`rowid`)),
   );
   return rows.map((list) => list.map(present));

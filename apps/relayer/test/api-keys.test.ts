@@ -133,7 +133,7 @@ describe("the cap on active API keys", () => {
 
     const eleventh = await createApiKey(cookie, { name: "Key 11" });
 
-    expect(eleventh.status).toBe(409);
+    expect(eleventh.status).toBe(403);
     const refused: ErrorBody = await eleventh.json();
     expect(refused.error.code).toBe("api_key_cap_reached");
     expect(refused.error.message).toMatch(/10 active API keys/);
@@ -145,12 +145,12 @@ describe("the cap on active API keys", () => {
     const again = await created(cookie, "Key 11");
 
     expect(again.apiKey.name).toBe("Key 11");
-    expect(await keysOf(cookie)).toHaveLength(11);
+    expect(await keysOf(cookie)).toHaveLength(10);
   });
 });
 
 describe("revoking an API key", () => {
-  test("marks it revoked and keeps it listed", async () => {
+  test("marks it revoked and removes it from the list", async () => {
     const cookie = await signedInCookie();
     const { apiKey } = await created(cookie, "Staging server");
 
@@ -160,22 +160,19 @@ describe("revoking an API key", () => {
     const body: { apiKey: ApiKey } = await response.json();
     expect(body.apiKey).toEqual({ ...apiKey, revokedAt: expect.stringMatching(/^\d{4}-/) });
     const keys = await keysOf(cookie);
-    expect(keys).toEqual([
-      body.apiKey,
-      expect.objectContaining({ name: "Default", revokedAt: null }),
-    ]);
+    expect(keys).toEqual([expect.objectContaining({ name: "Default", revokedAt: null })]);
   });
 
   test("refuses a key that is already revoked", async () => {
     const cookie = await signedInCookie();
     const { apiKey } = await created(cookie, "Staging server");
-    const first: { apiKey: ApiKey } = await (await revokeApiKey(cookie, apiKey.id)).json();
+    expect((await revokeApiKey(cookie, apiKey.id)).status).toBe(200);
 
     const response = await revokeApiKey(cookie, apiKey.id);
 
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: { code: "api_key_already_revoked" } });
-    expect((await keysOf(cookie))[0]).toEqual(first.apiKey);
+    expect((await keysOf(cookie)).map((key) => key.id)).not.toContain(apiKey.id);
   });
 
   test("refuses another Provider's key and leaves it active", async () => {

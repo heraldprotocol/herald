@@ -17,7 +17,7 @@ type Failure = { status: ContentfulStatusCode; code: string; message: string };
 function present(error: CreateApiKeyError | RevokeApiKeyError | DatabaseError): Failure {
   return matchError(error, {
     ApiKeyCapReachedError: (e): Failure => ({
-      status: 409,
+      status: 403,
       code: "api_key_cap_reached",
       message: e.message,
     }),

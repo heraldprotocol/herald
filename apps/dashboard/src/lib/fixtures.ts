@@ -468,10 +468,10 @@ export const fixtures = {
     }, 7000);
     return ok(approved);
   },
-  apiKeys: () => ok([...apiKeys]),
+  apiKeys: () => ok(apiKeys.filter((key) => key.revokedAt === null)),
   createApiKey: (name: string) => {
     if (apiKeys.filter((key) => key.revokedAt === null).length >= 10) {
-      return refused("api_key_cap_reached", "You have 10 active API keys. Revoke one first.", 409);
+      return refused("api_key_cap_reached", "You have 10 active API keys. Revoke one first.", 403);
     }
     const secret = `hrld_${hash(`${name}-${Date.now()}`).slice(2, 42)}`;
     const key: ApiKey = {

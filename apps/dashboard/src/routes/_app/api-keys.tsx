@@ -52,9 +52,6 @@ function ManagedKeys() {
   const active = list
     .filter((key) => key.revokedAt === null)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const revoked = list
-    .filter((key) => key.revokedAt !== null)
-    .sort((a, b) => (b.revokedAt ?? "").localeCompare(a.revokedAt ?? ""));
   const loading = query.data === undefined;
   const full = active.length >= activeLimit;
 
@@ -79,7 +76,6 @@ function ManagedKeys() {
               <>
                 <span className="font-semibold text-ink tabular-nums">{active.length}</span> of{" "}
                 {activeLimit} active keys
-                {revoked.length > 0 ? `, ${revoked.length} revoked` : ""}
               </>
             )}
           </p>
@@ -99,8 +95,8 @@ function ManagedKeys() {
         ) : (
           <KeysTable>
             {loading ? <KeyRowsLoading /> : null}
-            {!loading && list.length === 0 ? <KeyRowsEmpty>No API keys yet.</KeyRowsEmpty> : null}
-            {[...active, ...revoked].map((key) => (
+            {!loading && active.length === 0 ? <KeyRowsEmpty>No API keys yet.</KeyRowsEmpty> : null}
+            {active.map((key) => (
               <KeyRow
                 key={key.id}
                 name={key.name}
@@ -115,24 +111,15 @@ function ManagedKeys() {
                   </>
                 }
                 lastUsed={<When at={key.lastUsedAt} />}
-                status={
-                  key.revokedAt === null ? (
-                    <StatusMark tone="success" label="Active" />
-                  ) : (
-                    <StatusMark tone="muted" label="Revoked" />
-                  )
-                }
-                revoked={key.revokedAt !== null}
+                status={<StatusMark tone="success" label="Active" />}
                 action={
-                  key.revokedAt === null ? (
-                    <RowMenu
-                      name={key.name}
-                      onRevoke={() => {
-                        setTarget(key);
-                        setRevoking(true);
-                      }}
-                    />
-                  ) : null
+                  <RowMenu
+                    name={key.name}
+                    onRevoke={() => {
+                      setTarget(key);
+                      setRevoking(true);
+                    }}
+                  />
                 }
               />
             ))}
