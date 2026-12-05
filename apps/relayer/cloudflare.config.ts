@@ -18,7 +18,7 @@ export default defineConfig({
     env: {
       MAINNET_ENABLED: bindings.text("false"),
       ENS_PARENT: bindings.text("xhrld.eth"),
-      FACTORY_ADDRESS: bindings.text("0x7FEd8668A3Af9abE2039C111A25f69dfdE1dE392"),
+      FACTORY_ADDRESS: bindings.text("0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36"),
       OPERATOR_ADDRESS: bindings.text("0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0"),
       DB: bindings.d1({ name: "herald" }),
       RELAYER_CHAIN: bindings.durableObject({

@@ -32,13 +32,19 @@ Bloxchain's official BasicFactory only deploys when the caller is the future own
 
 The factory is `contracts/src/ReceivingAddressFactory.sol`. `contracts/script/DeployFactory.s.sol` deploys it through CreateX (`0xba5Ed099633D3B313e4D5F7bdc1305d3c28ba5Ed`) with `deployCreate2` and the salt `0x000000000000000000000000000000000000000000686572616c642d72637631`. The salt's first 20 bytes and its 21st byte are zero, so CreateX adds neither the sender nor the chain ID. The address depends only on the salt and the init code ([ADR-0009](../adr/0009-factory-address-is-chain-independent.md)), and anyone can deploy the same factory on a new chain. The init code includes the Relayer's address, and the compiler settings in `foundry.toml` leave out the metadata hash, so recompiling doesn't move it.
 
-| Chain        | Factory                                      | Relayer (broadcaster)                        | Deploy tx                                                            |
-| ------------ | -------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------- |
-| Base Sepolia | `0x7FEd8668A3Af9abE2039C111A25f69dfdE1dE392` | `0x3c3e7579732039CeB39f92ccC7c59e4a43213152` | `0xf570da70d428d55acc639832753b5f5f8ed44da6de90a70890bb46c1ab43fdef` |
+The factory is `0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36` on every chain, with the Relayer `0xdAe67bF2e570D4e835A27A6705D5F22c633fbfC3` as broadcaster ([#27](https://github.com/heraldprotocol/herald/issues/27)). Its source is verified on Sourcify (`match`) on each chain below, so anyone can check that `relayer()` is fixed in the bytecode.
 
-An earlier build without the `AlreadyDeployed` check sits at `0x8615BdA1AA742dC9537b7C27C9A92401ab5Bb75D` on Base Sepolia. It's superseded and unused.
+| Chain            | Deploy tx                                                            | Gas     |
+| ---------------- | -------------------------------------------------------------------- | ------- |
+| Base Sepolia     | `0x5e341721b072178420909dfaaec27aa027674075ad2c45a37722d785e48051b2` | 272,146 |
+| Arbitrum Sepolia | `0xe1c193df24623a85203443243feb0f7a80472377422482bd7b7437612655d7d5` | 272,146 |
+| Arc testnet      | `0xf6822d9709bec99342e406d2d442640cbd2159d89d86c0afe8200c6330c01d8d` | 272,146 |
 
-**The Relayer key is a throwaway spike key** ([#27](https://github.com/heraldprotocol/herald/issues/27)). Every Receiving Address depends on the factory's address, which depends on the Relayer's address. Setting the real Relayer key means a new factory address and new Receiving Addresses everywhere, so do that before any real Agent exists.
+It isn't deployed on mainnet yet.
+
+Every Receiving Address depends on the factory's address, which depends on the Relayer's address. Changing the Relayer key means a new factory and new Receiving Addresses everywhere.
+
+**Superseded factories,** both on Base Sepolia and unused: `0x7FEd8668A3Af9abE2039C111A25f69dfdE1dE392` fixed the throwaway spike key `0x3c3e7579732039CeB39f92ccC7c59e4a43213152` as broadcaster, and `0x8615BdA1AA742dC9537b7C27C9A92401ab5Bb75D` is an earlier build without the `AlreadyDeployed` check. The spike runs below used `0x7FEd…E392`, so their accounts belong to it.
 
 ## Setting up an account on a chain
 
