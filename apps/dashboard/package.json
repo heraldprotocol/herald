@@ -15,7 +15,6 @@
     "@fontsource-variable/jetbrains-mono": "catalog:",
     "@fontsource/spectral": "catalog:",
     "@hrld/core": "workspace:*",
-    "@marsidev/react-turnstile": "catalog:",
     "@rainbow-me/rainbowkit": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",

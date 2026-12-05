@@ -85,7 +85,6 @@ export async function requestNonce(): Promise<Result<string, RelayerError>> {
 export async function signIn(input: {
   message: string;
   signature: string;
-  turnstileToken: string;
 }): Promise<Result<z.infer<typeof signInResponse>, RelayerError>> {
   return call(
     "/session",
@@ -143,10 +142,7 @@ export async function checkAgentName(
   );
 }
 
-export async function createAgent(input: {
-  label: string;
-  turnstileToken: string;
-}): Promise<Result<Agent, RelayerError>> {
+export async function createAgent(input: { label: string }): Promise<Result<Agent, RelayerError>> {
   const reply = await call(
     "/agents",
     {

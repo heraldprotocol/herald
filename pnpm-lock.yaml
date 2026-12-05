@@ -207,9 +207,6 @@ catalogs:
     '@hono/node-server':
       specifier: ^2.1.11
       version: 2.1.11
-    '@marsidev/react-turnstile':
-      specifier: ^1.6.4
-      version: 1.6.4
     '@rainbow-me/rainbowkit':
       specifier: ^2.2.11
       version: 2.2.11
@@ -362,9 +359,6 @@ importers:
       '@hrld/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@marsidev/react-turnstile':
-        specifier: 'catalog:'
-        version: 1.6.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rainbow-me/rainbowkit':
         specifier: 'catalog:'
         version: 2.2.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)(viem@2.58.8(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.7))(wagmi@2.19.5(@tanstack/query-core@5.108.4)(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(@x402/core@2.33.0)(@x402/evm@2.33.0(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))(@x402/extensions@2.33.0(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10))(bufferutil@4.2.0)(debug@4.4.3(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(typescript@7.0.2)(utf-8-validate@5.0.10)(viem@2.58.8(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@5.0.10)(zod@4.6.7))(zod@4.6.7))
@@ -1693,12 +1687,6 @@ packages:
 
   '@lit/reactive-element@2.1.2':
     resolution: {integrity: sha512-pbCDiVMnne1lYUIaYNN5wrwQXDtHaYtg7YEFPeW+hws6U47WeFvISGUWekPGKWOP1ygrs0ef0o1VJMk1exos5A==}
-
-  '@marsidev/react-turnstile@1.6.4':
-    resolution: {integrity: sha512-9LTY0dx3Sm+R3vzDeTQB10qc7Nf1gRntUMJUO0pGjJcwuA7+7qQtX3jyVjtkzExWLAPI+QZlmNwSq/aLPl3iig==}
-    peerDependencies:
-      react: ^17.0.2 || ^18.0.0 || ^19.0
-      react-dom: ^17.0.2 || ^18.0.0 || ^19.0
 
   '@metamask/eth-json-rpc-provider@1.0.1':
     resolution: {integrity: sha512-whiUMPlAOrVGmX8aKYVPvlKyG4CpQXiNNyt74vE1xb5sPvmx5oA7B/kOi/JdBvhGQq97U1/AVdXEdk2zkP8qyA==}
@@ -7194,11 +7182,6 @@ snapshots:
   '@lit/reactive-element@2.1.2':
     dependencies:
       '@lit-labs/ssr-dom-shim': 1.6.0
-
-  '@marsidev/react-turnstile@1.6.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
 
   '@metamask/eth-json-rpc-provider@1.0.1(supports-color@10.2.2)':
     dependencies:

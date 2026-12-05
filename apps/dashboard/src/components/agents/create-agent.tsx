@@ -1,5 +1,3 @@
-import { Turnstile } from "@marsidev/react-turnstile";
-import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { checkAgentLabel } from "@hrld/core/agent-names";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -7,7 +5,6 @@ import type { Result } from "better-result";
 import { cn } from "cn";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { RefObject } from "react";
 import { toast } from "sonner";
 import { Notice } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -29,11 +26,8 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
-import { fixtureMode } from "@/lib/flags";
 import { keys } from "@/lib/queries";
 import type { NameCheck, RelayerError } from "@/lib/relayer";
-
-const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 const checkDelayMs = 300;
 
@@ -76,14 +70,12 @@ function alternativesTo(label: string): Array<string> {
 function CreateAgentForm() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const turnstile = useRef<TurnstileInstance>(null);
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const statusId = useId();
   const rulesId = useId();
   const [label, setLabel] = useState("");
   const [checked, setChecked] = useState<Checked>();
-  const [token, setToken] = useState<string | undefined>(fixtureMode ? "fixture" : undefined);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -116,19 +108,15 @@ function CreateAgentForm() {
   const invalid = refusal !== undefined;
 
   async function create() {
-    if (free === undefined || token === undefined) {
+    if (free === undefined) {
       return;
     }
     setPending(true);
     setError(undefined);
-    const outcome = await api.createAgent({ label, turnstileToken: token });
+    const outcome = await api.createAgent({ label });
     if (outcome.isErr()) {
       setPending(false);
       setError(outcome.error.message);
-      if (!fixtureMode) {
-        setToken(undefined);
-        turnstile.current?.reset();
-      }
       return;
     }
     const agent = outcome.value;
@@ -240,7 +228,6 @@ function CreateAgentForm() {
           )}
         </p>
       </Field>
-      <PersonCheck turnstile={turnstile} onToken={setToken} />
       {error === undefined ? null : (
         <Notice tone="danger" title="Couldn’t create the Agent">
           {error}
@@ -253,41 +240,12 @@ function CreateAgentForm() {
         <Button
           type="submit"
           className="h-9 px-4 active:scale-[0.98]"
-          disabled={free === undefined || token === undefined || pending}
+          disabled={free === undefined || pending}
         >
           {pending ? <Spinner data-icon="inline-start" /> : null}
           {pending ? "Creating…" : "Create Agent"}
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-function PersonCheck({
-  turnstile,
-  onToken,
-}: {
-  turnstile: RefObject<TurnstileInstance | null>;
-  onToken: (token: string | undefined) => void;
-}) {
-  if (fixtureMode) {
-    return null;
-  }
-  if (!turnstileSiteKey) {
-    return (
-      <Notice tone="danger" title="Turnstile isn’t configured">
-        Set VITE_TURNSTILE_SITE_KEY to create Agents.
-      </Notice>
-    );
-  }
-  return (
-    <Turnstile
-      ref={turnstile}
-      siteKey={turnstileSiteKey}
-      options={{ size: "flexible" }}
-      onSuccess={onToken}
-      onExpire={() => onToken(undefined)}
-      onError={() => onToken(undefined)}
-    />
   );
 }

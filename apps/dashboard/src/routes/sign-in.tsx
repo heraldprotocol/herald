@@ -1,13 +1,8 @@
-import { Turnstile } from "@marsidev/react-turnstile";
-import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { Result, TaggedError } from "better-result";
-import { cn } from "cn";
-import { CheckIcon } from "lucide-react";
-import { useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { createSiweMessage } from "viem/siwe";
 import { useAccount, useSignMessage } from "wagmi";
 import { CopyButton } from "@/components/brand/marks";
@@ -24,8 +19,6 @@ import { keys } from "@/lib/queries";
 import { requestNonce, signIn } from "@/lib/relayer";
 import type { Provider } from "@/lib/relayer";
 import { z } from "zod";
-
-const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 const messageLifetimeMs = 5 * 60_000;
 
@@ -66,10 +59,7 @@ function SignInPage() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-[34rem] items-center px-5">
-        <Wordmark className="h-7 w-auto text-ink" />
-      </header>
-      <main className="mx-auto flex w-full max-w-[34rem] flex-1 flex-col justify-center px-5 pt-6 pb-20">
+      <main className="mx-auto flex w-full max-w-[24rem] flex-1 flex-col justify-center px-5 py-16">
         {apiKey ? (
           <ApiKeyOnce
             apiKey={apiKey}
@@ -109,7 +99,7 @@ function ApiKeyOnce({ apiKey, onContinue }: { apiKey: string; onContinue: () => 
           Your API key
         </h2>
         <p className="text-[15px] leading-relaxed text-muted-foreground">
-          Herald won’t show it again. Store it in your server’s secrets now.
+          Herald won’t show it again.
         </p>
       </div>
       <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/60 px-4 py-3">
@@ -134,16 +124,10 @@ function SignInSteps({
 }: {
   onSignedIn: (signedIn: { provider: Provider; apiKey?: string | undefined }) => void;
 }) {
-  const { address, chainId, isConnected } = useAccount();
+  const { address, chainId } = useAccount();
   const { signMessageAsync } = useSignMessage();
-  const turnstile = useRef<TurnstileInstance>(null);
-  const [turnstileToken, setTurnstileToken] = useState<string | undefined>(
-    fixtureMode ? "fixture" : undefined,
-  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
-  const connected = fixtureMode || isConnected;
-  const verified = turnstileToken !== undefined;
 
   async function handleSignIn() {
     setPending(true);
@@ -157,7 +141,7 @@ function SignInSteps({
       }
       return;
     }
-    if (!address || chainId === undefined || !turnstileToken) {
+    if (!address || chainId === undefined) {
       setPending(false);
       return;
     }
@@ -181,113 +165,74 @@ function SignInSteps({
           catch: (cause) => new SignatureDeclinedError({ cause }),
         }),
       );
-      return Result.ok(yield* Result.await(signIn({ message, signature, turnstileToken })));
+      return Result.ok(yield* Result.await(signIn({ message, signature })));
     });
     setPending(false);
-    setTurnstileToken(undefined);
-    turnstile.current?.reset();
     outcome.match({ ok: onSignedIn, err: (failure) => setError(failure.message) });
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-6">
+        <Wordmark className="h-10 w-auto self-start text-ink" />
         <h1 className="font-heading text-[2rem] leading-tight font-medium tracking-[-0.02em] text-ink">
           Sign in to Herald
         </h1>
-        <p className="text-[15px] text-muted-foreground">
-          Get paid per call on any chain. Withdraw with one Approval.
-        </p>
       </div>
-      <Panel className="flex flex-col p-2">
-        <Step number={1} done={connected} title="Connect your wallet">
-          <p>
-            This wallet becomes the Owner of your Agents, the only key that can withdraw their
-            Balances.
-          </p>
-          {fixtureMode ? (
-            <span className="micr text-[13px] text-ink">{shorten(fixtures.signerAddress)}</span>
-          ) : (
-            <ConnectButton showBalance={false} chainStatus="none" accountStatus="address" />
-          )}
-        </Step>
-        <Step number={2} done={verified} title="Prove you’re a person">
-          {fixtureMode ? (
-            <p>Skipped in fixture mode.</p>
-          ) : turnstileSiteKey ? (
-            <Turnstile
-              ref={turnstile}
-              siteKey={turnstileSiteKey}
-              options={{ size: "flexible" }}
-              onSuccess={setTurnstileToken}
-              onExpire={() => setTurnstileToken(undefined)}
-              onError={() => setTurnstileToken(undefined)}
-            />
-          ) : (
-            <p className="text-destructive">
-              Turnstile isn’t configured. Set VITE_TURNSTILE_SITE_KEY.
-            </p>
-          )}
-        </Step>
-        <Step number={3} done={false} title="Sign one message" last>
-          <p>Costs no gas. The first time, Herald creates your API key and shows it once.</p>
-          <Button
-            size="lg"
-            className="h-11 w-full sm:w-fit sm:px-6"
-            disabled={!connected || !verified || pending}
-            onClick={() => void handleSignIn()}
-          >
-            {pending ? <Spinner data-icon="inline-start" /> : null}
-            {pending ? "Waiting for your wallet…" : "Sign in with Ethereum"}
-          </Button>
-        </Step>
-      </Panel>
+      {fixtureMode ? (
+        <SignInButton pending={pending} address={fixtures.signerAddress} onSignIn={handleSignIn} />
+      ) : (
+        <ConnectButton.Custom>
+          {({ account, mounted, openConnectModal, openAccountModal }) =>
+            mounted && account ? (
+              <SignInButton
+                pending={pending}
+                address={account.address}
+                onSignIn={handleSignIn}
+                onSwitch={openAccountModal}
+              />
+            ) : (
+              <Button size="lg" className="h-11 w-full" onClick={openConnectModal}>
+                Connect wallet
+              </Button>
+            )
+          }
+        </ConnectButton.Custom>
+      )}
       {error ? (
         <Notice tone="danger" title="Couldn’t sign you in">
           {error}
         </Notice>
       ) : null}
-      <Notice tone="warning" title="Lose this wallet’s key and you lose your Agents’ Balances">
-        Nobody, Herald included, can recover them. Use a wallet with a private key, not a smart
-        wallet such as Safe or a passkey.
-      </Notice>
     </div>
   );
 }
 
-function Step({
-  number,
-  done,
-  title,
-  last = false,
-  children,
+function SignInButton({
+  pending,
+  address,
+  onSignIn,
+  onSwitch,
 }: {
-  number: number;
-  done: boolean;
-  title: string;
-  last?: boolean;
-  children: ReactNode;
+  pending: boolean;
+  address: string;
+  onSignIn: () => Promise<void>;
+  onSwitch?: () => void;
 }) {
   return (
-    <section className="relative grid grid-cols-[2rem_1fr] gap-x-4 px-5 py-5">
-      {last ? null : (
-        <span aria-hidden className="absolute top-14 bottom-0 left-[2.25rem] w-px bg-border" />
-      )}
-      <span
-        className={cn(
-          "relative flex size-8 items-center justify-center rounded-sm border text-sm font-semibold transition-colors duration-300",
-          done ? "border-ink bg-ink text-background" : "border-ink/30 bg-card text-ink",
-        )}
+    <div className="flex flex-col gap-3">
+      <Button size="lg" className="h-11 w-full" disabled={pending} onClick={() => void onSignIn()}>
+        {pending ? <Spinner data-icon="inline-start" /> : null}
+        {pending ? "Waiting for your wallet…" : "Sign in with Ethereum"}
+      </Button>
+      <button
+        type="button"
+        disabled={onSwitch === undefined}
+        onClick={onSwitch}
+        className="micr self-center rounded-sm px-2 py-1 text-[13px] text-muted-foreground transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring disabled:hover:text-muted-foreground"
       >
-        {done ? <CheckIcon className="size-4" /> : number}
-        <span className="sr-only">{done ? ", done" : ""}</span>
-      </span>
-      <div className="flex flex-col gap-3 pt-1">
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-        <div className="flex flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
-          {children}
-        </div>
-      </div>
-    </section>
+        {shorten(address)}
+      </button>
+    </div>
   );
 }

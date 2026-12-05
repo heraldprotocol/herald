@@ -31,7 +31,7 @@ export const api = {
   agents: () => (fixtureMode ? fixtures.agents() : fetchAgents()),
   checkName: (label: string, signal: AbortSignal) =>
     fixtureMode ? fixtures.checkName(label) : checkAgentName(label, signal),
-  createAgent: (input: { label: string; turnstileToken: string }) =>
+  createAgent: (input: { label: string }) =>
     fixtureMode ? fixtures.createAgent(input.label) : createAgent(input),
   balances: (agentId: string) =>
     fixtureMode ? fixtures.balances(agentId) : fetchBalances(agentId),
