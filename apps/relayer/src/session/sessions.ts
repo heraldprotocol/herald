@@ -5,7 +5,7 @@ import { and, eq, gt, lte } from "drizzle-orm";
 import type { Hex } from "viem";
 import { query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
-import { dailyCount, readLimits } from "../limits.ts";
+import { dailyCount, ipDailyCounter, readLimits } from "../limits.ts";
 import type { DailyCounter } from "../limits.ts";
 import {
   NotSignedInError,
@@ -179,11 +179,7 @@ async function signUpAllowance(
   return Result.gen(async function* () {
     const limits = yield* Result.await(readLimits(db));
     const limit = limits.sign_ups_per_ip_per_day;
-    const counter = {
-      counter: "sign_ups_per_ip",
-      key: await sha256Hex(remoteIp),
-      day: now.toISOString().slice(0, "yyyy-mm-dd".length),
-    };
+    const counter = await ipDailyCounter("sign_ups_per_ip", remoteIp, now);
     const signedUpToday = yield* Result.await(dailyCount(db, counter));
     return signedUpToday < limit
       ? Result.ok({ counter, limit })

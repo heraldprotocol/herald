@@ -9,9 +9,8 @@ import type { Address } from "viem";
 import { query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import type { Provider } from "../session/sessions.ts";
-import { dailyCount, readLimits } from "../limits.ts";
+import { dailyCount, ipDailyCounter, readLimits } from "../limits.ts";
 import type { DailyCounter, Limits } from "../limits.ts";
-import { sha256Hex } from "../session/secrets.ts";
 import {
   AgentCreationConflictError,
   AgentLimitReachedError,
@@ -51,11 +50,7 @@ export async function createAgent(
     if (agentNumber >= limits.agents_per_provider) {
       return Result.err(new AgentLimitReachedError({ limit: limits.agents_per_provider }));
     }
-    const ipCounter = {
-      counter: "agent_creations_per_ip",
-      key: await sha256Hex(remoteIp),
-      day: now.toISOString().slice(0, "yyyy-mm-dd".length),
-    };
+    const ipCounter = await ipDailyCounter("agent_creations_per_ip", remoteIp, now);
     const createdToday = yield* Result.await(dailyCount(db, ipCounter));
     if (createdToday >= limits.agent_creations_per_ip_per_day) {
       return Result.err(

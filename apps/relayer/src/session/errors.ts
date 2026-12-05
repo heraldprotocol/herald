@@ -78,7 +78,7 @@ export class SignUpRateLimitedError extends TaggedError("SignUpRateLimitedError"
   constructor() {
     super({
       message:
-        "Too many new wallets signed up from this IP address in the last minute. Nothing was created. Wait a minute and sign in again.",
+        "Too many sign-ups were attempted from this IP address in the last minute. No Provider was created. Wait a minute and sign in again.",
     });
   }
 }
@@ -104,7 +104,7 @@ export class SignUpDailyLimitReachedError extends TaggedError("SignUpDailyLimitR
   constructor(args: { limit: number }) {
     super({
       ...args,
-      message: `Your IP address has signed up ${args.limit} new wallets today, the most allowed per day. Nothing was created. Try again tomorrow (UTC), or sign in with a wallet that already has an account.`,
+      message: `Your IP address has signed up ${args.limit} new Providers today, the most allowed per day. No Provider was created. Try again tomorrow (UTC), or sign in with the Signer of an existing Provider.`,
     });
   }
 }

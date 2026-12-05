@@ -3,6 +3,7 @@ import type { Result } from "better-result";
 import { and, eq } from "drizzle-orm";
 import { query } from "./database.ts";
 import type { Database, DatabaseError } from "./database.ts";
+import { sha256Hex } from "./session/secrets.ts";
 
 const defaults = {
   agents_per_provider: 3,
@@ -32,6 +33,18 @@ export async function readLimits(db: Database): Promise<Result<Limits, DatabaseE
 }
 
 export type DailyCounter = { counter: string; key: string; day: string };
+
+export async function ipDailyCounter(
+  counter: string,
+  remoteIp: string,
+  now: Date,
+): Promise<DailyCounter> {
+  return {
+    counter,
+    key: await sha256Hex(remoteIp),
+    day: now.toISOString().slice(0, "yyyy-mm-dd".length),
+  };
+}
 
 export async function dailyCount(
   db: Database,
