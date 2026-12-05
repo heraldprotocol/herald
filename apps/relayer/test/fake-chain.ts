@@ -1,3 +1,4 @@
+import { findChain } from "@hrld/core/environments";
 import { predictReceivingAddress } from "@hrld/core/receiving-addresses";
 import {
   hashWithdrawal,
@@ -36,10 +37,6 @@ export const relayer = privateKeyToAccount(relayerKey).address;
 export const factory: Address = "0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36";
 
 export const operator: Address = "0xef95636B41D284653d6b04307273c78ADfBfD587";
-
-const universalRouters = new Map<number, Address>([
-  [84_532, "0x8702463e73f74d0b6765aBceb314Ef07aCb92650"],
-]);
 
 export const testnetRpcUrls = {
   84_532: "https://base-sepolia.rpc.test/",
@@ -632,7 +629,8 @@ export class FakeChain {
   }
 
   #fakeSwap(route: Hex, amount: bigint, minPrice: bigint): bigint | string {
-    const router = universalRouters.get(this.chainId);
+    const chain = findChain({ chainId: this.chainId })?.chain;
+    const router = chain?.universalRouter;
     if (route.length < 2 + 64 * 3) {
       return "execution reverted";
     }
@@ -641,7 +639,11 @@ export class FakeChain {
       return `UnpinnedTarget(${target})`;
     }
     const [output] = decodeAbiParameters([{ type: "uint256" }], data);
-    const minimum = swapMinimumOutput({ amountIn: amount, minPrice, decimalsIn: 6 });
+    const minimum = swapMinimumOutput({
+      amountIn: amount,
+      minPrice,
+      decimalsIn: chain?.token.decimals ?? 6,
+    });
     return output < minimum ? `BelowMinPrice(${output}, ${minimum})` : output;
   }
 

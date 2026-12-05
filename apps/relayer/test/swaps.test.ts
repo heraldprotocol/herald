@@ -289,4 +289,24 @@ describe("running a swap", () => {
 
     expect(completed.transfers[0]).toMatchObject({ status: "delivered", attempts: 2 });
   });
+
+  test("refuses a swap transaction that asks for native value, and sends nothing", async () => {
+    const { cookie, agent, wallet, chain, api } = await fundedAgent(1_000_000n);
+    const { withdrawal }: WithdrawalBody = await (
+      await buildSwap(cookie, agent.id, newWallet().address)
+    ).json();
+    api.swapValue = 1n;
+
+    await approveWithdrawal(cookie, agent.id, withdrawal.id, await sign(wallet, withdrawal));
+    const failed = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.transfers[0]?.status === "failed",
+    );
+
+    expect(failed.transfers[0]?.error).toMatch(/asks for 1 wei of native value/);
+    expect(chain.runs).toEqual([]);
+    expect(chain.balanceOf(agent.receivingAddress)).toBe(1_000_000n);
+  });
 });

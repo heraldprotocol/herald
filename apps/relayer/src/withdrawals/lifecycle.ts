@@ -1,10 +1,4 @@
-import {
-  operatorAbi,
-  runCalldata,
-  swapRoute,
-  TransferKind,
-  transferRanAmount,
-} from "@hrld/core/withdrawals";
+import { operatorAbi, runCalldata, TransferKind, transferRanAmount } from "@hrld/core/withdrawals";
 import type { Withdrawal } from "@hrld/core/withdrawals";
 import { transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
@@ -19,9 +13,11 @@ import type { Database, DatabaseError } from "../database.ts";
 import type { ChainUnavailableError } from "../receiving-addresses/errors.ts";
 import { readBalance } from "./balances.ts";
 import { RunNotSentError, RunRefusedError } from "./errors.ts";
-import { tradingApi } from "./trading-api.ts";
-import { notClassic, pastDeadline, readTransfers, withdrawalOf } from "./withdrawals.ts";
-import type { QuoteError, TransferRow, WithdrawalRow } from "./withdrawals.ts";
+import type { SwapValueError } from "./errors.ts";
+import { swapRouteNow } from "./swaps.ts";
+import type { SwapQuoteError } from "./trading-api.ts";
+import { pastDeadline, readTransfers, withdrawalOf } from "./withdrawals.ts";
+import type { TransferRow, WithdrawalRow } from "./withdrawals.ts";
 
 const receiptPollMs = 2000;
 
@@ -30,8 +26,6 @@ const firstRetryMs = 2000;
 const longestRetryMs = 60_000;
 
 const confirmationMarginSeconds = 120;
-
-const slippageTolerance = 0.5;
 
 type TransferProgress = { next: number | undefined; ended: boolean; delivered: boolean };
 
@@ -158,7 +152,7 @@ async function advanceTransfer(
   const route =
     transfer.kind === TransferKind.SWAP && chain && client
       ? await swapRouteFor(env, chain, client, withdrawal, transfer)
-      : Result.ok<Hex, QuoteError | ChainUnavailableError>("0x");
+      : Result.ok<Hex, SwapQuoteError | SwapValueError | ChainUnavailableError>("0x");
   if (route.isErr()) {
     return (
       await updateTransfer(db, transfer, {
@@ -199,7 +193,7 @@ async function swapRouteFor(
   client: PublicClient,
   withdrawal: Withdrawal,
   transfer: TransferRow,
-): Promise<Result<Hex, QuoteError | ChainUnavailableError>> {
+): Promise<Result<Hex, SwapQuoteError | SwapValueError | ChainUnavailableError>> {
   return Result.gen(async function* () {
     const balance = yield* Result.await(readBalance(client, chain, withdrawal.account));
     const maxAmount = BigInt(transfer.maxAmount);
@@ -207,25 +201,12 @@ async function swapRouteFor(
     if (amount === 0n) {
       return Result.ok<Hex>("0x");
     }
-    const api = tradingApi(env, "autonomous");
-    const quote = yield* Result.await(
-      api.quote({
-        tokenInChainId: chain.chainId,
-        tokenOutChainId: chain.chainId,
-        tokenIn: chain.token.address,
-        tokenOut: withdrawal.destinationToken,
-        amount,
-        swapper: withdrawal.account,
-        recipient: withdrawal.recipient,
-        slippageTolerance,
-        swapSource: "UNIVERSAL_ROUTER",
-      }),
-    );
-    if (quote.routing !== "CLASSIC") {
-      return Result.err(notClassic(quote.routing));
-    }
-    const transaction = yield* Result.await(api.swap(quote));
-    return Result.ok(swapRoute({ to: transaction.to, data: transaction.data }));
+    return swapRouteNow(env, chain, {
+      account: withdrawal.account,
+      recipient: withdrawal.recipient,
+      tokenOut: withdrawal.destinationToken,
+      amount,
+    });
   });
 }
 
@@ -281,12 +262,9 @@ function decodeOperatorError(error: unknown): string | undefined {
   if (typeof data !== "string" || !isHex(data)) {
     return undefined;
   }
-  try {
-    const decoded = decodeErrorResult({ abi: operatorAbi, data });
-    return `${decoded.errorName}(${(decoded.args ?? []).map(String).join(", ")})`;
-  } catch {
-    return undefined;
-  }
+  return Result.try(() => decodeErrorResult({ abi: operatorAbi, data }))
+    .map((decoded) => `${decoded.errorName}(${(decoded.args ?? []).map(String).join(", ")})`)
+    .unwrapOr(undefined);
 }
 
 function retryAt(nowMs: number, attempts: number, deadline: number): number {

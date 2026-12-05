@@ -25,6 +25,30 @@ export class UnknownTokenError extends TaggedError("UnknownTokenError")<{
   }
 }
 
+export class NotClassicRouteError extends TaggedError("NotClassicRouteError")<{
+  routing: string;
+  message: string;
+}> {
+  constructor(args: { routing: string }) {
+    super({
+      ...args,
+      message: `Uniswap offered a ${args.routing} route, and a swap on one chain needs a CLASSIC route. Nothing was sent onchain.`,
+    });
+  }
+}
+
+export class SwapValueError extends TaggedError("SwapValueError")<{
+  value: bigint;
+  message: string;
+}> {
+  constructor(args: { value: bigint }) {
+    super({
+      ...args,
+      message: `Uniswap's swap transaction asks for ${args.value} wei of native value, and the Operator contract only swaps the stablecoin it pulls. Nothing was sent onchain.`,
+    });
+  }
+}
+
 export class NotSetUpError extends TaggedError("NotSetUpError")<{
   chainName: string;
   message: string;

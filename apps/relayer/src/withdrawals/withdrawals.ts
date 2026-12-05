@@ -1,11 +1,5 @@
 import { findChain } from "@hrld/core/environments";
 import type { Token } from "@hrld/core/environments";
-import { NoRouteError } from "@hrld/core/trading-api";
-import type {
-  AmountTooSmallError,
-  TradingApiError,
-  TradingApiRateLimitedError,
-} from "@hrld/core/trading-api";
 import {
   buildWithdrawal,
   swapMinimumOutput,
@@ -20,36 +14,31 @@ import type { TransferKindName, Withdrawal, WithdrawalJson } from "@hrld/core/wi
 import { agents, transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import {
-  BaseError,
-  ContractFunctionRevertedError,
-  ContractFunctionZeroDataError,
-  erc20Abi,
-  formatUnits,
-  getAddress,
-  isAddressEqual,
-  recoverTypedDataAddress,
-  zeroAddress,
-} from "viem";
+import { formatUnits, getAddress, isAddressEqual, recoverTypedDataAddress } from "viem";
 import type { Address, Hex, PublicClient } from "viem";
 import { query } from "../database.ts";
 import type { EnabledChain } from "../chains/clients.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import { readLimits } from "../limits.ts";
-import { ChainUnavailableError } from "../receiving-addresses/errors.ts";
-import type { AgentNotFoundError, ChainNotFoundError } from "../receiving-addresses/errors.ts";
+import type {
+  AgentNotFoundError,
+  ChainNotFoundError,
+  ChainUnavailableError,
+} from "../receiving-addresses/errors.ts";
 import { ownedAgent, readAccount, resolveTarget } from "../receiving-addresses/setup.ts";
 import type { SetupDeps } from "../receiving-addresses/setup.ts";
 import type { Provider } from "../session/sessions.ts";
 import { readBalance } from "./balances.ts";
-import { tradingApi } from "./trading-api.ts";
+import { quoteSwap, readToken } from "./swaps.ts";
+import type { SwapRequest } from "./swaps.ts";
+import type { SwapQuoteError } from "./trading-api.ts";
 import { wakeWithdrawalRun } from "./wake.ts";
+import type { UnknownTokenError } from "./errors.ts";
 import {
   AlreadyApprovedError,
   NotSetUpError,
   SwapUnavailableError,
   TransferBelowMinimumError,
-  UnknownTokenError,
   WithdrawalExpiredError,
   WithdrawalLimitReachedError,
   WithdrawalNotFoundError,
@@ -97,7 +86,7 @@ export type BuildError =
   | ChainUnavailableError
   | SwapUnavailableError
   | UnknownTokenError
-  | QuoteError
+  | SwapQuoteError
   | NotSetUpError
   | TransferBelowMinimumError
   | WithdrawalLimitReachedError
@@ -110,12 +99,6 @@ export type ApproveError =
   | WrongApprovalSignerError
   | DatabaseError;
 
-export type QuoteError =
-  | NoRouteError
-  | AmountTooSmallError
-  | TradingApiRateLimitedError
-  | TradingApiError;
-
 export type WithdrawalRow = typeof withdrawals.$inferSelect;
 
 export type TransferRow = typeof transfers.$inferSelect;
@@ -124,9 +107,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 const listLength = 20;
 
-const slippageTolerance = 0.5;
-
-type Plan = {
+type TransferTerms = {
   kind: TransferKind;
   destination: Token;
   minPrice: bigint;
@@ -169,13 +150,13 @@ export async function buildSameChainWithdrawal(
       );
     }
     const recipient = getAddress(request.recipient);
-    const plan: Plan = swapping
+    const plan: TransferTerms = swapping
       ? yield* Result.await(
-          planSwap(deps.env, chain, client, {
+          swapTerms(deps.env, chain, client, {
             account: agent.account,
-            token: getAddress(request.token),
-            amount: balance,
             recipient,
+            tokenOut: getAddress(request.token),
+            amount: balance,
           }),
         )
       : { kind: TransferKind.TRANSFER, destination: chain.token, minPrice: 0n, quotedOutput: null };
@@ -250,30 +231,17 @@ export async function buildSameChainWithdrawal(
   });
 }
 
-async function planSwap(
+async function swapTerms(
   env: Env,
   chain: EnabledChain,
   client: PublicClient,
-  request: { account: Address; token: Address; amount: bigint; recipient: Address },
-): Promise<Result<Plan, UnknownTokenError | ChainUnavailableError | QuoteError>> {
+  request: SwapRequest,
+): Promise<Result<TransferTerms, UnknownTokenError | ChainUnavailableError | SwapQuoteError>> {
   return Result.gen(async function* () {
-    const destination = yield* Result.await(readToken(chain, client, request.token));
+    const destination = yield* Result.await(readToken(chain, client, request.tokenOut));
     const quote = yield* Result.await(
-      tradingApi(env, "human_mediated").quote({
-        tokenInChainId: chain.chainId,
-        tokenOutChainId: chain.chainId,
-        tokenIn: chain.token.address,
-        tokenOut: destination.address,
-        amount: request.amount,
-        swapper: request.account,
-        recipient: request.recipient,
-        slippageTolerance,
-        swapSource: "UNIVERSAL_ROUTER",
-      }),
+      quoteSwap(env, "human_mediated", chain, { ...request, tokenOut: destination.address }),
     );
-    if (quote.routing !== "CLASSIC") {
-      return Result.err(notClassic(quote.routing));
-    }
     return Result.ok({
       kind: TransferKind.SWAP,
       destination,
@@ -285,43 +253,6 @@ async function planSwap(
       quotedOutput: quote.output.amount,
     });
   });
-}
-
-export function notClassic(routing: string): NoRouteError {
-  return new NoRouteError({
-    endpoint: "/quote",
-    status: 200,
-    errorCode: undefined,
-    detail: `the Trading API offered a ${routing} route, and a same-chain swap needs CLASSIC`,
-    requestId: undefined,
-  });
-}
-
-async function readToken(
-  chain: EnabledChain,
-  client: PublicClient,
-  token: Address,
-): Promise<Result<Token, UnknownTokenError | ChainUnavailableError>> {
-  if (isAddressEqual(token, zeroAddress)) {
-    return Result.ok(chain.native);
-  }
-  const read = await Result.tryPromise({
-    try: () =>
-      Promise.all([
-        client.readContract({ address: token, abi: erc20Abi, functionName: "decimals" }),
-        client.readContract({ address: token, abi: erc20Abi, functionName: "symbol" }),
-      ]),
-    catch: (cause) =>
-      cause instanceof BaseError &&
-      cause.walk(
-        (error) =>
-          error instanceof ContractFunctionZeroDataError ||
-          error instanceof ContractFunctionRevertedError,
-      )
-        ? new UnknownTokenError({ chainName: chain.name, token })
-        : new ChainUnavailableError({ chainName: chain.name, cause }),
-  });
-  return read.map(([decimals, symbol]) => ({ address: token, symbol, decimals }));
 }
 
 export async function listWithdrawals(
@@ -616,8 +547,8 @@ function knownToken(chainId: number, address: string): Token | { address: string
 }
 
 function presentTransfer(transfer: TransferRow): TransferView {
-  const token = knownToken(transfer.chainId, transfer.token);
   const found = findChain({ chainId: transfer.chainId });
+  const token = knownToken(transfer.chainId, transfer.token);
   const swap = transfer.kind === TransferKind.SWAP && "decimals" in token;
   return {
     index: transfer.index,

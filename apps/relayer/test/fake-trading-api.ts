@@ -1,9 +1,8 @@
+import { findChain } from "@hrld/core/environments";
 import { encodeAbiParameters } from "viem";
 import type { Address } from "viem";
 import { vi } from "vite-plus/test";
 import { z } from "zod";
-
-export const baseSepoliaUniversalRouter: Address = "0x8702463e73f74d0b6765aBceb314Ef07aCb92650";
 
 const quoteBody = z.object({
   tokenInChainId: z.number(),
@@ -32,7 +31,8 @@ export class FakeTradingApi {
   readonly failures: Array<Failure> = [];
   outputPerWholeInput = 631_502_650_143_765n;
   slippageBips = 50n;
-  router: Address = baseSepoliaUniversalRouter;
+  swapValue = 0n;
+  router: Address | undefined = findChain({ chainId: 84_532 })?.chain.universalRouter;
 
   async handle(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
@@ -87,7 +87,7 @@ export class FakeTradingApi {
       swap: {
         to: this.router,
         data: encodeAbiParameters([{ type: "uint256" }], [BigInt(body.quote.output.amount)]),
-        value: "0x00",
+        value: `0x${this.swapValue.toString(16)}`,
         chainId: 84_532,
       },
     });

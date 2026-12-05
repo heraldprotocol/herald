@@ -68,6 +68,7 @@ function present(error: BuildError | ApproveError): Failure {
       message: e.message,
     }),
     NoRouteError: (e): Failure => ({ status: 422, code: "no_route", message: e.message }),
+    NotClassicRouteError: (e): Failure => ({ status: 422, code: "no_route", message: e.message }),
     AmountTooSmallError: (e): Failure => ({
       status: 422,
       code: "amount_too_small",
