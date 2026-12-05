@@ -31,7 +31,7 @@ The dashboard shows the expected output and the fees, for example "≈ 0.000312 
 
 ## Withdrawal lifecycle
 
-1. The Provider picks one Agent, the source chains, the destination chain and token, and the recipient.
+1. The Provider picks one Agent, an amount of its Balance, the destination chain and token, and the recipient. The sources are the destination chain first, then other chains, each giving at least $1.
 2. The Relayer gets quotes and builds the Withdrawal, with `maxAmount` per chain and a `minPrice` for the final swap. Status: `Awaiting approval`.
 3. Chains not set up yet are deployed and set up first ([02-accounts-signers.md](./02-accounts-signers.md#setting-up-a-receiving-address-on-a-chain)).
 4. The Signer signs the Approval. Status: `Processing (0/m)`.

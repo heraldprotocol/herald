@@ -54,6 +54,8 @@ export class WalletDeclinedError extends TaggedError("WalletDeclinedError")<{
 
 export type FlowError = RelayerError | WalletDeclinedError;
 
+export type SetupTypedData = ReturnType<typeof setupMessages>[number]["typedData"];
+
 export type SetupProgress = (step: "deploy" | "switch" | 1 | 2 | 3 | "submit") => void;
 
 export async function setUpChain(
@@ -61,7 +63,7 @@ export async function setUpChain(
   chainId: number,
   wallet: {
     switchChain: (chainId: number) => Promise<object>;
-    sign: (typedData: ReturnType<typeof setupMessages>[number]["typedData"]) => Promise<Hex>;
+    sign: (typedData: SetupTypedData) => Promise<Hex>;
   },
   progress: SetupProgress,
 ): Promise<Result<void, FlowError>> {

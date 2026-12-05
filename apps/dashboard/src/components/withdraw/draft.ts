@@ -5,7 +5,7 @@ import { fromScaled, oneDollar, parseUsd, toScaled, usd } from "@/components/wit
 import { comingSoon, fixtureMode, flags } from "@/lib/flags";
 import { listedTokens } from "@/lib/marks";
 import type { TokenMark } from "@/lib/marks";
-import type { Balance, ChainSetup, WithdrawalPlan } from "@/lib/relayer";
+import type { Balance, WithdrawalPlan } from "@/lib/relayer";
 
 export type TokenChoice = "stable" | "native" | "pasted";
 
@@ -233,11 +233,6 @@ export function roundedNote(funding: Funding): string | undefined {
     return undefined;
   }
   return `Herald moves ${usd(funding.moving)}, since each part must be at least $1.`;
-}
-
-export function needsSetup(chainIds: Array<number>, setups: Array<ChainSetup>): boolean {
-  const touched = new Set(chainIds);
-  return setups.some((setup) => touched.has(setup.chainId) && setup.status !== "set_up");
 }
 
 export const setupNote = "Setting up a new chain takes 3 extra signatures.";

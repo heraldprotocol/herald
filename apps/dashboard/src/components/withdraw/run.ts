@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSignTypedData, useSwitchChain } from "wagmi";
 import { approve, setUpChain } from "@/lib/api";
-import type { SetupProgress } from "@/lib/api";
+import type { SetupProgress, SetupTypedData } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import type { ChainSetup, WithdrawalView } from "@/lib/relayer";
 import { chainLabel, chainsTouched } from "@/components/withdraw/view";
@@ -20,7 +20,13 @@ export type StepState = { status: StepStatus; current?: SubStep | undefined; err
 const approveId = "approve";
 
 export function planSteps(withdrawal: WithdrawalView, setups: Array<ChainSetup>): Array<Step> {
-  const setupSteps = chainsTouched(withdrawal).flatMap((chainId): Array<Step> => {
+  return [...setupStepsFor(chainsTouched(withdrawal), setups), approveStep];
+}
+
+const approveStep: Step = { id: approveId, kind: "approve", label: "Sign the Approval" };
+
+export function setupStepsFor(chainIds: Array<number>, setups: Array<ChainSetup>): Array<Step> {
+  return [...new Set(chainIds)].flatMap((chainId): Array<Step> => {
     const status = setups.find((setup) => setup.chainId === chainId)?.status;
     if (status === "set_up") {
       return [];
@@ -43,7 +49,6 @@ export function planSteps(withdrawal: WithdrawalView, setups: Array<ChainSetup>)
       },
     ];
   });
-  return [...setupSteps, { id: approveId, kind: "approve", label: "Sign the Approval" }];
 }
 
 export type Run = {
@@ -65,10 +70,41 @@ export function useWithdrawalRun({
   setups: Array<ChainSetup>;
   onApproved: (approved: WithdrawalView) => void;
 }): Run {
+  const [steps] = useState(() => planSteps(withdrawal, setups));
+  return useStepRun({ agentId, steps, approveWith: withdrawal, onApproved });
+}
+
+export function useSetupRun({
+  agentId,
+  chainIds,
+  setups,
+}: {
+  agentId: string;
+  chainIds: Array<number>;
+  setups: Array<ChainSetup>;
+}): Run {
+  const key = chainIds.join(",");
+  const steps = useMemo(
+    () => setupStepsFor(key === "" ? [] : key.split(",").map(Number), setups),
+    [key, setups],
+  );
+  return useStepRun({ agentId, steps, approveWith: undefined, onApproved: () => undefined });
+}
+
+function useStepRun({
+  agentId,
+  steps,
+  approveWith,
+  onApproved,
+}: {
+  agentId: string;
+  steps: Array<Step>;
+  approveWith: WithdrawalView | undefined;
+  onApproved: (approved: WithdrawalView) => void;
+}): Run {
   const queryClient = useQueryClient();
   const { switchChainAsync } = useSwitchChain();
   const { signTypedDataAsync } = useSignTypedData();
-  const [steps] = useState(() => planSteps(withdrawal, setups));
   const [states, setStates] = useState<Record<string, StepState | undefined>>({});
   const [running, setRunning] = useState(false);
   const done = useRef(new Set<string>());
@@ -82,8 +118,7 @@ export function useWithdrawalRun({
 
   const wallet = {
     switchChain: (chainId: number) => switchChainAsync({ chainId }),
-    sign: (typedData: Parameters<Parameters<typeof setUpChain>[2]["sign"]>[0]) =>
-      signTypedDataAsync(typedData),
+    sign: (typedData: SetupTypedData) => signTypedDataAsync(typedData),
   };
 
   async function start(): Promise<boolean> {
@@ -112,8 +147,11 @@ export function useWithdrawalRun({
         mark(step.id, { status: "done" });
         continue;
       }
+      if (approveWith === undefined) {
+        continue;
+      }
       mark(step.id, { status: "running" });
-      const result = await approve(agentId, withdrawal, (typedData) =>
+      const result = await approve(agentId, approveWith, (typedData) =>
         signTypedDataAsync(typedData),
       );
       if (result.isErr()) {
@@ -129,6 +167,7 @@ export function useWithdrawalRun({
       ]);
       onApproved(result.value);
     }
+    await queryClient.invalidateQueries({ queryKey: keys.setups(agentId) });
     setRunning(false);
     return true;
   }

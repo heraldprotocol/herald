@@ -43,6 +43,8 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 | [adr/0007](../adr/0007-deep-modules-enforced-by-dependency-cruiser.md) | Package boundaries are enforced by dependency-cruiser                                          |
 | [adr/0008](../adr/0008-agent-names-resolve-through-ccip-read.md)       | Agent names resolve through our own CCIP-Read gateway                                          |
 | [adr/0009](../adr/0009-factory-address-is-chain-independent.md)        | The factory's address depends only on its init code and a fixed salt                           |
+| [adr/0013](../adr/0013-no-turnstile.md)                                | No Turnstile on sign-up or Agent creation; rate limits and caps remain                         |
+| [adr/0014](../adr/0014-one-dashboard-per-environment.md)               | One dashboard per Environment, one Facilitator and Relayer for both                            |
 
 ## Decided at a glance
 
@@ -58,5 +60,6 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 - **Gas:** the Facilitator pays for Payments. The Relayer pays for account deploys, account setup and Withdrawals. Agent names cost no gas.
 - **Revenue:** none for the hackathon. Uniswap's `integratorFees` is the lever for later.
 - **Limits:** $1 minimum per Transfer, 10 Withdrawals per Agent per day, one Transfer per chain, 3 Agents per Provider, Agent creation behind rate limits.
+- **Dashboard:** one per Environment, showing one Balance per Agent with no split by chain.
 - **Stack:** TypeScript and Vite+. Hono on Cloudflare Workers, Durable Objects, D1 with Drizzle, TanStack Start with shadcn/ui, Foundry for the factory and the Operator contract, viem and `@bloxchain/sdk`.
 - **Out of scope for the hackathon:** Jobs (ERC-8183), agent identity (ERC-8004), Additional Signers, changing or recovering the Signer, passkeys, Solana, a platform fee, primary (reverse) ENS names, upgrading the Operator contract.

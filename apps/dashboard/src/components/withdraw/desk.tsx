@@ -17,7 +17,6 @@ import {
   holdingsOf,
   isSwap,
   listedFor,
-  needsSetup,
   planOf,
   recipientOf,
   setupNote,
@@ -28,6 +27,8 @@ import type { Funding } from "@/components/withdraw/draft";
 import type { Draft } from "@/components/withdraw/draft";
 import { usePastedToken } from "@/components/withdraw/pasted-token";
 import { ReviewColumn } from "@/components/withdraw/review";
+import { useSetupRun } from "@/components/withdraw/run";
+import { StepList } from "@/components/withdraw/steps";
 import { FromGroup } from "@/components/withdraw/from";
 import { api } from "@/lib/api";
 import { chainsOf } from "@/lib/marks";
@@ -90,6 +91,13 @@ export function WithdrawDesk({
         : undefined;
   const recipient = recipientOf(draft, address ?? signer);
   const plan = planOf({ funding, destination: destinationId, token, recipient });
+  const setupRun = useSetupRun({
+    agentId: agent.id,
+    chainIds: plan
+      ? [...plan.sources.map((source) => source.chainId), plan.destination.chainId]
+      : [],
+    setups,
+  });
   const swap = isSwap(destination, token);
   const locked = phase.name !== "form" || building;
 
@@ -112,6 +120,12 @@ export function WithdrawDesk({
   async function review() {
     if (!plan) {
       return;
+    }
+    if (setupRun.steps.length > 0) {
+      setBuildError(undefined);
+      if (!(await setupRun.start())) {
+        return;
+      }
     }
     setBuilding(true);
     setBuildError(undefined);
@@ -147,16 +161,16 @@ export function WithdrawDesk({
     loading: balancesLoading,
     funding,
   });
-  const setup = needsSetup(
-    [...funding.sources.map((source) => source.chainId), ...(destinationId ? [destinationId] : [])],
-    setups,
-  );
 
-  const reviewLabel = building
-    ? swap
-      ? "Getting a Uniswap quote…"
-      : "Building…"
-    : "Review Withdrawal";
+  const reviewLabel = setupRun.running
+    ? "Setting up…"
+    : setupRun.steps.length > 0
+      ? "Set up and review"
+      : building
+        ? swap
+          ? "Getting a Uniswap quote…"
+          : "Building…"
+        : "Review Withdrawal";
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-12">
@@ -217,10 +231,10 @@ export function WithdrawDesk({
                 form="withdraw-form"
                 size="lg"
                 className="h-11 w-full gap-2 px-5 text-[15px] max-lg:hidden"
-                disabled={plan === undefined || building}
+                disabled={plan === undefined || building || setupRun.running}
                 aria-describedby={blocker ? "withdraw-blocker" : undefined}
               >
-                {building ? <Spinner data-icon="inline-start" /> : null}
+                {building || setupRun.running ? <Spinner data-icon="inline-start" /> : null}
                 {reviewLabel}
               </Button>
               {blocker ? (
@@ -232,10 +246,15 @@ export function WithdrawDesk({
                   Up to 10 reviews per Agent per day.
                 </p>
               )}
-              {setup ? (
+              {setupRun.steps.length > 0 ? (
                 <p className="px-1 text-[13px] text-pretty text-muted-foreground">{setupNote}</p>
               ) : null}
             </div>
+            {setupRun.running || setupRun.failed ? (
+              <Panel className="p-5">
+                <StepList run={setupRun} />
+              </Panel>
+            ) : null}
             {buildError ? (
               <Notice tone="danger" title="Couldn’t build the Withdrawal">
                 {buildError}
@@ -270,10 +289,10 @@ export function WithdrawDesk({
             form="withdraw-form"
             size="lg"
             className="h-11 min-w-0 flex-1 gap-2 px-5 text-[15px]"
-            disabled={plan === undefined || building}
+            disabled={plan === undefined || building || setupRun.running}
             aria-describedby={blocker ? "withdraw-blocker" : undefined}
           >
-            {building ? <Spinner data-icon="inline-start" /> : null}
+            {building || setupRun.running ? <Spinner data-icon="inline-start" /> : null}
             {reviewLabel}
           </Button>
         </div>

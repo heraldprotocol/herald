@@ -361,6 +361,14 @@ export const fixtures = {
     if (!agent || !destination) {
       return refused("chain_not_found", "That chain isn't in this Environment.", 404);
     }
+    const touched = [...plan.sources.map((source) => source.chainId), destination.chainId];
+    if (touched.some((chainId) => setupOf(agentId).get(chainId) !== "set_up")) {
+      return refused(
+        "not_set_up",
+        "This Agent's Address isn't set up on every chain in this Withdrawal yet.",
+        409,
+      );
+    }
     const balances = balancesFor(agentId);
     const sources = plan.sources.flatMap((source) => {
       const chain = activeChains().find((candidate) => candidate.chainId === source.chainId);
