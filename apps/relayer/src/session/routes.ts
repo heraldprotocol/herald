@@ -54,6 +54,21 @@ function present(error: SignInError | NotSignedInError | DatabaseError): Failure
       code: "nonce_refused",
       message: "This sign-in message was already used or has expired. Sign in again.",
     }),
+    SignUpRateLimitedError: (e): Failure => ({
+      status: 429,
+      code: "sign_up_rate_limited",
+      message: e.message,
+    }),
+    SignUpRateLimiterUnavailableError: (): Failure => ({
+      status: 503,
+      code: "unavailable",
+      message: "The Relayer is unavailable right now. Retry shortly.",
+    }),
+    SignUpDailyLimitReachedError: (e): Failure => ({
+      status: 429,
+      code: "sign_up_daily_limit_reached",
+      message: e.message,
+    }),
     NotSignedInError: (): Failure => ({
       status: 401,
       code: "not_signed_in",
@@ -68,8 +83,11 @@ function present(error: SignInError | NotSignedInError | DatabaseError): Failure
 }
 
 function fail(c: Context, error: SignInError | NotSignedInError | DatabaseError) {
-  if (error._tag === "DatabaseError") {
+  if (error._tag === "DatabaseError" || error._tag === "SignUpRateLimiterUnavailableError") {
     console.error(error.message, error.cause);
+  }
+  if (error._tag === "SignUpRateLimitedError") {
+    c.header("retry-after", "60");
   }
   const { status, code, message } = present(error);
   return c.json({ error: { code, message } }, status);
@@ -97,12 +115,16 @@ export const sessionRoutes = new Hono<{ Bindings: Env }>()
     }),
     async (c) => {
       const body = c.req.valid("json");
-      const signedIn = await signIn(database(c.env.DB), {
-        message: body.message,
-        signature: body.signature,
-        domain: new URL(c.req.url).host,
-        now: new Date(),
-      });
+      const signedIn = await signIn(
+        { db: database(c.env.DB), signUpLimiter: c.env.SIGN_UP_IP_LIMITER },
+        {
+          message: body.message,
+          signature: body.signature,
+          domain: new URL(c.req.url).host,
+          remoteIp: c.req.header("cf-connecting-ip"),
+          now: new Date(),
+        },
+      );
       if (signedIn.isErr()) {
         return fail(c, signedIn.error);
       }

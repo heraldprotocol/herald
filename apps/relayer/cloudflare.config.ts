@@ -37,6 +37,10 @@ export default defineConfig({
         namespace: "1002",
         simple: { limit: 5, period: 60 },
       }),
+      SIGN_UP_IP_LIMITER: bindings.rateLimit({
+        namespace: "1003",
+        simple: { limit: 10, period: 60 },
+      }),
       ENS_GATEWAY_SIGNER_KEY: bindings.secret(),
       RELAYER_KEY: bindings.secret(),
       UNISWAP_API_KEY: bindings.secret(),

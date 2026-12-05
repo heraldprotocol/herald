@@ -8,4 +8,4 @@ Sign-up and Agent creation take no Turnstile check, for a smoother sign-up and A
 
 ## Consequences
 
-- Nothing rate-limits `POST /session` itself, so a script with fresh wallets can create Providers and API keys without limit. Each Provider still gets at most 3 Agents, under the same limits as everyone else.
+- `POST /session` has a burst rate limit per IP and a daily cap per IP on new Providers, so a script with fresh wallets can't create Providers and API keys without limit. Each Provider still gets at most 3 Agents, under the same limits as everyone else.

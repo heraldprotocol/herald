@@ -1,16 +1,16 @@
 import { checkAgentLabel } from "@hrld/core/agent-names";
 import type { AgentNameError } from "@hrld/core/agent-names";
 import { predictReceivingAddress } from "@hrld/core/receiving-addresses";
-import { agents, dailyCounters } from "@hrld/db/schema";
+import { agents } from "@hrld/db/schema";
 import { Result } from "better-result";
-import { and, asc, count, eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import { getAddress } from "viem";
 import type { Address } from "viem";
 import { query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import type { Provider } from "../session/sessions.ts";
-import { readLimits } from "../limits.ts";
-import type { Limits } from "../limits.ts";
+import { dailyCount, readLimits } from "../limits.ts";
+import type { DailyCounter, Limits } from "../limits.ts";
 import { sha256Hex } from "../session/secrets.ts";
 import {
   AgentCreationConflictError,
@@ -133,8 +133,6 @@ async function nameIsFree(
   );
 }
 
-type DailyCounter = { counter: string; key: string; day: string };
-
 type NewAgent = {
   id: string;
   providerId: string;
@@ -150,26 +148,6 @@ type StoreAgentError =
   | AgentCreationConflictError
   | DailyLimitReachedError
   | DatabaseError;
-
-async function dailyCount(
-  db: Database,
-  counter: DailyCounter,
-): Promise<Result<number, DatabaseError>> {
-  const rows = await query("read a daily counter", () =>
-    db
-      .select({ count: dailyCounters.count })
-      .from(dailyCounters)
-      .where(
-        and(
-          eq(dailyCounters.counter, counter.counter),
-          eq(dailyCounters.key, counter.key),
-          eq(dailyCounters.day, counter.day),
-        ),
-      )
-      .limit(1),
-  );
-  return rows.map(([row]) => row?.count ?? 0);
-}
 
 async function storeAgent(
   db: Database,

@@ -43,6 +43,13 @@
       "when": 1796446289908,
       "tag": "0005_swaps",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796488533734,
+      "tag": "0006_sign_up_limit",
+      "breakpoints": true
     }
   ]
 }
