@@ -182,3 +182,22 @@ export async function listWithdrawals(cookie: string, agentId: string): Promise<
     headers: { cookie },
   });
 }
+
+export async function listApiKeys(cookie: string): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/api-keys`, { headers: { cookie } });
+}
+
+export async function createApiKey(cookie: string, body: { name: unknown }): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/api-keys`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function revokeApiKey(cookie: string, id: string): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/api-keys/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { cookie },
+  });
+}

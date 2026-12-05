@@ -1,8 +1,8 @@
-import { hashApiKey } from "@hrld/core/api-keys";
 import { providers, sessions, signInNonces } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, eq, gt, lte } from "drizzle-orm";
 import type { Hex } from "viem";
+import { defaultApiKeyName, newApiKey } from "../api-keys/api-keys.ts";
 import { query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import { dailyCount, ipDailyCounter, readLimits } from "../limits.ts";
@@ -199,8 +199,7 @@ async function createProvider(
   >
 > {
   const provider = { id: crypto.randomUUID(), signer };
-  const apiKey = `hrld_${randomToken(32)}`;
-  const hash = hashApiKey(apiKey);
+  const apiKey = newApiKey(defaultApiKeyName);
   const { counter, limit } = allowance;
   const d1 = db.$client;
   const created = await query("create a Provider and its API key and count the sign-up", () =>
@@ -225,10 +224,10 @@ async function createProvider(
         ),
       d1
         .prepare(
-          `INSERT INTO api_keys (id, provider_id, hash, created_at)
-          SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM providers WHERE id = ?2)`,
+          `INSERT INTO api_keys (id, provider_id, name, prefix, hash, created_at)
+          SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM providers WHERE id = ?2)`,
         )
-        .bind(crypto.randomUUID(), provider.id, hash, now.getTime()),
+        .bind(apiKey.id, provider.id, apiKey.name, apiKey.prefix, apiKey.hash, now.getTime()),
       d1
         .prepare(
           `INSERT INTO daily_counters (counter, key, day, count)
@@ -242,7 +241,7 @@ async function createProvider(
     ]),
   );
   if (created.isOk() && created.value[0]?.meta.changes === 1) {
-    return Result.ok({ provider, apiKey });
+    return Result.ok({ provider, apiKey: apiKey.secret });
   }
   const raced = await findProvider(db, signer);
   return raced.andThen((existing) => {

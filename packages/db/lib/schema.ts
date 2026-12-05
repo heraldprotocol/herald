@@ -6,15 +6,22 @@ export const providers = sqliteTable("providers", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
-export const apiKeys = sqliteTable("api_keys", {
-  id: text("id").primaryKey(),
-  providerId: text("provider_id")
-    .notNull()
-    .unique()
-    .references(() => providers.id),
-  hash: text("hash").notNull().unique(),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-});
+export const apiKeys = sqliteTable(
+  "api_keys",
+  {
+    id: text("id").primaryKey(),
+    providerId: text("provider_id")
+      .notNull()
+      .references(() => providers.id),
+    name: text("name").notNull().default("Default"),
+    prefix: text("prefix"),
+    hash: text("hash").notNull().unique(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [index("api_keys_provider_id_created_at").on(table.providerId, table.createdAt)],
+);
 
 export const signInNonces = sqliteTable(
   "sign_in_nonces",
