@@ -53,6 +53,6 @@ cast send 0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4 'setResolver(uint256,addres
 AGENT_NAME=test-agent.xhrld.eth RECEIVING_ADDRESS=0x... vpx script/resolve-agent.ts
 ```
 
-Set `RESOLVER_ADDRESS` to check a resolver through the Universal Resolver's `resolveWithResolver` before `xhrld.eth` points at it.
+Set `ENVIRONMENT=mainnet` to check the mainnet chains through Ethereum's Universal Resolver, using `ETHEREUM_RPC_URL`. Set `RESOLVER_ADDRESS` to check a resolver through the Universal Resolver's `resolveWithResolver` before `xhrld.eth` points at it.
 
 The resolver tests read the gateway answers signed by `@hrld/core` in `packages/core/tests/fixtures/ens-gateway/`, so the contract and the gateway must agree on the signature.
