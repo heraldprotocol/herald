@@ -57,6 +57,13 @@
       "when": 1796493248317,
       "tag": "0007_setup_sends",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796499474393,
+      "tag": "0008_api_keys",
+      "breakpoints": true
     }
   ]
 }

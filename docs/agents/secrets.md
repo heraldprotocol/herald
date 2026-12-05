@@ -25,12 +25,13 @@ Each Worker reads the same names locally from its `.dev.vars` and when deployed 
 
 ## Dashboard
 
-| File                             | Variable                        | Value                    |
-| -------------------------------- | ------------------------------- | ------------------------ |
-| `apps/dashboard/.env`            | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID |
-| `apps/dashboard/.env.production` | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID |
+| File                             | Variable                        | Value                                                 |
+| -------------------------------- | ------------------------------- | ----------------------------------------------------- |
+| `apps/dashboard/.env`            | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID                              |
+| `apps/dashboard/.env.production` | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID                              |
+| `apps/dashboard/.env.production` | `VITE_FLAG_API_KEY_MANAGEMENT`  | `true`, so Providers list, create and revoke API keys |
 
-It is public and ends up in the browser bundle.
+They are public and end up in the browser bundle.
 
 ## Contracts: `contracts/.env`
 

@@ -10,6 +10,7 @@ export default defineConfig(async () => ({
       config: true,
       remoteBindings: false,
       miniflare: {
+        d1Databases: ["PRE_MULTIPLE_KEYS_DB"],
         bindings: {
           ENS_GATEWAY_SIGNER_KEY:
             "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d",

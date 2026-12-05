@@ -26,19 +26,13 @@ export function newAddress(): Address {
 export async function newProvider(agentCount = 1): Promise<TestProvider> {
   const db = drizzle(env.DB);
   const id = crypto.randomUUID();
-  const apiKey = `hrld_${crypto.randomUUID()}`;
   const now = new Date();
   const created: Array<TestAgent> = Array.from({ length: agentCount }, () => ({
     id: crypto.randomUUID(),
     receivingAddress: newAddress(),
   }));
   await db.insert(providers).values({ id, signer: newAddress(), createdAt: now });
-  await db.insert(apiKeys).values({
-    id: crypto.randomUUID(),
-    providerId: id,
-    hash: hashApiKey(apiKey),
-    createdAt: now,
-  });
+  const { apiKey } = await addApiKey(id);
   for (const [number, agent] of created.entries()) {
     await db.insert(agents).values({
       id: agent.id,
@@ -50,6 +44,36 @@ export async function newProvider(agentCount = 1): Promise<TestProvider> {
     });
   }
   return { id, apiKey, agents: created };
+}
+
+export type TestApiKey = { id: string; apiKey: string };
+
+export async function addApiKey(
+  providerId: string,
+  fields: { lastUsedAt?: Date; revokedAt?: Date } = {},
+): Promise<TestApiKey> {
+  const id = crypto.randomUUID();
+  const apiKey = `hrld_${crypto.randomUUID()}`;
+  await drizzle(env.DB)
+    .insert(apiKeys)
+    .values({
+      id,
+      providerId,
+      name: "Default",
+      prefix: apiKey.slice(0, 9),
+      hash: hashApiKey(apiKey),
+      createdAt: new Date(),
+      ...fields,
+    });
+  return { id, apiKey };
+}
+
+export async function lastUsedAtOf(apiKeyId: string): Promise<Date | null> {
+  const [row] = await drizzle(env.DB)
+    .select({ lastUsedAt: apiKeys.lastUsedAt })
+    .from(apiKeys)
+    .where(eq(apiKeys.id, apiKeyId));
+  return row?.lastUsedAt ?? null;
 }
 
 export async function getSupported(headers: HeadersInit = {}): Promise<Response> {

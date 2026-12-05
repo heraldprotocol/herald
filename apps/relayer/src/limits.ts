@@ -7,6 +7,7 @@ import { sha256Hex } from "./session/secrets.ts";
 
 const defaults = {
   agents_per_provider: 3,
+  active_api_keys_per_provider: 10,
   agent_creations_per_ip_per_day: 10,
   sign_ups_per_ip_per_day: 5,
   withdrawals_per_agent_per_day: 10,

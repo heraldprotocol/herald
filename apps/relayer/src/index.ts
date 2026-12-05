@@ -1,6 +1,7 @@
 import { enabledEnvironments } from "@hrld/core/environments";
 import { Hono } from "hono";
 import { agentRoutes } from "./agents/routes.ts";
+import { apiKeyRoutes } from "./api-keys/routes.ts";
 import { ensRoutes } from "./ens/routes.ts";
 import { nameRoutes } from "./names/routes.ts";
 import { sessionRoutes } from "./session/routes.ts";
@@ -17,6 +18,8 @@ app.get("/health", (c) =>
 app.route("/session", sessionRoutes);
 
 app.route("/agents", agentRoutes);
+
+app.route("/api-keys", apiKeyRoutes);
 
 app.route("/ens", ensRoutes);
 
