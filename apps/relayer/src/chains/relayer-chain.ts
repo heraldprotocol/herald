@@ -78,13 +78,16 @@ export class RelayerChain extends DurableObject<Env> {
     const account = relayerAccount(this.env);
     return Result.tryPromise({
       try: async () => {
-        await this.#reconcile(client, account.address);
+        const outstanding = await this.#recoverDropped(client, account.address);
         const stored = (await this.ctx.storage.get<number>(nonceKey(account.address))) ?? 0;
         const pending = await client.getTransactionCount({
           address: account.address,
           blockTag: "pending",
         });
-        const nonce = Math.max(stored, pending);
+        let nonce = Math.max(stored, pending);
+        while (outstanding.has(nonce)) {
+          nonce += 1;
+        }
         const fees = await client.estimateFeesPerGas();
         const floor = chain.minBaseFeePerGas + fees.maxPriorityFeePerGas;
         const serializedTransaction = await account.signTransaction({
@@ -115,32 +118,36 @@ export class RelayerChain extends DurableObject<Env> {
     });
   }
 
-  async #reconcile(client: PublicClient, relayer: Address): Promise<void> {
+  async #recoverDropped(client: PublicClient, relayer: Address): Promise<Set<number>> {
     const records = await this.ctx.storage.list<SentRecord>({ prefix: sentPrefix(relayer) });
+    const outstanding = new Set<number>();
     if (records.size === 0) {
-      return;
+      return outstanding;
     }
     const mined = await client.getTransactionCount({ address: relayer, blockTag: "latest" });
-    const outstanding = [...records.values()].sort((a, b) => a.nonce - b.nonce);
-    for (const record of outstanding) {
+    const sorted = [...records.values()].sort((a, b) => a.nonce - b.nonce);
+    for (const record of sorted) {
       const key = sentKey(relayer, record.nonce);
       if (record.nonce < mined) {
         await this.ctx.storage.delete(key);
         continue;
       }
       if (Date.now() - record.sentAt < droppedAfterMs || (await isKnown(client, record.hash))) {
+        outstanding.add(record.nonce);
         continue;
       }
       if (!record.rebroadcast && (await rebroadcast(client, record))) {
         await this.ctx.storage.put(key, { ...record, sentAt: Date.now(), rebroadcast: true });
+        outstanding.add(record.nonce);
         continue;
       }
       const pending = await client.getTransactionCount({ address: relayer, blockTag: "pending" });
-      await Promise.all([
-        this.ctx.storage.delete(key),
-        this.ctx.storage.put(nonceKey(relayer), pending),
-      ]);
+      await this.ctx.storage.transaction(async (storage) => {
+        await storage.delete(key);
+        await storage.put(nonceKey(relayer), pending);
+      });
     }
+    return outstanding;
   }
 }
 
@@ -157,10 +164,8 @@ async function isKnown(client: PublicClient, hash: Hex): Promise<boolean> {
 }
 
 async function rebroadcast(client: PublicClient, record: SentRecord): Promise<boolean> {
-  const sent = await Result.tryPromise(() =>
-    client.sendRawTransaction({ serializedTransaction: record.raw }),
-  );
-  return sent.isOk() && (await isKnown(client, record.hash));
+  await Result.tryPromise(() => client.sendRawTransaction({ serializedTransaction: record.raw }));
+  return isKnown(client, record.hash);
 }
 
 function errorReason(cause: unknown): string {

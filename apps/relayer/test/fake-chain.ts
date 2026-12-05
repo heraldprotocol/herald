@@ -155,6 +155,7 @@ export class FakeChain {
   holdReceipts = false;
   holdTransactions = false;
   #held: Array<TransactionSerializedEIP1559> = [];
+  #queued = new Map<number, TransactionSerializedEIP1559>();
   #known = new Map<Hex, TransactionSerializedEIP1559>();
   #accounts = new Map<Address, Account>();
   #receipts = new Map<Hex, Receipt>();
@@ -260,9 +261,7 @@ export class FakeChain {
         return this.isDeployed(getAddress(address)) ? "0x363d3d373d3d3d363d73" : "0x";
       }
       case "eth_getTransactionCount":
-        return toHex(
-          params[1] === "pending" ? this.relayerNonce + this.#held.length : this.relayerNonce,
-        );
+        return toHex(params[1] === "pending" ? this.#pendingNonce : this.relayerNonce);
       case "eth_getTransactionByHash":
         return this.#transaction(z.string().parse(params[0]));
       case "eth_call":
@@ -370,12 +369,10 @@ export class FakeChain {
     if (transaction.chainId !== this.chainId) {
       throw new RpcError("invalid chain id");
     }
-    const pendingNonce = this.relayerNonce + this.#held.length;
-    if (transaction.nonce !== pendingNonce) {
-      this.rejectedNonces.push(transaction.nonce ?? -1);
-      throw new RpcError(
-        `nonce too low: next nonce ${pendingNonce}, tx nonce ${transaction.nonce}`,
-      );
+    const nonce = transaction.nonce ?? -1;
+    if (nonce < this.#pendingNonce) {
+      this.rejectedNonces.push(nonce);
+      throw new RpcError(`nonce too low: next nonce ${this.#pendingNonce}, tx nonce ${nonce}`);
     }
     const hash = keccak256(serializedTransaction);
     if (this.droppingSends > 0) {
@@ -383,12 +380,26 @@ export class FakeChain {
       return hash;
     }
     this.#known.set(hash, serializedTransaction);
-    if (this.holdTransactions) {
-      this.#held.push(serializedTransaction);
-      return hash;
-    }
-    await this.#mine(serializedTransaction);
+    this.#queued.set(nonce, serializedTransaction);
+    await this.#promoteQueued();
     return hash;
+  }
+
+  get #pendingNonce(): number {
+    return this.relayerNonce + this.#held.length;
+  }
+
+  async #promoteQueued(): Promise<void> {
+    let next = this.#queued.get(this.#pendingNonce);
+    while (next) {
+      this.#queued.delete(this.#pendingNonce);
+      if (this.holdTransactions) {
+        this.#held.push(next);
+      } else {
+        await this.#mine(next);
+      }
+      next = this.#queued.get(this.#pendingNonce);
+    }
   }
 
   async mineHeldTransactions(): Promise<void> {
@@ -396,6 +407,7 @@ export class FakeChain {
     for (const serializedTransaction of this.#held.splice(0)) {
       await this.#mine(serializedTransaction);
     }
+    await this.#promoteQueued();
   }
 
   async #mine(serializedTransaction: TransactionSerializedEIP1559): Promise<void> {

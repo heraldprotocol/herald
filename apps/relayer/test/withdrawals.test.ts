@@ -311,18 +311,18 @@ describe("refusing to build a Withdrawal", () => {
   });
 });
 
-async function twoFundedAgents() {
+async function agentsOnOneChain() {
   const chains = fakeChains();
   const chain = chains[baseSepolia];
-  const [first, second] = await Promise.all([newAgent(), newAgent()]);
-  for (const { agent, wallet } of [first, second]) {
+  const [first, second, third] = await Promise.all([newAgent(), newAgent(), newAgent()]);
+  for (const { agent, wallet } of [first, second, third]) {
     chain.setUpDirectly(wallet.address, 0);
     chain.fund(agent.receivingAddress, 1_000_000n);
   }
-  return { chain, first, second };
+  return { chain, first, second, third };
 }
 
-async function approved({ cookie, agent, wallet }: Awaited<ReturnType<typeof newAgent>>) {
+async function approvedWithdrawal({ cookie, agent, wallet }: Awaited<ReturnType<typeof newAgent>>) {
   const withdrawal = await built(cookie, agent.id, newWallet().address);
   await approveWithdrawal(cookie, agent.id, withdrawal.id, await sign(wallet, withdrawal));
   return withdrawal;
@@ -642,9 +642,9 @@ describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", 
   test("rebroadcasts the dropped transaction, and both Withdrawals are delivered", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
-    const { chain, first, second } = await twoFundedAgents();
+    const { chain, first, second } = await agentsOnOneChain();
     chain.droppingSends = 1;
-    const dropped = await approved(first);
+    const dropped = await approvedWithdrawal(first);
     await runUntil(
       first.cookie,
       first.agent.id,
@@ -653,7 +653,7 @@ describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", 
     );
 
     vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
-    const next = await approved(second);
+    const next = await approvedWithdrawal(second);
 
     await runUntil(second.cookie, second.agent.id, next.id, (seen) => seen.status === "completed");
     await runUntil(first.cookie, first.agent.id, dropped.id, (seen) => seen.status === "completed");
@@ -667,9 +667,9 @@ describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", 
   test("fills the gap with the next transaction when the rebroadcast is dropped too", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
-    const { chain, first, second } = await twoFundedAgents();
+    const { chain, first, second } = await agentsOnOneChain();
     chain.droppingSends = 2;
-    const dropped = await approved(first);
+    const dropped = await approvedWithdrawal(first);
     await runUntil(
       first.cookie,
       first.agent.id,
@@ -678,7 +678,7 @@ describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", 
     );
 
     vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
-    const next = await approved(second);
+    const next = await approvedWithdrawal(second);
 
     await runUntil(second.cookie, second.agent.id, next.id, (seen) => seen.status === "completed");
     expect(chain.rejectedNonces).toEqual([]);
@@ -687,12 +687,45 @@ describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", 
     ]);
   });
 
+  test("waits 60 seconds before rebroadcasting a transaction the chain doesn't know", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chain, first, second, third } = await agentsOnOneChain();
+    chain.droppingSends = 1;
+    const dropped = await approvedWithdrawal(first);
+    await runUntil(
+      first.cookie,
+      first.agent.id,
+      dropped.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+    vi.setSystemTime(new Date("2026-12-06T10:00:30Z"));
+    const queued = await approvedWithdrawal(second);
+    await runUntil(
+      second.cookie,
+      second.agent.id,
+      queued.id,
+      (seen) => seen.transfers[0]?.status === "submitted",
+    );
+
+    expect(minedRuns(chain)).toEqual([]);
+    vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
+    const last = await approvedWithdrawal(third);
+    await runUntil(third.cookie, third.agent.id, last.id, (seen) => seen.status === "completed");
+    expect(chain.rejectedNonces).toEqual([]);
+    expect(minedRuns(chain)).toEqual([
+      { nonce: 0, account: first.agent.receivingAddress, succeeded: true },
+      { nonce: 1, account: second.agent.receivingAddress, succeeded: true },
+      { nonce: 2, account: third.agent.receivingAddress, succeeded: true },
+    ]);
+  });
+
   test("leaves a slow transaction the chain still knows alone, and sends the next one after it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
-    const { chain, first, second } = await twoFundedAgents();
+    const { chain, first, second } = await agentsOnOneChain();
     chain.holdTransactions = true;
-    const slow = await approved(first);
+    const slow = await approvedWithdrawal(first);
     await runUntil(
       first.cookie,
       first.agent.id,
@@ -701,7 +734,7 @@ describe("a Withdrawal behind an unconfirmed Relayer transaction on its chain", 
     );
 
     vi.setSystemTime(new Date("2026-12-06T10:01:01Z"));
-    const next = await approved(second);
+    const next = await approvedWithdrawal(second);
     await runUntil(
       second.cookie,
       second.agent.id,
