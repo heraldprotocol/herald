@@ -94,7 +94,7 @@ async function untilChain(
 }
 
 function deployed(status: ChainStatus): boolean {
-  return status !== "not_deployed";
+  return status === "deployed" || status === "set_up";
 }
 
 function setUp(status: ChainStatus): boolean {

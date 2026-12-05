@@ -17,6 +17,7 @@ const signature: Hex = `0x${"ab".repeat(65)}`;
 
 type SlowRelayer = {
   dropNextPoll: boolean;
+  unavailableNextPoll: boolean;
   failWith: string | undefined;
   readonly status: Status;
 };
@@ -36,6 +37,7 @@ function slowRelayer(start: Status, { pollsUntilMined }: { pollsUntilMined: numb
   });
   const relayer: SlowRelayer = {
     dropNextPoll: false,
+    unavailableNextPoll: false,
     failWith: undefined,
     get status() {
       return status;
@@ -52,6 +54,10 @@ function slowRelayer(start: Status, { pollsUntilMined }: { pollsUntilMined: numb
       if (relayer.dropNextPoll) {
         relayer.dropNextPoll = false;
         throw new TypeError("network connection lost");
+      }
+      if (relayer.unavailableNextPoll) {
+        relayer.unavailableNextPoll = false;
+        return Response.json({ chains: [{ ...chain(), status: "unavailable" }] });
       }
       polls += 1;
       if (inFlight && relayer.failWith) {
@@ -148,8 +154,10 @@ describe("setting up a chain while the chain is slow", () => {
   });
 
   it("waits for the deploy to be mined before asking for the setup messages", async () => {
-    slowRelayer("not_deployed", { pollsUntilMined: 3 });
+    const relayer = slowRelayer("not_deployed", { pollsUntilMined: 3 });
     const setup = run();
+    await vi.advanceTimersByTimeAsync(1);
+    relayer.unavailableNextPoll = true;
 
     await vi.advanceTimersByTimeAsync(3000 * 2);
 
