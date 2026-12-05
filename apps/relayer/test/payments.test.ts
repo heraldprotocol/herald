@@ -1,12 +1,8 @@
 import { payments } from "@hrld/db/schema";
 import { env, exports } from "cloudflare:workers";
 import { drizzle } from "drizzle-orm/d1";
-import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import { createAgent, fakeTurnstile, newLabel, relayerUrl, signedInCookie } from "./fixtures.ts";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+import { describe, expect, test } from "vite-plus/test";
+import { createAgent, newLabel, relayerUrl, signedInCookie } from "./fixtures.ts";
 
 type AgentBody = { agent: { id: string; receivingAddress: string } };
 
@@ -39,7 +35,6 @@ const buyer = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 
 describe("an Agent's payment log", () => {
   test("lists the Payments the Facilitator settled, newest first, with chain, Buyer, amount and transaction", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     const agent = await newAgent(cookie);
     await settled({
@@ -105,7 +100,6 @@ describe("an Agent's payment log", () => {
   });
 
   test("shows a Payment in a token that isn't the chain's default without a symbol", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     const agent = await newAgent(cookie);
     await settled({
@@ -131,7 +125,6 @@ describe("an Agent's payment log", () => {
   });
 
   test("is empty for an Agent nobody has paid yet", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     const agent = await newAgent(cookie);
 
@@ -142,7 +135,6 @@ describe("an Agent's payment log", () => {
   });
 
   test("is not shown to another Provider", async () => {
-    fakeTurnstile();
     const agent = await newAgent(await signedInCookie());
     await settled({
       agentId: agent.id,

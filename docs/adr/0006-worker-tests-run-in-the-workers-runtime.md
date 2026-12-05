@@ -1,6 +1,6 @@
 # Worker tests run in the Workers runtime under `vp test`
 
-The Facilitator and Relayer are tested through their HTTP APIs inside the Workers runtime with `@cloudflare/vitest-plugin`. Each Worker is its own Vitest project with its own `vite.config.ts`, which adds `cloudflareTest({ config: true, remoteBindings: false })` and so reads that Worker's `cloudflare.config.ts`. Miniflare simulates D1, Durable Objects with alarms, and the Rate Limiting binding locally, so tests use the real bindings instead of fakes that could disagree with the runtime. Services outside Cloudflare (chain RPCs, the Trading API, ENS, Turnstile) are faked at adapter interfaces in `@hrld/core`.
+The Facilitator and Relayer are tested through their HTTP APIs inside the Workers runtime with `@cloudflare/vitest-plugin`. Each Worker is its own Vitest project with its own `vite.config.ts`, which adds `cloudflareTest({ config: true, remoteBindings: false })` and so reads that Worker's `cloudflare.config.ts`. Miniflare simulates D1, Durable Objects with alarms, and the Rate Limiting binding locally, so tests use the real bindings instead of fakes that could disagree with the runtime. Services outside Cloudflare (chain RPCs, the Trading API, ENS) are faked at adapter interfaces in `@hrld/core`.
 
 ## Considered Options
 

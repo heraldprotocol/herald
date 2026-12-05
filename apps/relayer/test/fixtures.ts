@@ -2,36 +2,11 @@ import { exports } from "cloudflare:workers";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { createSiweMessage } from "viem/siwe";
-import { vi } from "vite-plus/test";
-import { z } from "zod";
 
 export const relayerUrl = "https://relayer.test";
 
-export const passingTurnstileToken = "turnstile-pass";
-
 export function newWallet(): PrivateKeyAccount {
   return privateKeyToAccount(generatePrivateKey());
-}
-
-const siteverifyBody = z.object({ secret: z.string(), response: z.string() });
-
-export function fakeTurnstile() {
-  const realFetch = globalThis.fetch;
-  const checks: Array<{ secret: string; response: string }> = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (request.url !== "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
-      return realFetch(input, init);
-    }
-    const body = siteverifyBody.parse(await request.json());
-    checks.push(body);
-    const success = body.response === passingTurnstileToken;
-    return Response.json({
-      success,
-      "error-codes": success ? [] : ["invalid-input-response"],
-    });
-  });
-  return { checks };
 }
 
 export async function requestNonce(): Promise<string> {
@@ -59,11 +34,7 @@ export function signInMessage(
   });
 }
 
-export async function postSignIn(body: {
-  message: string;
-  signature: string;
-  turnstileToken?: string;
-}): Promise<Response> {
+export async function postSignIn(body: { message: string; signature: string }): Promise<Response> {
   return exports.default.fetch(`${relayerUrl}/session`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -71,13 +42,10 @@ export async function postSignIn(body: {
   });
 }
 
-export async function signIn(
-  wallet: PrivateKeyAccount,
-  turnstileToken: string = passingTurnstileToken,
-): Promise<Response> {
+export async function signIn(wallet: PrivateKeyAccount): Promise<Response> {
   const message = signInMessage(wallet, await requestNonce());
   const signature = await wallet.signMessage({ message });
-  return postSignIn({ message, signature, turnstileToken });
+  return postSignIn({ message, signature });
 }
 
 export function sessionCookie(response: Response): string {
@@ -100,13 +68,13 @@ export async function signedInCookie(wallet: PrivateKeyAccount = newWallet()): P
 
 export async function createAgent(
   cookie: string,
-  body: { label: string; turnstileToken?: string },
+  body: { label: string },
   ip: string = newIp(),
 ): Promise<Response> {
   return exports.default.fetch(`${relayerUrl}/agents`, {
     method: "POST",
     headers: { "content-type": "application/json", cookie, "cf-connecting-ip": ip },
-    body: JSON.stringify({ turnstileToken: passingTurnstileToken, ...body }),
+    body: JSON.stringify(body),
   });
 }
 

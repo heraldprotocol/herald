@@ -10,7 +10,6 @@ import {
   approveWithdrawal,
   buildWithdrawal,
   createAgent,
-  fakeTurnstile,
   getWithdrawal,
   newLabel,
   newWallet,
@@ -20,7 +19,6 @@ import {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 type WithdrawalBody = {
@@ -51,7 +49,6 @@ const usdcBaseSepolia = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const eth = "0x0000000000000000000000000000000000000000";
 
 async function fundedAgent(amount: bigint, chainId: number = baseSepolia) {
-  fakeTurnstile();
   const chains = fakeChains();
   const api = fakeTradingApi();
   const wallet = newWallet();

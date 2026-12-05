@@ -1,12 +1,11 @@
 import { env, exports } from "cloudflare:workers";
 import { getAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import { addrRequest, answer, coinTypes, lookup } from "./ens.ts";
 import {
   checkName,
   createAgent,
-  fakeTurnstile,
   listAgents,
   newIp,
   newLabel,
@@ -25,7 +24,6 @@ const factoryPredictions = [
 ];
 
 afterEach(async () => {
-  vi.restoreAllMocks();
   await setLimit("agents_per_provider", 3);
   await setLimit("agent_creations_per_ip_per_day", 10);
 });
@@ -36,7 +34,6 @@ type AgentBody = {
 
 describe("creating an Agent", () => {
   test("shows its Agent name and the Receiving Address the factory predicts for each Agent number", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie(knownSigner);
 
     for (const receivingAddress of factoryPredictions) {
@@ -51,7 +48,6 @@ describe("creating an Agent", () => {
   });
 
   test("its Agent name resolves to its Receiving Address on every chain in each Environment", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     const { agent }: AgentBody = await (await createAgent(cookie, { label: newLabel() })).json();
 
@@ -74,7 +70,6 @@ describe("creating an Agent", () => {
   });
 
   test("lists the Provider's Agents, oldest first, and no one else's", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     const first: AgentBody = await (await createAgent(cookie, { label: newLabel() })).json();
     const second: AgentBody = await (await createAgent(cookie, { label: newLabel() })).json();
@@ -106,7 +101,6 @@ describe("refusing an Agent name", () => {
     ["admin", "reserved_name", /reserved/],
     ["uniswap", "reserved_name", /reserved/],
   ])("refuses %s with %s", async (label, code, message) => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
 
     const response = await createAgent(cookie, { label });
@@ -119,7 +113,6 @@ describe("refusing an Agent name", () => {
   });
 
   test("refuses a name another Provider already took", async () => {
-    fakeTurnstile();
     const label = newLabel();
     await createAgent(await signedInCookie(), { label });
     const cookie = await signedInCookie();
@@ -134,7 +127,6 @@ describe("refusing an Agent name", () => {
   });
 
   test("refuses a name the same Provider already took, so a name is never reused", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     const label = newLabel();
     const first: AgentBody = await (await createAgent(cookie, { label })).json();
@@ -149,7 +141,6 @@ describe("refusing an Agent name", () => {
 
 describe("an Agent name never changes", () => {
   test.each(["PATCH", "PUT", "DELETE"])("%s on an Agent changes nothing", async (method) => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     const { agent }: AgentBody = await (await createAgent(cookie, { label: newLabel() })).json();
 
@@ -168,7 +159,6 @@ describe("an Agent name never changes", () => {
 
 describe("checking a name before creating the Agent", () => {
   test("a valid, free name is available", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     const label = newLabel();
 
@@ -182,7 +172,6 @@ describe("checking a name before creating the Agent", () => {
     ["ab", "invalid_name"],
     ["admin", "reserved_name"],
   ])("%s is unavailable with %s", async (label, code) => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
 
     const response = await checkName(cookie, label);
@@ -196,7 +185,6 @@ describe("checking a name before creating the Agent", () => {
   });
 
   test("a taken name is unavailable", async () => {
-    fakeTurnstile();
     const label = newLabel();
     await createAgent(await signedInCookie(), { label });
 
@@ -215,46 +203,8 @@ describe("checking a name before creating the Agent", () => {
   });
 });
 
-describe("the Turnstile check", () => {
-  test("a failed check is refused and stores nothing", async () => {
-    const turnstile = fakeTurnstile();
-    const cookie = await signedInCookie();
-    const ip = newIp();
-
-    const response = await createAgent(
-      cookie,
-      { label: newLabel(), turnstileToken: "turnstile-fail" },
-      ip,
-    );
-
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      error: {
-        code: "turnstile_failed",
-        message: "The bot check failed (invalid-input-response). Complete it again and retry.",
-      },
-    });
-    expect(turnstile.checks.at(-1)).toEqual({
-      secret: "turnstile-test-secret",
-      response: "turnstile-fail",
-    });
-    expect(await (await listAgents(cookie)).json()).toEqual({ agents: [] });
-  });
-
-  test("a missing token is refused", async () => {
-    fakeTurnstile();
-    const cookie = await signedInCookie();
-
-    const response = await createAgent(cookie, { label: newLabel(), turnstileToken: "" });
-
-    expect(response.status).toBe(403);
-    expect(await (await listAgents(cookie)).json()).toEqual({ agents: [] });
-  });
-});
-
 describe("the Agents-per-Provider cap", () => {
   test("refuses a 4th Agent and stores nothing", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     for (let created = 0; created < 3; created++) {
       expect((await createAgent(cookie, { label: newLabel() })).status).toBe(201);
@@ -271,7 +221,6 @@ describe("the Agents-per-Provider cap", () => {
   });
 
   test("follows the setting in D1 without a redeploy", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     await setLimit("agents_per_provider", 1);
     expect((await createAgent(cookie, { label: newLabel() })).status).toBe(201);
@@ -285,7 +234,6 @@ describe("the Agents-per-Provider cap", () => {
 
 describe("burst rate limits", () => {
   test("refuses a Signer's 6th attempt within a minute, from any IP", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
     for (let attempt = 0; attempt < 5; attempt++) {
       expect((await createAgent(cookie, { label: "ab" }, newIp())).status).toBe(400);
@@ -300,7 +248,6 @@ describe("burst rate limits", () => {
   });
 
   test("refuses an IP's 11th attempt within a minute, from any Signer", async () => {
-    fakeTurnstile();
     const ip = newIp();
     for (let attempt = 0; attempt < 10; attempt++) {
       expect((await createAgent(await signedInCookie(), { label: "ab" }, ip)).status).toBe(400);
@@ -317,7 +264,6 @@ describe("burst rate limits", () => {
 
 describe("the daily cap on Agent creations per IP", () => {
   test("refuses creations from an IP over the cap in D1, while other IPs carry on", async () => {
-    fakeTurnstile();
     await setLimit("agent_creations_per_ip_per_day", 2);
     const ip = newIp();
     expect((await createAgent(await signedInCookie(), { label: newLabel() }, ip)).status).toBe(201);
@@ -335,15 +281,13 @@ describe("the daily cap on Agent creations per IP", () => {
   });
 
   test("counts only Agents that were created", async () => {
-    fakeTurnstile();
     await setLimit("agent_creations_per_ip_per_day", 1);
     const ip = newIp();
     const cookie = await signedInCookie();
+    const taken = newLabel();
+    expect((await createAgent(await signedInCookie(), { label: taken }, newIp())).status).toBe(201);
     expect((await createAgent(cookie, { label: "admin" }, ip)).status).toBe(400);
-    expect(
-      (await createAgent(cookie, { label: newLabel(), turnstileToken: "turnstile-fail" }, ip))
-        .status,
-    ).toBe(403);
+    expect((await createAgent(cookie, { label: taken }, ip)).status).toBe(409);
 
     const response = await createAgent(cookie, { label: newLabel() }, ip);
 
@@ -353,7 +297,6 @@ describe("the daily cap on Agent creations per IP", () => {
 
 describe("concurrent creations", () => {
   test("never let an IP past its daily cap", async () => {
-    fakeTurnstile();
     await setLimit("agent_creations_per_ip_per_day", 2);
     const ip = newIp();
     const cookies = await Promise.all([1, 2, 3, 4, 5].map(() => signedInCookie()));
@@ -368,7 +311,6 @@ describe("concurrent creations", () => {
   });
 
   test("from one Provider never pass the cap, and a lost race asks for a retry", async () => {
-    fakeTurnstile();
     const cookie = await signedInCookie();
 
     const responses = await Promise.all(

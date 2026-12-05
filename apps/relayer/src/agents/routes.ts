@@ -1,4 +1,3 @@
-import { createTurnstile } from "@hrld/core/turnstile";
 import { matchError } from "better-result";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -15,10 +14,7 @@ import { checkName, createAgent, listAgents } from "./agents.ts";
 import type { CreateAgentError } from "./agents.ts";
 import { paymentLog } from "./payments.ts";
 
-const createBody = z.object({
-  label: z.string().max(256),
-  turnstileToken: z.string().max(4096).optional(),
-});
+const createBody = z.object({ label: z.string().max(256) });
 
 type Failure = { status: ContentfulStatusCode; code: string; message: string };
 
@@ -81,16 +77,6 @@ function present(error: CreateAgentError | DatabaseError): Failure {
       code: "unavailable",
       message: "The Relayer is unavailable right now. Retry shortly.",
     }),
-    TurnstileFailedError: (e): Failure => ({
-      status: 403,
-      code: "turnstile_failed",
-      message: `The bot check failed (${e.errorCodes.join(", ") || "no error code"}). Complete it again and retry.`,
-    }),
-    TurnstileUnavailableError: (): Failure => ({
-      status: 503,
-      code: "turnstile_unavailable",
-      message: "The bot check is unavailable right now. Retry shortly.",
-    }),
     DatabaseError: (): Failure => ({
       status: 503,
       code: "unavailable",
@@ -100,11 +86,7 @@ function present(error: CreateAgentError | DatabaseError): Failure {
 }
 
 function fail(c: Context, error: CreateAgentError | DatabaseError) {
-  if (
-    error._tag === "DatabaseError" ||
-    error._tag === "TurnstileUnavailableError" ||
-    error._tag === "RateLimiterUnavailableError"
-  ) {
+  if (error._tag === "DatabaseError" || error._tag === "RateLimiterUnavailableError") {
     console.error(error.message, error.cause);
   }
   if (error._tag === "RateLimitedError") {
@@ -167,14 +149,9 @@ export const agentRoutes = new Hono<{ Bindings: Env }>()
     }),
     async (c) => {
       const body = c.req.valid("json");
-      const turnstile = createTurnstile({
-        secretKey: c.env.TURNSTILE_SECRET_KEY,
-        http: (url, init) => fetch(url, init),
-      });
       const created = await createAgent(
         {
           ...deps(c.env),
-          turnstile,
           burstLimits: {
             ip: c.env.AGENT_CREATION_IP_LIMITER,
             signer: c.env.AGENT_CREATION_SIGNER_LIMITER,
@@ -183,7 +160,6 @@ export const agentRoutes = new Hono<{ Bindings: Env }>()
         {
           provider: c.var.provider,
           label: body.label,
-          turnstileToken: body.turnstileToken,
           remoteIp: c.req.header("cf-connecting-ip"),
           now: new Date(),
         },

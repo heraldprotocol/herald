@@ -1,4 +1,3 @@
-import { createTurnstile } from "@hrld/core/turnstile";
 import { matchError } from "better-result";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -18,7 +17,6 @@ import type { SignInError } from "./sessions.ts";
 const signInBody = z.object({
   message: z.string().min(1).max(4096),
   signature: z.custom<Hex>((value) => isHex(value, { strict: true }), "Expected a hex signature"),
-  turnstileToken: z.string().max(4096).optional(),
 });
 
 type Failure = { status: ContentfulStatusCode; code: string; message: string };
@@ -56,16 +54,6 @@ function present(error: SignInError | NotSignedInError | DatabaseError): Failure
       code: "nonce_refused",
       message: "This sign-in message was already used or has expired. Sign in again.",
     }),
-    TurnstileFailedError: (e): Failure => ({
-      status: 403,
-      code: "turnstile_failed",
-      message: `The bot check failed (${e.errorCodes.join(", ") || "no error code"}). Complete it again and retry.`,
-    }),
-    TurnstileUnavailableError: (): Failure => ({
-      status: 503,
-      code: "turnstile_unavailable",
-      message: "The bot check is unavailable right now. Retry shortly.",
-    }),
     NotSignedInError: (): Failure => ({
       status: 401,
       code: "not_signed_in",
@@ -80,7 +68,7 @@ function present(error: SignInError | NotSignedInError | DatabaseError): Failure
 }
 
 function fail(c: Context, error: SignInError | NotSignedInError | DatabaseError) {
-  if (error._tag === "DatabaseError" || error._tag === "TurnstileUnavailableError") {
+  if (error._tag === "DatabaseError") {
     console.error(error.message, error.cause);
   }
   const { status, code, message } = present(error);
@@ -109,21 +97,12 @@ export const sessionRoutes = new Hono<{ Bindings: Env }>()
     }),
     async (c) => {
       const body = c.req.valid("json");
-      const turnstile = createTurnstile({
-        secretKey: c.env.TURNSTILE_SECRET_KEY,
-        http: (url, init) => fetch(url, init),
+      const signedIn = await signIn(database(c.env.DB), {
+        message: body.message,
+        signature: body.signature,
+        domain: new URL(c.req.url).host,
+        now: new Date(),
       });
-      const signedIn = await signIn(
-        { db: database(c.env.DB), turnstile },
-        {
-          message: body.message,
-          signature: body.signature,
-          turnstileToken: body.turnstileToken,
-          domain: new URL(c.req.url).host,
-          remoteIp: c.req.header("cf-connecting-ip"),
-          now: new Date(),
-        },
-      );
       if (signedIn.isErr()) {
         return fail(c, signedIn.error);
       }

@@ -23,7 +23,7 @@ Buyers pay on their own chain, and nothing is swapped per Payment. Funds sit in 
 ## Operating Context
 
 - Two separate dashboards, one per Environment: `app.heraldprotocol.xyz` for mainnet and `testnet.heraldprotocol.xyz` for testnet. Both talk to the same Relayer, so Agents and API keys are the same on both.
-- Sign-in is Sign-In with Ethereum from the Provider's EOA wallet, behind a Turnstile check. The connected wallet must be the Signer to approve a Withdrawal.
+- Sign-in is Sign-In with Ethereum from the Provider's EOA wallet. The connected wallet must be the Signer to approve a Withdrawal.
 - The first Withdrawal on a chain deploys and sets up the Receiving Address there: 3 setup signatures with a network switch, then the Approval. Later Withdrawals need one signature.
 - Withdrawal quotes come from the Uniswap Trading API. Building a Withdrawal counts toward a daily limit of 10 per Agent.
 

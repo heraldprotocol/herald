@@ -11,7 +11,6 @@ import {
   chainSetups,
   createAgent,
   deployOn,
-  fakeTurnstile,
   newLabel,
   newWallet,
   requestSetup,
@@ -21,7 +20,6 @@ import {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 type AgentBody = { agent: { id: string; receivingAddress: string } };
@@ -79,7 +77,6 @@ async function statusOn(cookie: string, agentId: string, chainId: number) {
 
 describe("an Agent's Receiving Address per chain", () => {
   test("a fresh Agent's account isn't deployed on any testnet chain", async () => {
-    fakeTurnstile();
     fakeChains();
     const { cookie, agent } = await newAgent();
 
@@ -103,7 +100,6 @@ describe("an Agent's Receiving Address per chain", () => {
 
 describe("deploying the account on a chain", () => {
   test("the Relayer deploys it through the factory, and only on that chain", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent } = await newAgent();
 
@@ -122,7 +118,6 @@ describe("deploying the account on a chain", () => {
   });
 
   test("is skipped when the account is already deployed", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent, wallet } = await newAgent();
     chains[baseSepolia].deployDirectly(wallet.address, 0);
@@ -140,7 +135,6 @@ describe("deploying the account on a chain", () => {
 
 describe("deploying the same account twice at once", () => {
   test("deploys it once and reports it deployed to both requests", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent } = await newAgent();
 
@@ -158,7 +152,6 @@ describe("deploying the same account twice at once", () => {
 
 describe("setting up the account on a chain", () => {
   test("the Signer's 3 messages are submitted in nonce order and leave the Operator the stablecoin allowance", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent, wallet } = await newAgent();
     await deployOn(cookie, agent.id, baseSepolia);
@@ -181,7 +174,6 @@ describe("setting up the account on a chain", () => {
   });
 
   test("asks for the messages with the account, Signer, stablecoin and Operator on that chain", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent, wallet } = await newAgent();
     chains[baseSepolia].deployDirectly(wallet.address, 0);
@@ -201,7 +193,6 @@ describe("setting up the account on a chain", () => {
   });
 
   test("is skipped when the account is already set up", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent, wallet } = await newAgent();
     chains[baseSepolia].setUpDirectly(wallet.address, 0);
@@ -225,7 +216,6 @@ describe("setting up the account on a chain", () => {
   });
 
   test("after an inner call failed, asks again for the steps that didn't take effect", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const chain = chains[baseSepolia];
     const { cookie, agent, wallet } = await newAgent();
@@ -255,7 +245,6 @@ describe("setting up the account on a chain", () => {
   });
 
   test("refuses messages signed by a wallet other than the Agent's Signer and submits nothing", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent } = await newAgent();
     await deployOn(cookie, agent.id, baseSepolia);
@@ -272,7 +261,6 @@ describe("setting up the account on a chain", () => {
   });
 
   test("needs the account to be deployed first", async () => {
-    fakeTurnstile();
     fakeChains();
     const { cookie, agent } = await newAgent();
 
@@ -283,7 +271,6 @@ describe("setting up the account on a chain", () => {
   });
 
   test("refuses messages built for a Signer nonce the account has moved past", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent, wallet } = await newAgent();
     await deployOn(cookie, agent.id, baseSepolia);
@@ -300,7 +287,6 @@ describe("setting up the account on a chain", () => {
 
 describe("Agents of other Providers", () => {
   test("can't be read, deployed or set up", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { agent } = await newAgent();
     const stranger = await signedInCookie();
@@ -318,7 +304,6 @@ describe("Agents of other Providers", () => {
 
 describe("two setups on one chain at once", () => {
   test("don't collide on the Relayer's nonce", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const agents = await Promise.all([newAgent(), newAgent()]);
 
@@ -345,7 +330,6 @@ describe("two setups on one chain at once", () => {
 
 describe("after the Relayer's key changes", () => {
   test("a nonce stored for an earlier key isn't used", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const relayerChain = env.RELAYER_CHAIN.getByName(String(arcTestnet));
     await runInDurableObject(relayerChain, async (_instance, state) => {

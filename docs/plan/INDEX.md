@@ -29,7 +29,7 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 | [integrations/ens.md](./integrations/ens.md)               | ENSv2: `xhrld.eth`, the CCIP-Read gateway, records per chain, name rules              |
 | [integrations/uniswap.md](./integrations/uniswap.md)       | Trading API: swaps, cross-chain routes, swapping from a contract, terms, prize notes  |
 | [integrations/x402.md](./integrations/x402.md)             | Schemes, default tokens per chain, `/supported`, how stock servers check facilitators |
-| [integrations/cloudflare.md](./integrations/cloudflare.md) | Workers, Durable Objects, D1, Turnstile, rate limiting                                |
+| [integrations/cloudflare.md](./integrations/cloudflare.md) | Workers, Durable Objects, D1, rate limiting                                           |
 
 ## Decisions
 
@@ -57,6 +57,6 @@ A Provider signs up with its EVM wallet and creates an Agent, for example `agent
 - **Routes:** Uniswap Trading API only, for direct transfers, swaps and cross-chain bridges (Across underneath).
 - **Gas:** the Facilitator pays for Payments. The Relayer pays for account deploys, account setup and Withdrawals. Agent names cost no gas.
 - **Revenue:** none for the hackathon. Uniswap's `integratorFees` is the lever for later.
-- **Limits:** $1 minimum per Transfer, 10 Withdrawals per Agent per day, one Transfer per chain, 3 Agents per Provider, Agent creation behind Turnstile and rate limits.
+- **Limits:** $1 minimum per Transfer, 10 Withdrawals per Agent per day, one Transfer per chain, 3 Agents per Provider, Agent creation behind rate limits.
 - **Stack:** TypeScript and Vite+. Hono on Cloudflare Workers, Durable Objects, D1 with Drizzle, TanStack Start with shadcn/ui, Foundry for the factory and the Operator contract, viem and `@bloxchain/sdk`.
 - **Out of scope for the hackathon:** Jobs (ERC-8183), agent identity (ERC-8004), Additional Signers, changing or recovering the Signer, passkeys, Solana, a platform fee, primary (reverse) ENS names, upgrading the Operator contract.

@@ -86,13 +86,13 @@ When the token in `POST /agents/:agentId/withdrawals` isn't the chain's stableco
 
 The platform pays every cost and has no revenue yet, so it limits what it sponsors. All limits are admin settings.
 
-| Limit                    | Default                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Minimum per Transfer     | $1                                                                                                             |
-| Withdrawals per Agent    | 10 per 24 hours                                                                                                |
-| Transfers per Withdrawal | 1 per chain, so at most 5                                                                                      |
-| Agents per Provider      | 3                                                                                                              |
-| Agent creation           | Turnstile, plus rate limits per IP and per Signer ([integrations/cloudflare.md](./integrations/cloudflare.md)) |
+| Limit                    | Default                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Minimum per Transfer     | $1                                                                                             |
+| Withdrawals per Agent    | 10 per 24 hours                                                                                |
+| Transfers per Withdrawal | 1 per chain, so at most 5                                                                      |
+| Agents per Provider      | 3                                                                                              |
+| Agent creation           | Rate limits per IP and per Signer ([integrations/cloudflare.md](./integrations/cloudflare.md)) |
 
 ## Keys
 
