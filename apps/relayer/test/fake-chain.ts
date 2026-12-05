@@ -25,7 +25,7 @@ export const relayerKey = "0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348
 
 export const relayer = privateKeyToAccount(relayerKey).address;
 
-export const factory: Address = "0x7FEd8668A3Af9abE2039C111A25f69dfdE1dE392";
+export const factory: Address = "0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36";
 
 export const operator: Address = "0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0";
 
