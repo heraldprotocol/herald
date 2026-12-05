@@ -1,0 +1,425 @@
+import { payments } from "@hrld/db/schema";
+import { env, exports } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/d1";
+import { describe, expect, test } from "vite-plus/test";
+import { createAgent, newLabel, relayerUrl, signedInCookie } from "./fixtures.ts";
+
+type AgentBody = { agent: { id: string } };
+
+type Page = {
+  payments: Array<{ agentId: string; transactionHash: string; settledAt: string }>;
+  nextCursor: string | null;
+};
+
+async function newAgent(cookie: string): Promise<string> {
+  const body: AgentBody = await (await createAgent(cookie, { label: newLabel() })).json();
+  return body.agent.id;
+}
+
+type Settled = {
+  agentId: string;
+  chainId?: number;
+  asset?: string;
+  amount?: string;
+  transactionHash: string;
+  settledAt: Date;
+};
+
+const baseSepoliaUsdc = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+
+async function settle(list: Array<Settled>) {
+  const db = drizzle(env.DB);
+  for (const payment of list) {
+    await db.insert(payments).values({
+      id: crypto.randomUUID(),
+      scheme: "exact",
+      chainId: 84_532,
+      asset: baseSepoliaUsdc,
+      amount: "10000",
+      buyer: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      ...payment,
+    });
+  }
+}
+
+function hash(n: number): string {
+  return `0x${n.toString(16).padStart(64, "0")}`;
+}
+
+async function listPayments(cookie: string, query: Record<string, string> = {}): Promise<Response> {
+  return exports.default.fetch(`${relayerUrl}/payments?${new URLSearchParams(query).toString()}`, {
+    headers: { cookie },
+  });
+}
+
+async function allPages(cookie: string, query: Record<string, string> = {}): Promise<Array<Page>> {
+  const pages: Array<Page> = [];
+  let cursor: string | null = null;
+  do {
+    const response = await listPayments(cookie, cursor === null ? query : { ...query, cursor });
+    expect(response.status).toBe(200);
+    const page: Page = await response.json();
+    pages.push(page);
+    cursor = page.nextCursor;
+  } while (cursor !== null && pages.length < 10);
+  return pages;
+}
+
+describe("a Provider's Payments across Agents", () => {
+  test("pages 60 Payments of two Agents newest first, 25 a page, with no duplicates", async () => {
+    const cookie = await signedInCookie();
+    const first = await newAgent(cookie);
+    const second = await newAgent(cookie);
+    const start = Date.parse("2026-11-01T00:00:00Z");
+    await settle(
+      Array.from({ length: 60 }, (_, index) => ({
+        agentId: index % 2 === 0 ? first : second,
+        transactionHash: hash(index + 1),
+        settledAt: new Date(start + index * 60_000),
+      })),
+    );
+
+    const pages = await allPages(cookie);
+
+    expect(pages.map((page) => page.payments.length)).toEqual([25, 25, 10]);
+    expect(pages.at(-1)?.nextCursor).toBeNull();
+    const listed = pages.flatMap((page) => page.payments);
+    expect(listed.map((payment) => payment.transactionHash)).toEqual(
+      Array.from({ length: 60 }, (_, index) => hash(60 - index)),
+    );
+    expect(listed[0]).toMatchObject({
+      agentId: second,
+      settledAt: "2026-11-01T00:59:00.000Z",
+      amount: "10000",
+      token: { address: baseSepoliaUsdc, symbol: "USDC", decimals: 6 },
+      chain: { chainId: 84_532, name: "Base Sepolia" },
+    });
+  });
+
+  test("pages Payments settled at the same instant without skipping or repeating any", async () => {
+    const cookie = await signedInCookie();
+    const first = await newAgent(cookie);
+    const second = await newAgent(cookie);
+    const at = new Date("2026-11-03T00:00:00Z");
+    await settle(
+      Array.from({ length: 30 }, (_, index) => ({
+        agentId: index % 2 === 0 ? first : second,
+        transactionHash: hash(8000 + index),
+        settledAt: at,
+      })),
+    );
+
+    const pages = await allPages(cookie);
+
+    expect(pages.map((page) => page.payments.length)).toEqual([25, 5]);
+    const listed = pages.flatMap((page) => page.payments.map((each) => each.transactionHash));
+    expect(listed.toSorted()).toEqual(Array.from({ length: 30 }, (_, index) => hash(8000 + index)));
+  });
+
+  test("filtered to one Agent, lists only that Agent's Payments", async () => {
+    const cookie = await signedInCookie();
+    const first = await newAgent(cookie);
+    const second = await newAgent(cookie);
+    const start = Date.parse("2026-11-02T00:00:00Z");
+    await settle(
+      Array.from({ length: 60 }, (_, index) => ({
+        agentId: index % 2 === 0 ? first : second,
+        transactionHash: hash(1000 + index),
+        settledAt: new Date(start + index * 60_000),
+      })),
+    );
+
+    const pages = await allPages(cookie, { agent: first });
+
+    expect(pages.map((page) => page.payments.length)).toEqual([25, 5]);
+    const listed = pages.flatMap((page) => page.payments);
+    expect(listed.every((payment) => payment.agentId === first)).toBe(true);
+    expect(listed.map((payment) => payment.transactionHash)).toEqual(
+      Array.from({ length: 30 }, (_, index) => hash(1058 - index * 2)),
+    );
+  });
+
+  test("leaves out another Provider's Payments", async () => {
+    const theirs = await newAgent(await signedInCookie());
+    await settle([{ agentId: theirs, transactionHash: hash(2000), settledAt: new Date() }]);
+    const cookie = await signedInCookie();
+    const mine = await newAgent(cookie);
+    await settle([{ agentId: mine, transactionHash: hash(2001), settledAt: new Date() }]);
+
+    const pages = await allPages(cookie);
+
+    expect(
+      pages.flatMap((page) => page.payments.map((payment) => payment.transactionHash)),
+    ).toEqual([hash(2001)]);
+  });
+
+  test("filtered to one Environment, lists only Payments on its chains", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    const now = Date.now();
+    await settle([
+      { agentId: agent, transactionHash: hash(4000), settledAt: new Date(now - 3000) },
+      {
+        agentId: agent,
+        chainId: 8453,
+        asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        transactionHash: hash(4001),
+        settledAt: new Date(now - 2000),
+      },
+      {
+        agentId: agent,
+        chainId: 999_999,
+        transactionHash: hash(4002),
+        settledAt: new Date(now - 1000),
+      },
+    ]);
+
+    const testnet = await allPages(cookie, { environment: "testnet" });
+    const mainnet = await allPages(cookie, { environment: "mainnet" });
+
+    expect(testnet.flatMap((page) => page.payments.map((each) => each.transactionHash))).toEqual([
+      hash(4000),
+    ]);
+    expect(mainnet.flatMap((page) => page.payments.map((each) => each.transactionHash))).toEqual([
+      hash(4001),
+    ]);
+  });
+
+  test("refuses another Provider's Agent", async () => {
+    const theirs = await newAgent(await signedInCookie());
+    await settle([{ agentId: theirs, transactionHash: hash(3000), settledAt: new Date() }]);
+
+    const response = await listPayments(await signedInCookie(), { agent: theirs });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: { code: "agent_not_found" } });
+  });
+
+  test("refuses a cursor it didn't hand out", async () => {
+    const response = await listPayments(await signedInCookie(), { cursor: "not-a-cursor" });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
+  });
+
+  test("needs a session", async () => {
+    const response = await listPayments("");
+
+    expect(response.status).toBe(401);
+  });
+});
+
+type Totals = {
+  days: Array<{
+    day: string;
+    totals: Array<{
+      token: { address: string; symbol?: string; decimals?: number };
+      amount: string;
+      count: number;
+    }>;
+  }>;
+};
+
+async function paymentTotals(cookie: string, query: Record<string, string>): Promise<Response> {
+  return exports.default.fetch(
+    `${relayerUrl}/payments/totals?${new URLSearchParams(query).toString()}`,
+    { headers: { cookie } },
+  );
+}
+
+const dayMs = 86_400_000;
+
+function utcDay(daysAgo: number) {
+  const today = new Date();
+  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const at = start - daysAgo * dayMs;
+  return { start: at, label: new Date(at).toISOString().slice(0, 10) };
+}
+
+const arbitrumSepoliaToken = "0x1111111111111111111111111111111111111111";
+
+describe("a Provider's Payments received per day", () => {
+  test("sums 30 days of Payments per UTC day and token, with every day present", async () => {
+    const cookie = await signedInCookie();
+    const first = await newAgent(cookie);
+    const second = await newAgent(cookie);
+    const theirs = await newAgent(await signedInCookie());
+    await settle([
+      {
+        agentId: first,
+        amount: "10000",
+        transactionHash: hash(5000),
+        settledAt: new Date(utcDay(2).start + 60_000),
+      },
+      {
+        agentId: second,
+        amount: "2500",
+        transactionHash: hash(5001),
+        settledAt: new Date(utcDay(2).start + dayMs - 1),
+      },
+      {
+        agentId: first,
+        chainId: 5_042_002,
+        asset: "0x3600000000000000000000000000000000000000",
+        amount: "2500000",
+        transactionHash: hash(5002),
+        settledAt: new Date(utcDay(2).start + 3_600_000),
+      },
+      {
+        agentId: second,
+        chainId: 421_614,
+        asset: arbitrumSepoliaToken,
+        amount: "1500000000000000000000",
+        transactionHash: hash(5003),
+        settledAt: new Date(utcDay(0).start),
+      },
+      {
+        agentId: first,
+        chainId: 421_614,
+        asset: arbitrumSepoliaToken,
+        amount: "2500000000000000000001",
+        transactionHash: hash(5004),
+        settledAt: new Date(utcDay(0).start + 1000),
+      },
+      {
+        agentId: first,
+        amount: "7",
+        transactionHash: hash(5005),
+        settledAt: new Date(utcDay(29).start),
+      },
+      {
+        agentId: first,
+        amount: "900",
+        transactionHash: hash(5006),
+        settledAt: new Date(utcDay(29).start - 1),
+      },
+      {
+        agentId: theirs,
+        amount: "800",
+        transactionHash: hash(5007),
+        settledAt: new Date(utcDay(2).start),
+      },
+    ]);
+
+    const response = await paymentTotals(cookie, { days: "30" });
+
+    expect(response.status).toBe(200);
+    const body: Totals = await response.json();
+    expect(body.days).toHaveLength(30);
+    expect(body.days[0]).toEqual({
+      day: utcDay(29).label,
+      totals: [
+        {
+          token: { address: baseSepoliaUsdc, symbol: "USDC", decimals: 6 },
+          amount: "7",
+          count: 1,
+        },
+      ],
+    });
+    expect(body.days[27]).toEqual({
+      day: utcDay(2).label,
+      totals: [
+        {
+          token: { address: baseSepoliaUsdc, symbol: "USDC", decimals: 6 },
+          amount: "12500",
+          count: 2,
+        },
+        {
+          token: {
+            address: "0x3600000000000000000000000000000000000000",
+            symbol: "USDC",
+            decimals: 6,
+          },
+          amount: "2500000",
+          count: 1,
+        },
+      ],
+    });
+    expect(body.days[29]).toEqual({
+      day: utcDay(0).label,
+      totals: [
+        {
+          token: { address: arbitrumSepoliaToken },
+          amount: "4000000000000000000001",
+          count: 2,
+        },
+      ],
+    });
+    expect(body.days.filter((day) => day.totals.length === 0)).toHaveLength(27);
+    expect(body.days[1]).toEqual({ day: utcDay(28).label, totals: [] });
+  });
+
+  test("filtered to one Agent, sums only that Agent's Payments", async () => {
+    const cookie = await signedInCookie();
+    const first = await newAgent(cookie);
+    const second = await newAgent(cookie);
+    await settle([
+      { agentId: first, amount: "100", transactionHash: hash(6000), settledAt: new Date() },
+      { agentId: second, amount: "200", transactionHash: hash(6001), settledAt: new Date() },
+    ]);
+
+    const response = await paymentTotals(cookie, { days: "7", agent: second });
+
+    const body: Totals = await response.json();
+    expect(body.days).toHaveLength(7);
+    expect(body.days.at(-1)?.totals).toEqual([
+      {
+        token: { address: baseSepoliaUsdc, symbol: "USDC", decimals: 6 },
+        amount: "200",
+        count: 1,
+      },
+    ]);
+  });
+
+  test("filtered to one Environment, sums only Payments on its chains", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    await settle([
+      { agentId: agent, amount: "100", transactionHash: hash(7000), settledAt: new Date() },
+      {
+        agentId: agent,
+        chainId: 8453,
+        asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        amount: "300",
+        transactionHash: hash(7001),
+        settledAt: new Date(),
+      },
+    ]);
+
+    const response = await paymentTotals(cookie, { days: "7", environment: "mainnet" });
+
+    const body: Totals = await response.json();
+    expect(body.days.at(-1)?.totals).toEqual([
+      {
+        token: {
+          address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          symbol: "USDC",
+          decimals: 6,
+        },
+        amount: "300",
+        count: 1,
+      },
+    ]);
+  });
+
+  test("refuses another Provider's Agent", async () => {
+    const theirs = await newAgent(await signedInCookie());
+
+    const response = await paymentTotals(await signedInCookie(), { days: "30", agent: theirs });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: { code: "agent_not_found" } });
+  });
+
+  test("takes a period of 7, 30 or 90 days only", async () => {
+    const cookie = await signedInCookie();
+
+    const ninety: Totals = await (await paymentTotals(cookie, { days: "90" })).json();
+    const fourteen = await paymentTotals(cookie, { days: "14" });
+
+    expect(ninety.days).toHaveLength(90);
+    expect(ninety.days.at(-1)).toEqual({ day: utcDay(0).label, totals: [] });
+    expect(fourteen.status).toBe(400);
+    expect(await fourteen.json()).toMatchObject({ error: { code: "invalid_request" } });
+  });
+});
