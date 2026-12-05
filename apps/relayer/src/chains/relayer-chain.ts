@@ -36,7 +36,9 @@ const transactionBody = z.object({
   gas: z.string().regex(/^\d+$/).transform(BigInt),
 });
 
-const nonceKey = "nonce";
+function nonceKey(relayer: Address): string {
+  return `nonce:${relayer}`;
+}
 
 export class RelayerChain extends DurableObject<Env> {
   #queue: Promise<unknown> = Promise.resolve();
@@ -64,7 +66,7 @@ export class RelayerChain extends DurableObject<Env> {
     const account = relayerAccount(this.env);
     return Result.tryPromise({
       try: async () => {
-        const stored = (await this.ctx.storage.get<number>(nonceKey)) ?? 0;
+        const stored = (await this.ctx.storage.get<number>(nonceKey(account.address))) ?? 0;
         const pending = await client.getTransactionCount({
           address: account.address,
           blockTag: "pending",
@@ -83,7 +85,7 @@ export class RelayerChain extends DurableObject<Env> {
           maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
         });
         const hash = await client.sendRawTransaction({ serializedTransaction });
-        await this.ctx.storage.put(nonceKey, nonce + 1);
+        await this.ctx.storage.put(nonceKey(account.address), nonce + 1);
         return hash;
       },
       catch: (cause) => new TransactionNotSentError({ chainId, reason: errorReason(cause) }),

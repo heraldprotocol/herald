@@ -15,14 +15,14 @@ Each Worker reads the same names locally from its `.dev.vars` and when deployed 
 
 ## Relayer: `apps/relayer/.dev.vars`, Worker `herald-relayer`
 
-| Variable                      | Value                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| `RPC_<CHAIN>`                 | RPC URL for each Payment chain                                                    |
-| `RPC_ETHEREUM`, `RPC_SEPOLIA` | RPC URLs for ENS checks                                                           |
-| `RELAYER_KEY`                 | The Relayer's gas key, the same on every chain (#27 replaces the spike key)       |
-| `UNISWAP_API_KEY`             | Uniswap Developer Platform Trading API key                                        |
-| `TURNSTILE_SECRET_KEY`        | Turnstile secret. The always-pass test secret locally, the real one on Cloudflare |
-| `ENS_GATEWAY_SIGNER_KEY`      | Signs ENS gateway answers. Holds no funds                                         |
+| Variable                      | Value                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------- |
+| `RPC_<CHAIN>`                 | RPC URL for each Payment chain                                                      |
+| `RPC_ETHEREUM`, `RPC_SEPOLIA` | RPC URLs for ENS checks                                                             |
+| `RELAYER_KEY`                 | The Relayer's gas key, the same on every chain, fixed in the factory as broadcaster |
+| `UNISWAP_API_KEY`             | Uniswap Developer Platform Trading API key                                          |
+| `TURNSTILE_SECRET_KEY`        | Turnstile secret. The always-pass test secret locally, the real one on Cloudflare   |
+| `ENS_GATEWAY_SIGNER_KEY`      | Signs ENS gateway answers. Holds no funds                                           |
 
 ## Dashboard
 

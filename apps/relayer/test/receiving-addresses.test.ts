@@ -2,6 +2,8 @@ import { setupMessages } from "@hrld/core/account-setup";
 import { getAddress, maxUint256 } from "viem";
 import type { Hex } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
+import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import { fakeChains, operator } from "./fake-chain.ts";
@@ -25,6 +27,8 @@ afterEach(() => {
 type AgentBody = { agent: { id: string; receivingAddress: string } };
 
 const baseSepolia = 84_532;
+
+const arcTestnet = 5_042_002;
 
 async function newAgent(wallet: PrivateKeyAccount = newWallet()) {
   const cookie = await signedInCookie(wallet);
@@ -336,5 +340,26 @@ describe("two setups on one chain at once", () => {
     for (const { agent } of agents) {
       expect(chain.allowance(getAddress(agent.receivingAddress))).toBe(maxUint256);
     }
+  });
+});
+
+describe("after the Relayer's key changes", () => {
+  test("a nonce stored for an earlier key isn't used", async () => {
+    fakeTurnstile();
+    const chains = fakeChains();
+    const relayerChain = env.RELAYER_CHAIN.getByName(String(arcTestnet));
+    await runInDurableObject(relayerChain, async (_instance, state) => {
+      await state.storage.put("nonce", 9999);
+      await state.storage.put("nonce:0x3c3e7579732039CeB39f92ccC7c59e4a43213152", 9999);
+    });
+    const { cookie, agent } = await newAgent();
+
+    const response = await deployOn(cookie, agent.id, arcTestnet);
+
+    expect(response.status).toBe(200);
+    expect(chains[arcTestnet].rejectedNonces).toEqual([]);
+    expect(chains[arcTestnet].sent).toEqual([
+      expect.objectContaining({ kind: "deploy", succeeded: true }),
+    ]);
   });
 });
