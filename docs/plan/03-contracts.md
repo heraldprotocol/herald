@@ -110,24 +110,24 @@ Transfer(uint256 chainId, uint8 kind, address token, uint256 maxAmount, uint256 
 ```
 
 - `kind` is `BRIDGE`, `TRANSFER` or `SWAP`.
-- `minPrice` is the minimum output per unit of input, used by `SWAP`. The bridged amount isn't known exactly in advance, so the Approval fixes a price, not an output amount.
+- `minPrice` is the minimum output for one whole input token, in the destination token's smallest units, used by `SWAP` ([ADR-0012](../adr/0012-min-price-per-whole-input-token.md)). The bridged amount isn't known exactly in advance, so the Approval fixes a price, not an output amount.
 - `deadline` is 30 minutes after the Relayer builds the Withdrawal.
 
 ### What `run(withdrawal, index, route, signature)` checks
 
 Anyone may call it. In practice the Relayer does.
 
-1. `ecrecover` of the signature equals `IBlox(account).owner()`.
+1. `ecrecover` of the signature equals `IBlox(account).owner()`, the Signer.
 2. `block.timestamp <= deadline`, and `transfers[index].chainId == block.chainid`.
 3. The pair (Withdrawal hash, index) hasn't run on this chain before. Then it's marked as run.
 4. The amount pulled is at most `maxAmount` and at most the account's balance.
 5. Then, by kind:
 
-| Kind       | What it does                                                                                                                   | What it checks                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRANSFER` | Pulls the stablecoin and sends it to `recipient`                                                                               | Nothing else: the recipient comes from the signed Withdrawal                                                                                                        |
-| `SWAP`     | Pulls the stablecoin into the Universal Router and calls the Trading API calldata unchanged (`swapSource: UNIVERSAL_ROUTER`)   | The target is the pinned Universal Router. The recipient's balance of `destinationToken` rose by at least `amountIn × minPrice`, or the whole call reverts          |
-| `BRIDGE`   | Pulls the stablecoin, approves the pinned bridge contract for that amount, and calls the Trading API bridge calldata unchanged | The target is the pinned bridge contract. The decoded deposit sends to **the same account address** on `destinationChainId`, and its refund address is that account |
+| Kind       | What it does                                                                                                                   | What it checks                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TRANSFER` | Pulls the stablecoin and sends it to `recipient`                                                                               | Nothing else: the recipient comes from the signed Withdrawal                                                                                                             |
+| `SWAP`     | Pulls the stablecoin into the Universal Router and calls the Trading API calldata unchanged (`swapSource: UNIVERSAL_ROUTER`)   | The target is the pinned Universal Router. The recipient's balance of `destinationToken` rose by at least `amountIn × minPrice / 10^decimals`, or the whole call reverts |
+| `BRIDGE`   | Pulls the stablecoin, approves the pinned bridge contract for that amount, and calls the Trading API bridge calldata unchanged | The target is the pinned bridge contract. The decoded deposit sends to **the same account address** on `destinationChainId`, and its refund address is that account      |
 
 6. Any input left in the Operator contract goes back to the account in the same transaction. The Operator contract never holds funds between calls.
 
@@ -137,24 +137,45 @@ The Universal Router and bridge (Across SpokePool) addresses differ per chain. T
 
 ### Version 1: `TRANSFER` only
 
-`contracts/src/Operator.sol` runs every general check, and `TRANSFER` is the only kind so far. `BRIDGE` and `SWAP` revert `UnsupportedKind(kind)`. They change the bytecode, so they ship as a new Operator version at a new address, and each Agent's Signer signs one more `approve` for it on each chain.
+The first Operator version ran every general check, and `TRANSFER` was its only kind. `BRIDGE` and `SWAP` reverted `UnsupportedKind(kind)`. It's superseded by version 2.
+
+### Version 2: `TRANSFER` and `SWAP`
+
+`contracts/src/Operator.sol` adds `SWAP` ([#15](https://github.com/heraldprotocol/herald/issues/15)). `BRIDGE` still reverts `UnsupportedKind(0)`.
+
+- **`route`** for a `SWAP` is `abi.encode(address target, bytes data)`: the `/swap` transaction's `to` and `data`, unchanged. `value` is always 0, because the input is an ERC-20. `TRANSFER` ignores `route`.
+- **Pinned Universal Router 2.1.2,** keyed by `block.chainid` in the bytecode and readable as `universalRouter()`: Base, Arbitrum, Arc, Robinhood, Monad and Base Sepolia, with the addresses in [integrations/uniswap.md](./integrations/uniswap.md#universal-router-212). Any other target, or any chain without one, reverts `UnpinnedTarget(target)` before anything moves.
+- **`SWAP`** reads the recipient's balance of `destinationToken`, or its ETH balance when `destinationToken` is `0x0`. It then moves `amount` from the account straight into the router with `transferFrom` and calls the router. The router swaps its whole balance (`CONTRACT_BALANCE`) and pays the recipient. If the balance rose by less than `ceil(amount × minPrice / 10^decimals)`, `run` reverts `BelowMinPrice(received, minimum)` and nothing moves. The input never passes through the Operator contract, so there's nothing to return.
+- **`run` is `nonReentrant`** (OpenZeppelin's transient guard), so a recipient contract can't run another Transfer in the middle of a swap and inflate the balance the check reads.
+- The error `NotSignedByOwner` is now `WrongSigner`, because the glossary avoids "owner" for the Signer.
+- The EIP-712 domain keeps `version: "1"`: the signed message is the same, and the new `verifyingContract` already separates Approvals for each version.
+
+The Foundry fork tests in `contracts/test/OperatorSwap.t.sol` fork Base at block 65,987,487, the block of the recorded quote. They run `swap-classic-base-usdc-eth.json`'s calldata through a real Receiving Address and check that the recipient gets at least the quote's minimum. They also check that a `minPrice` above the quote reverts `BelowMinPrice`, and that a route to an unpinned target reverts `UnpinnedTarget`. They need an archive RPC for Base in `BASE_RPC_URL`.
+
+An Agent moves to version 2 by signing setup step 3 again on each chain: `approve(OperatorV2, max)`. The dashboard's setup already asks for only the missing steps, because the Relayer reads the allowance to `OPERATOR_ADDRESS`.
 
 - **Kind values:** `BRIDGE` is 0, `TRANSFER` 1, `SWAP` 2.
 - **The Withdrawal hash** used for replay protection is the full EIP-712 digest. `hashWithdrawal(withdrawal)` returns it.
 - **Amount:** `min(maxAmount, balance of the account)`. If that's zero, `run` reverts `NothingToPull`, so the Transfer isn't marked as run and can still run when funds arrive, for example after a late bridge.
 - **`TRANSFER`** calls `transferFrom(account, recipient, amount)`, so the funds never pass through the Operator contract.
-- **Refusals:** `NotSignedByOwner` (wrong signer, or anything changed after the Approval), `Expired`, `WrongChain`, `AlreadyRun`, `NothingToPull`, `UnsupportedKind`. A malformed signature reverts with OpenZeppelin's `ECDSAInvalidSignature`.
+- **Refusals:** `WrongSigner` (wrong signer, or anything changed after the Approval), `Expired`, `WrongChain`, `AlreadyRun`, `NothingToPull`, `UnsupportedKind`, `UnpinnedTarget` and `BelowMinPrice`. A malformed signature reverts with OpenZeppelin's `ECDSAInvalidSignature`.
 - **Event:** `TransferRan(withdrawalHash, index, account, amount)`.
 
 `@hrld/core/withdrawals` builds the Withdrawal, its typed data and its digest. The shared fixtures in `packages/core/tests/fixtures/withdrawals/digests.json` hold Withdrawals and their digests. The digests were checked against `cast wallet sign --data` (alloy's EIP-712 hashing), and both the Vitest and Foundry suites must reproduce them.
 
 ### Deployment
 
-`contracts/script/DeployOperator.s.sol` deploys through CreateX with `deployCreate2` and the salt `0x000000000000000000000000000000000000000000686572616c642d6f707631` (`herald-opv1`), the same unpermissioned pattern as the factory ([ADR-0009](../adr/0009-factory-address-is-chain-independent.md)). The Operator contract has no constructor arguments, so its address depends only on its source and the compiler settings.
+`contracts/script/DeployOperator.s.sol` deploys through CreateX with `deployCreate2` and the salt `0x000000000000000000000000000000000000000000686572616c642d6f707632` (`herald-opv2`), the same unpermissioned pattern as the factory ([ADR-0009](../adr/0009-factory-address-is-chain-independent.md)). The Operator contract has no constructor arguments, so its address depends only on its source and the compiler settings.
 
-| Chain        | Operator                                     | Deploy tx                                                            | Gas     |
-| ------------ | -------------------------------------------- | -------------------------------------------------------------------- | ------- |
-| Base Sepolia | `0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0` | `0xec707305ccf07351ac621c923497740005bcf77a5c02c694288b2ad1a8e74e18` | 722,395 |
+Version 2 is `0xef95636B41D284653d6b04307273c78ADfBfD587` on every chain. Its source is verified on Sourcify (`match`) on each chain below, and the Relayer reads it as `OPERATOR_ADDRESS`.
+
+| Chain            | Deploy tx                                                            | Gas       |
+| ---------------- | -------------------------------------------------------------------- | --------- |
+| Base Sepolia     | `0xa6bdffaa755dc71cb4cdc6056cde0a4a78c02e2714658bf3f563f211cdd85c1e` | 1,230,449 |
+| Arbitrum Sepolia | `0x05d93ac36258bf090afd6ac1a3b06e4ae4360a384d3735574b336b36d9af076d` | 1,230,449 |
+| Arc testnet      | `0xc92f4384dd5b4a50010315ded10dc90575d3d60087156a2928d20b57fa963d8e` | 1,230,449 |
+
+**Version 1,** `herald-opv1`, is `0x4A933eEcf901c9786A2c9E24e97FBF1bE98468f0` on Base Sepolia (deploy tx `0xec707305ccf07351ac621c923497740005bcf77a5c02c694288b2ad1a8e74e18`, 722,395 gas). It's superseded. Withdrawals built against it keep its address in D1 and still run against it. The live runs below used it.
 
 **Live run on Base Sepolia.** `contracts/script/run-transfer.ts` built a Withdrawal of 20 USDC from Agent index 1's Receiving Address `0x3FA8C6899a322feb654C150BbC98B6c94Eb24d88` to the test Signer's wallet. It signed the Approval with a wallet client set to Ethereum mainnet (chain 1), and the Relayer submitted `run` on Base Sepolia in `0xe5b41179f3a0cd92558923f69df7351f6ba1433d57d3c0b3fcac87333b50d3e1`, using 123,646 gas. The recipient received all 20 USDC, `TransferRan` was emitted, and the Operator contract held nothing afterwards.
 

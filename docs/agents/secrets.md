@@ -43,6 +43,7 @@ Both are public and end up in the browser bundle.
 | `RELAYER_PRIVATE_KEY`, `RELAYER_ADDRESS`                      | The Relayer's key and address, used by the spike scripts                           |
 | `SIGNER_PRIVATE_KEY`                                          | A test Signer. Signs only                                                          |
 | `BASE_SEPOLIA_RPC_URL`, `SEPOLIA_RPC_URL`, `ETHEREUM_RPC_URL` | RPC URLs for deploys and fork tests                                                |
+| `BASE_RPC_URL`                                                | An archive RPC for Base, for the `SWAP` fork tests                                 |
 | `FACTORY_ADDRESS`, `OPERATOR_ADDRESS`                         | The platform's contracts                                                           |
 | `ENS_GATEWAY_SIGNER_ADDRESS`                                  | The address of `ENS_GATEWAY_SIGNER_KEY`, set as the resolver's signer              |
 

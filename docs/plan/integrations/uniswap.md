@@ -41,7 +41,7 @@ UniswapX needs a signature, so it's unavailable to contract swappers. Withdrawal
 - §4.2: the API key may not be embedded in open-source projects. Keep it server-side and out of the repo.
 - §2.5: show "Powered by Uniswap Labs".
 - §2.6: never modify the API's calldata. The Operator contract forwards `to`, `data` and `value` unchanged, and checks the result instead.
-- §2.1: end users must accept Uniswap's terms, or terms of ours that protect as much.
+- §2.1: end users must accept Uniswap's terms, or terms of ours that protect as much. The dashboard's review of a `SWAP` links the Uniswap Labs Terms of Service and keeps Approve disabled until the Provider ticks that it accepts them, next to "Powered by Uniswap Labs".
 - **Fees:** the API is free. `integratorFees` can add a platform fee later: up to 4 recipients, at most 500 bips in total, exact-input only. There's no platform fee for the hackathon.
 
 ## Prizes
@@ -134,6 +134,8 @@ On 2026-12-04 Base Sepolia had no route for USDC to ETH or WETH, or back, at $0.
 - Wallet mode: `404 UpstreamTimeoutError` on every retry, and `404 NoRouteFoundError` with V2 only.
 
 Scenario 2 (USDC to ETH on Base Sepolia) has no route until that changes. Re-run the recorder before step 6.
+
+Checked again on 2026-12-05 for [#15](https://github.com/heraldprotocol/herald/issues/15), with the same results: `422` "no balance-swap route available for this pair" for USDC to ETH and to WETH at $1 and $5 with `UNIVERSAL_ROUTER`, and `404 UpstreamTimeoutError` in wallet mode for every protocol set. Base mainnet quoted USDC to ETH in the same minute.
 
 ### Errors
 
