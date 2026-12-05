@@ -269,7 +269,7 @@ function Summary({
     <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
       <span className="font-semibold text-ink">{formatUsd(total)}</span> from{" "}
       {count.toLocaleString("en-US")} {count === 1 ? "Payment" : "Payments"}
-      {days === undefined ? null : ` in the last ${days} days`}
+      {days === undefined ? null : `, last ${days} days`}
     </p>
   );
 }

@@ -34,7 +34,7 @@ export type DayTotals = { day: string; totals: Array<TokenTotal> };
 
 const dayMs = 86_400_000;
 
-const lowDigits = 9;
+const lowAmountDigits = 9;
 
 export function encodeCursor(cursor: Cursor): string {
   return btoa(`${cursor.settledAt.getTime()}.${cursor.id}`)
@@ -61,7 +61,7 @@ export async function listPayments(
   options: PaymentFilter & { cursor: Cursor | undefined },
 ): Promise<Result<PaymentsPage, AgentNotFoundError | DatabaseError>> {
   return Result.gen(async function* () {
-    const agentIds = yield* Result.await(scope(db, provider, options.agentId));
+    const agentIds = yield* Result.await(ownedAgentIds(db, provider, options.agentId));
     const { cursor } = options;
     const [first, ...rest] = agentIds.map((agentId) =>
       db
@@ -116,7 +116,7 @@ function onChainsOf(environment: Environment | undefined) {
       );
 }
 
-async function scope(
+async function ownedAgentIds(
   db: Database,
   provider: Provider,
   agentId: string | undefined,
@@ -141,7 +141,7 @@ export async function paymentTotals(
   options: PaymentFilter & { days: Period; now: Date },
 ): Promise<Result<{ days: Array<DayTotals> }, AgentNotFoundError | DatabaseError>> {
   return Result.gen(async function* () {
-    const agentIds = yield* Result.await(scope(db, provider, options.agentId));
+    const agentIds = yield* Result.await(ownedAgentIds(db, provider, options.agentId));
     const end =
       Date.UTC(options.now.getUTCFullYear(), options.now.getUTCMonth(), options.now.getUTCDate()) +
       dayMs;
@@ -162,8 +162,8 @@ export async function paymentTotals(
                   chainId: payments.chainId,
                   asset: payments.asset,
                   count: sql<number>`count(*)`,
-                  high: sql<string>`cast(sum(cast(substr(${payments.amount}, 1, length(${payments.amount}) - ${lowDigits}) as integer)) as text)`,
-                  low: sql<string>`cast(sum(cast(substr(${payments.amount}, -${lowDigits}) as integer)) as text)`,
+                  high: sql<string>`cast(sum(cast(substr(${payments.amount}, 1, length(${payments.amount}) - ${lowAmountDigits}) as integer)) as text)`,
+                  low: sql<string>`cast(sum(cast(substr(${payments.amount}, -${lowAmountDigits}) as integer)) as text)`,
                 })
                 .from(payments)
                 .where(
@@ -184,7 +184,7 @@ export async function paymentTotals(
       }
       const token = presentToken(row.chainId, row.asset);
       const key = [token.address.toLowerCase(), token.symbol, token.decimals].join(":");
-      const amount = BigInt(row.high) * 10n ** BigInt(lowDigits) + BigInt(row.low);
+      const amount = BigInt(row.high) * 10n ** BigInt(lowAmountDigits) + BigInt(row.low);
       const total = bucket.totals.get(key);
       bucket.totals.set(key, {
         token,

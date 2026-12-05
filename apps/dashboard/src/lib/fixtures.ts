@@ -11,6 +11,7 @@ import type {
   ChainSetup,
   NameCheck,
   Payment,
+  PaymentPeriod,
   PaymentScope,
   PaymentTotals,
   PaymentsPage,
@@ -137,7 +138,7 @@ function pageOf(scope: PaymentScope, cursor: string | undefined): PaymentsPage {
   };
 }
 
-function totalsOf(scope: PaymentScope, days: number): PaymentTotals {
+function totalsOf(scope: PaymentScope, days: PaymentPeriod): PaymentTotals {
   const now = new Date();
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + dayMs;
   const start = end - days * dayMs;
@@ -371,6 +372,10 @@ function refused(
   return wait(Result.err(new RelayerRefusedError({ status, code, message })));
 }
 
+function noSuchAgent() {
+  return refused("agent_not_found", "You have no Agent with this ID.", 404);
+}
+
 export const fixtures = {
   signerAddress: signer,
   session: () => ok(provider),
@@ -411,13 +416,9 @@ export const fixtures = {
   balances: (agentId: string) => ok(balancesFor(agentId)),
   payments: (agentId: string) => ok(makePayments(agentId)),
   paymentsPage: (scope: PaymentScope, cursor: string | undefined) =>
-    ownsScope(scope)
-      ? ok(pageOf(scope, cursor))
-      : refused("agent_not_found", "You have no Agent with this ID.", 404),
-  paymentTotals: (scope: PaymentScope, days: number) =>
-    ownsScope(scope)
-      ? ok(totalsOf(scope, days))
-      : refused("agent_not_found", "You have no Agent with this ID.", 404),
+    ownsScope(scope) ? ok(pageOf(scope, cursor)) : noSuchAgent(),
+  paymentTotals: (scope: PaymentScope, days: PaymentPeriod) =>
+    ownsScope(scope) ? ok(totalsOf(scope, days)) : noSuchAgent(),
   chainSetups: (agentId: string): Promise<Result<Array<ChainSetup>, RelayerError>> =>
     ok(
       activeChains().map((chain) => ({

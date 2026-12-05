@@ -286,6 +286,8 @@ const paymentsPageResponse = z.object({
 
 export type PaymentsPage = z.infer<typeof paymentsPageResponse>;
 
+export type PaymentPeriod = 7 | 30 | 90;
+
 export type PaymentScope = { agentId: string | undefined; environment: Environment };
 
 function scopeParams(scope: PaymentScope): URLSearchParams {
@@ -322,7 +324,7 @@ export type PaymentTotals = z.infer<typeof paymentTotalsResponse>["days"];
 
 export async function fetchPaymentTotals(
   scope: PaymentScope,
-  days: number,
+  days: PaymentPeriod,
 ): Promise<Result<PaymentTotals, RelayerError>> {
   const params = scopeParams(scope);
   params.set("days", days.toString());

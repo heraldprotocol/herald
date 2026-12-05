@@ -7,6 +7,7 @@ import type {
   Agent,
   Balance,
   Payment,
+  PaymentPeriod,
   PaymentScope,
   WithdrawalStatus,
   WithdrawalView,
@@ -42,7 +43,7 @@ export const keys = {
     cursor ?? "first",
   ],
   paymentTotals: ["payment-totals"],
-  paymentTotalsFor: (scope: PaymentScope, days: number) => [
+  paymentTotalsFor: (scope: PaymentScope, days: PaymentPeriod) => [
     "payment-totals",
     scope.environment,
     scope.agentId ?? "all",
@@ -146,8 +147,8 @@ export function usePaymentsPage(
   }
   return query.data.match({
     ok: (page) => ({
-      payments: page.payments.flatMap(({ agentId: owner, ...payment }) => {
-        const agent = agents.find((candidate) => candidate.id === owner);
+      payments: page.payments.flatMap(({ agentId: paidAgentId, ...payment }) => {
+        const agent = agents.find((candidate) => candidate.id === paidAgentId);
         return agent === undefined ? [] : [{ ...payment, agent }];
       }),
       nextCursor: query.isPlaceholderData ? null : page.nextCursor,
@@ -157,7 +158,11 @@ export function usePaymentsPage(
   });
 }
 
-export function usePaymentTotals(agentId: string | undefined, days: number, enabled: boolean) {
+export function usePaymentTotals(
+  agentId: string | undefined,
+  days: PaymentPeriod,
+  enabled: boolean,
+) {
   const scope: PaymentScope = { agentId, environment: useEnvironment() };
   const query = useQuery({
     queryKey: keys.paymentTotalsFor(scope, days),
