@@ -1,5 +1,5 @@
 DROP INDEX `api_keys_provider_id_unique`;--> statement-breakpoint
-ALTER TABLE `api_keys` ADD `name` text NOT NULL DEFAULT 'Default';--> statement-breakpoint
+ALTER TABLE `api_keys` ADD `name` text DEFAULT 'Default' NOT NULL;--> statement-breakpoint
 ALTER TABLE `api_keys` ADD `prefix` text;--> statement-breakpoint
 ALTER TABLE `api_keys` ADD `last_used_at` integer;--> statement-breakpoint
 ALTER TABLE `api_keys` ADD `revoked_at` integer;--> statement-breakpoint

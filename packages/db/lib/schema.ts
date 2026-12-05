@@ -13,7 +13,7 @@ export const apiKeys = sqliteTable(
     providerId: text("provider_id")
       .notNull()
       .references(() => providers.id),
-    name: text("name").notNull(),
+    name: text("name").notNull().default("Default"),
     prefix: text("prefix"),
     hash: text("hash").notNull().unique(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

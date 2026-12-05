@@ -28,7 +28,7 @@ type ApiKeyError = MissingApiKeyError | InvalidApiKeyError | DatabaseError;
 
 const lastUseIntervalMs = 60_000;
 
-async function providerOfKey(
+async function acceptApiKey(
   db: Database,
   authorization: string | undefined,
   now: Date,
@@ -82,7 +82,7 @@ export const withApiKey = createMiddleware<{
   Bindings: Env;
   Variables: { providerId: string };
 }>(async (c, next) => {
-  const provider = await providerOfKey(
+  const provider = await acceptApiKey(
     database(c.env.DB),
     c.req.header("authorization"),
     new Date(),

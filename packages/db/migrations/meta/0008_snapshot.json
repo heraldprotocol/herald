@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c6ff70d4-7b30-4c56-88e3-1693136b92b5",
+  "id": "d880a64a-00e7-4924-be54-21f2d9bc8b2c",
   "prevId": "c3ba673e-3f3f-4458-93b1-c7887c12f4b0",
   "tables": {
     "agents": {
@@ -108,7 +108,8 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
+          "autoincrement": false,
+          "default": "'Default'"
         },
         "prefix": {
           "name": "prefix",
