@@ -175,9 +175,7 @@ contract Operator is ReentrancyGuardTransient {
         inputAmount = _word(deposit, 4);
         if (inputAmount == 0) revert NothingToPull();
         if (inputAmount > available) revert BridgeAmountTooLarge(inputAmount, available);
-        uint256 minimum = Math.mulDiv(
-            inputAmount, transfer.minPrice, 10 ** IERC20Metadata(transfer.token).decimals(), Math.Rounding.Ceil
-        );
+        uint256 minimum = _minimumOutput(transfer, inputAmount);
         uint256 outputAmount = _word(deposit, 5);
         if (outputAmount < minimum) revert BelowMinPrice(outputAmount, minimum);
     }
@@ -198,14 +196,20 @@ contract Operator is ReentrancyGuardTransient {
         (address target, bytes memory data) = abi.decode(route, (address, bytes));
         address router = universalRouter();
         if (router == address(0) || target != router) revert UnpinnedTarget(target);
-        uint256 minimum =
-            Math.mulDiv(amount, transfer.minPrice, 10 ** IERC20Metadata(transfer.token).decimals(), Math.Rounding.Ceil);
+        uint256 minimum = _minimumOutput(transfer, amount);
         uint256 before = _balanceOf(withdrawal.destinationToken, withdrawal.recipient);
         IERC20(transfer.token).safeTransferFrom(withdrawal.account, router, amount);
         Address.functionCall(router, data);
         uint256 afterSwap = _balanceOf(withdrawal.destinationToken, withdrawal.recipient);
         uint256 received = afterSwap > before ? afterSwap - before : 0;
         if (received < minimum) revert BelowMinPrice(received, minimum);
+    }
+
+    function _minimumOutput(Transfer calldata transfer, uint256 amountIn) private view returns (uint256) {
+        return
+            Math.mulDiv(
+                amountIn, transfer.minPrice, 10 ** IERC20Metadata(transfer.token).decimals(), Math.Rounding.Ceil
+            );
     }
 
     function _balanceOf(address token, address holder) private view returns (uint256) {

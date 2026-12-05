@@ -23,6 +23,7 @@ function transfer(fields: Partial<Transfer>): Transfer {
 }
 
 const bridge = transfer({
+  index: 0,
   chainId: arbitrum,
   kind: "BRIDGE",
   token: usdcArbitrum,
@@ -31,44 +32,70 @@ const bridge = transfer({
   minimumOutput: "985050",
 });
 
-function withdrawal(token: WithdrawalView["destination"]["token"], transfers: Array<Transfer>) {
-  return fromPartial<WithdrawalView>({ destination: { chainId: base, token }, transfers });
+function withdrawal(
+  token: WithdrawalView["destination"]["token"],
+  transfers: Array<Transfer>,
+  minPrices: Array<bigint> = transfers.map(() => 0n),
+) {
+  return fromPartial<WithdrawalView>({
+    destination: { chainId: base, token },
+    transfers,
+    message: { transfers: minPrices.map((minPrice) => ({ minPrice })) },
+  });
 }
 
 describe("the Withdraw summary of a cross-chain Withdrawal", () => {
-  const swap = withdrawal(eth, [
-    bridge,
-    transfer({
-      chainId: base,
-      kind: "SWAP",
-      token: usdcBase,
-      maxAmount: "1995000",
-      quotedOutput: "1261000000000000",
-      minimumOutput: "1254695000000000",
-    }),
-  ]);
+  const swap = withdrawal(
+    eth,
+    [
+      bridge,
+      transfer({
+        index: 1,
+        chainId: base,
+        kind: "SWAP",
+        token: usdcBase,
+        maxAmount: "1995000",
+        quotedOutput: "1261000000000000",
+        minimumOutput: "1256850000000000",
+      }),
+    ],
+    [985_050n, 630_000_000_000_000n],
+  );
 
   it("quotes only the final swap's output, after fees", () => {
     expect(outputOf(swap)).toBe(1_261_000_000_000_000n);
     expect(quoteLine(swap)).toBe("≈ 0.001261 ETH after fees");
   });
 
-  it("takes the minimum the recipient receives from the final swap alone", () => {
-    expect(minimumOf(swap)).toBe(1_254_695_000_000_000n);
+  it("takes the minimum from the final swap, counting each bridge at its signed minimum", () => {
+    expect(minimumOf(swap)).toBe(1_250_581_500_000_000n);
   });
 
   it("quotes the final Transfer of bridged stablecoin as an estimate after fees", () => {
     const direct = withdrawal(usdcBase, [
       bridge,
-      transfer({ chainId: base, kind: "TRANSFER", token: usdcBase, maxAmount: "1995000" }),
+      transfer({
+        index: 1,
+        chainId: base,
+        kind: "TRANSFER",
+        token: usdcBase,
+        maxAmount: "1995000",
+      }),
     ]);
 
     expect(quoteLine(direct)).toBe("≈ 1.995 USDC after fees");
+    expect(minimumOf(direct)).toBe(1_985_050n);
   });
 
   it("quotes a Transfer on one chain exactly", () => {
     const direct = withdrawal(usdcBase, [
-      transfer({ chainId: base, kind: "TRANSFER", token: usdcBase, maxAmount: "2500000" }),
+      transfer({
+        index: 0,
+        chainId: base,
+        kind: "TRANSFER",
+        token: usdcBase,
+        maxAmount: "2500000",
+      }),
     ]);
 
     expect(quoteLine(direct)).toBe("2.50 USDC");

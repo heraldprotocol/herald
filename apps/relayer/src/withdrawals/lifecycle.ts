@@ -3,7 +3,13 @@ import type { Withdrawal } from "@hrld/core/withdrawals";
 import { transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, eq } from "drizzle-orm";
-import { BaseError, decodeErrorResult, getAddress, isHex } from "viem";
+import {
+  BaseError,
+  decodeErrorResult,
+  getAddress,
+  isHex,
+  TransactionReceiptNotFoundError,
+} from "viem";
 import type { Address, Hex, PublicClient } from "viem";
 import { chainClient, findEnabledChain, relayerAccount } from "../chains/clients.ts";
 import type { EnabledChain } from "../chains/clients.ts";
@@ -19,7 +25,7 @@ import { bridgeRouteNow } from "./bridges.ts";
 import type { BridgeQuoteError } from "./bridges.ts";
 import { swapRouteNow } from "./swaps.ts";
 import type { SwapQuoteError } from "./trading-api.ts";
-import { pastDeadline, readTransfers, withdrawalOf } from "./withdrawals.ts";
+import { finalMarginSeconds, pastDeadline, readTransfers, withdrawalOf } from "./withdrawals.ts";
 import type { TransferRow, WithdrawalRow } from "./withdrawals.ts";
 
 const receiptPollMs = 2000;
@@ -34,15 +40,13 @@ const bridgePollMs = 5000;
 
 const lateBridgePollMs = 60_000;
 
-const finalMarginSeconds = 180;
-
 const lateBridgeFollowSeconds = 8 * 60 * 60;
 
 const notStartedBridge = "The final Transfer ran before this bridge started.";
 
 type TransferProgress = { next: number | undefined; ended: boolean; delivered: boolean };
 
-type Step = {
+type TransferContext = {
   row: WithdrawalRow;
   withdrawal: Withdrawal;
   signature: Hex;
@@ -78,10 +82,16 @@ export async function advanceWithdrawal(
     const signature = row.signature;
     const transferRows = yield* Result.await(readTransfers(db, [row.id]));
     const withdrawal = withdrawalOf(row, transferRows);
-    const step = (transfer: TransferRow): Step => ({ row, withdrawal, signature, transfer, now });
+    const context = (transfer: TransferRow): TransferContext => ({
+      row,
+      withdrawal,
+      signature,
+      transfer,
+      now,
+    });
     const bridgeRows = transferRows.filter((transfer) => transfer.kind === TransferKind.BRIDGE);
     if (row.status === "completed" || row.status === "failed") {
-      return followLateBridges(env, db, bridgeRows.map(step));
+      return followLateBridges(env, db, bridgeRows.map(context), now);
     }
     if (row.status !== "processing") {
       return Result.ok(undefined);
@@ -98,13 +108,13 @@ export async function advanceWithdrawal(
         bridgeRows.map((transfer) =>
           finalDue && !startedBridge(transfer)
             ? endUnstarted(db, transfer)
-            : advanceTransfer(env, db, step(transfer)),
+            : advanceTransfer(env, db, context(transfer)),
         ),
       ),
     );
     const ready = finalDue || bridgeProgress.every((progress) => progress.ended);
     const finalProgress = ready
-      ? yield* Result.await(advanceTransfer(env, db, step(finalRow)))
+      ? yield* Result.await(advanceTransfer(env, db, context(finalRow)))
       : { next: (finalAt + 1) * 1000, ended: false, delivered: false };
     if (finalProgress.ended) {
       const delivered =
@@ -130,14 +140,22 @@ export async function advanceWithdrawal(
   });
 }
 
+function notMined(error: unknown): boolean {
+  const cause = error instanceof Error && "cause" in error ? error.cause : error;
+  return (
+    cause instanceof BaseError &&
+    cause.walk((inner) => inner instanceof TransactionReceiptNotFoundError) !== null
+  );
+}
+
 function startedBridge(transfer: TransferRow): boolean {
   return transfer.status !== "pending" && transfer.status !== "failed";
 }
 
 async function all(
-  steps: Array<Promise<Result<TransferProgress, DatabaseError>>>,
+  advancing: Array<Promise<Result<TransferProgress, DatabaseError>>>,
 ): Promise<Result<Array<TransferProgress>, DatabaseError>> {
-  const results = await Promise.all(steps);
+  const results = await Promise.all(advancing);
   const progress: Array<TransferProgress> = [];
   for (const result of results) {
     if (result.isErr()) {
@@ -163,24 +181,24 @@ async function endUnstarted(
 async function followLateBridges(
   env: Env,
   db: Database,
-  steps: Array<Step>,
+  bridges: Array<TransferContext>,
+  now: Date,
 ): Promise<Result<number | undefined, DatabaseError>> {
-  const open = steps.filter(
-    ({ transfer, row, now }) =>
+  const open = bridges.filter(
+    ({ transfer, row }) =>
       (transfer.status === "bridging" || transfer.status === "submitted") &&
       Math.floor(now.getTime() / 1000) <= row.deadline + lateBridgeFollowSeconds,
   );
-  const progress = await all(open.map((step) => advanceTransfer(env, db, step)));
-  return progress.map((list) => {
-    const now = steps[0]?.now.getTime() ?? Date.now();
-    return list.some((each) => !each.ended) ? now + lateBridgePollMs : undefined;
-  });
+  const progress = await all(open.map((bridge) => advanceTransfer(env, db, bridge)));
+  return progress.map((list) =>
+    list.some((each) => !each.ended) ? now.getTime() + lateBridgePollMs : undefined,
+  );
 }
 
 async function advanceTransfer(
   env: Env,
   db: Database,
-  { row, withdrawal, signature, transfer, now }: Step,
+  { row, withdrawal, signature, transfer, now }: TransferContext,
 ): Promise<Result<TransferProgress, DatabaseError>> {
   const nowSeconds = Math.floor(now.getTime() / 1000);
   const nowMs = now.getTime();
@@ -232,6 +250,9 @@ async function advanceTransfer(
     }
     if (nowSeconds <= row.deadline + confirmationMarginSeconds) {
       return Result.ok({ next: nowMs + receiptPollMs, ended: false, delivered: false });
+    }
+    if (bridge && !notMined(receipt.error)) {
+      return Result.ok({ next: nowMs + lateBridgePollMs, ended: false, delivered: false });
     }
     return (
       await updateTransfer(db, transfer, {

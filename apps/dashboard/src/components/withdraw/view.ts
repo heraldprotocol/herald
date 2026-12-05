@@ -40,7 +40,19 @@ export function outputOf(withdrawal: WithdrawalView): bigint {
 
 export function minimumOf(withdrawal: WithdrawalView): bigint {
   const transfer = finalTransfer(withdrawal);
-  return BigInt(transfer?.minimumOutput ?? transfer?.maxAmount ?? "0");
+  if (transfer === undefined) {
+    return 0n;
+  }
+  const bridges = withdrawal.transfers.filter((each) => each.kind === "BRIDGE");
+  const quoted = bridges.reduce((sum, each) => sum + BigInt(each.quotedOutput ?? "0"), 0n);
+  const least = bridges.reduce((sum, each) => sum + BigInt(each.minimumOutput ?? "0"), 0n);
+  const input = BigInt(transfer.maxAmount) - quoted + least;
+  if (transfer.kind !== "SWAP") {
+    return input;
+  }
+  const minPrice = BigInt(withdrawal.message.transfers[transfer.index]?.minPrice ?? 0n);
+  const unit = 10n ** BigInt(transfer.token.decimals ?? 0);
+  return (input * minPrice + unit - 1n) / unit;
 }
 
 export function isEstimate(withdrawal: WithdrawalView): boolean {

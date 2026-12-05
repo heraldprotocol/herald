@@ -44,6 +44,7 @@ import { wakeWithdrawalRun } from "./wake.ts";
 import type { UnknownTokenError } from "./errors.ts";
 import {
   AlreadyApprovedError,
+  ApprovalTooLateError,
   AmountTooLargeError,
   NotSetUpError,
   SwapUnavailableError,
@@ -108,6 +109,7 @@ export type ApproveError =
   | WithdrawalNotFoundError
   | WithdrawalExpiredError
   | AlreadyApprovedError
+  | ApprovalTooLateError
   | WrongApprovalSignerError
   | DatabaseError;
 
@@ -116,6 +118,8 @@ export type WithdrawalRow = typeof withdrawals.$inferSelect;
 export type TransferRow = typeof transfers.$inferSelect;
 
 const dayMs = 24 * 60 * 60 * 1000;
+
+export const finalMarginSeconds = 180;
 
 const listLength = 20;
 
@@ -531,6 +535,12 @@ export async function approveWithdrawal(
       return Result.err(new AlreadyApprovedError({ withdrawalId: row.id }));
     }
     const transferRows = yield* Result.await(readTransfers(deps.db, [row.id]));
+    const bridging = transferRows.some((transfer) => transfer.kind === TransferKind.BRIDGE);
+    if (bridging && Math.floor(now.getTime() / 1000) >= row.deadline - finalMarginSeconds) {
+      return Result.err(
+        new ApprovalTooLateError({ withdrawalId: row.id, marginMinutes: finalMarginSeconds / 60 }),
+      );
+    }
     const signer = getAddress(provider.signer);
     const recovered = await Result.tryPromise(() =>
       recoverTypedDataAddress({

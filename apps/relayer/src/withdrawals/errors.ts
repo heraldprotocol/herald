@@ -156,6 +156,18 @@ export class WithdrawalExpiredError extends TaggedError("WithdrawalExpiredError"
   }
 }
 
+export class ApprovalTooLateError extends TaggedError("ApprovalTooLateError")<{
+  withdrawalId: string;
+  message: string;
+}> {
+  constructor(args: { withdrawalId: string; marginMinutes: number }) {
+    super({
+      withdrawalId: args.withdrawalId,
+      message: `This Withdrawal bridges from other chains, and its bridges need more than the ${args.marginMinutes} minutes left before its deadline. Nothing moved. Build a new one.`,
+    });
+  }
+}
+
 export class AlreadyApprovedError extends TaggedError("AlreadyApprovedError")<{
   withdrawalId: string;
   message: string;

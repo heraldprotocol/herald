@@ -303,6 +303,39 @@ describe("building a cross-chain Withdrawal", () => {
   });
 });
 
+describe("approving a cross-chain Withdrawal", () => {
+  test("refuses an Approval in the last 3 minutes, when the bridges could no longer arrive", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chains, wallet, cookie, agent } = await agentHolding({
+      [base]: 1_000_000n,
+      [arbitrum]: 1_000_000n,
+    });
+    const { withdrawal } = await build(cookie, agent.id, {
+      chainId: base,
+      token: usdc.base,
+      recipient: newWallet().address,
+    });
+    vi.setSystemTime(new Date("2026-12-06T10:27:00Z"));
+    const signature = await wallet.signTypedData(
+      withdrawalTypedData(withdrawalJson.parse(withdrawal.message), withdrawal.operator),
+    );
+
+    const response = await approveWithdrawal(cookie, agent.id, withdrawal.id, signature);
+
+    expect(response.status).toBe(410);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "approval_too_late",
+        message:
+          "This Withdrawal bridges from other chains, and its bridges need more than the 3 minutes left before its deadline. Nothing moved. Build a new one.",
+      },
+    });
+    expect((await current(cookie, agent.id, withdrawal.id)).status).toBe("awaiting_approval");
+    expect(chains[arbitrum]?.runs).toEqual([]);
+  });
+});
+
 describe("running a cross-chain Withdrawal", () => {
   test("runs every bridge at once, then pays the recipient once they fill", async () => {
     const { chains, across, wallet, cookie, agent } = await agentHolding({
@@ -529,5 +562,60 @@ describe("running a cross-chain Withdrawal", () => {
     });
     expect(chains[base]?.balanceOf(recipient)).toBe(1_000_000n);
     expect(chains[arbitrum]?.balanceOf(agent.receivingAddress)).toBe(1_000_000n);
+  });
+
+  test("keeps following a sent bridge while its chain can't be read, and doesn't fail it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { chains, across, wallet, cookie, agent } = await agentHolding({
+      [base]: 1_000_000n,
+      [arbitrum]: 1_000_000n,
+    });
+    const source = chains[arbitrum];
+    if (!source) {
+      throw new Error("No fake Arbitrum");
+    }
+    source.holdReceipts = true;
+    const recipient = newWallet().address;
+    const { withdrawal } = await build(cookie, agent.id, {
+      chainId: base,
+      token: usdc.base,
+      recipient,
+    });
+    await approve(wallet, cookie, agent.id, withdrawal);
+    await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => bridges(seen)[0]?.status === "submitted",
+    );
+    source.unreachable = true;
+    vi.setSystemTime(new Date("2026-12-06T10:27:01Z"));
+    const completed = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.status === "completed",
+    );
+
+    vi.setSystemTime(new Date("2026-12-06T10:35:00Z"));
+    await runDurableObjectAlarm(env.WITHDRAWAL_RUN.getByName(withdrawal.id));
+
+    expect(bridges(await current(cookie, agent.id, withdrawal.id))[0]?.status).toBe("submitted");
+    expect(completed).toMatchObject({ transfersDelivered: 1 });
+    source.unreachable = false;
+    source.holdReceipts = false;
+    const [deposit] = across.deposits();
+    if (deposit) {
+      across.fill(deposit);
+    }
+    const late = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => bridges(seen)[0]?.status === "delivered",
+    );
+    expect(late).toMatchObject({ status: "completed", transfersDelivered: 1 });
+    expect(chains[base]?.balanceOf(agent.receivingAddress)).toBe(995_000n);
   });
 });

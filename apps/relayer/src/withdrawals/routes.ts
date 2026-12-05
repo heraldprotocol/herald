@@ -116,6 +116,11 @@ function present(error: BuildError | ApproveError): Failure {
       code: "withdrawal_expired",
       message: e.message,
     }),
+    ApprovalTooLateError: (e): Failure => ({
+      status: 410,
+      code: "approval_too_late",
+      message: e.message,
+    }),
     AlreadyApprovedError: (e): Failure => ({
       status: 409,
       code: "already_approved",

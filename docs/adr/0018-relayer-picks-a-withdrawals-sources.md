@@ -4,7 +4,7 @@ A Provider withdraws an amount of an Agent's Balance into one token on one chain
 
 The Relayer reads the chain balances, picks the sources, and sets each Transfer's `maxAmount` from the part it takes there. Today a Withdrawal has one Transfer, on the destination chain, so `maxAmount` is the amount and a swap is quoted for it. The Relayer refuses an amount under the $1 minimum per Transfer (`below_minimum`) or above what the chains it can draw from hold (`amount_too_large`), and stores nothing.
 
-When cross-chain Withdrawals arrive ([#16](https://github.com/heraldprotocol/herald/issues/16)), the same `amount` is drawn from the Agent's whole Balance: the destination chain first, then other chains, each giving at least $1.
+Since cross-chain Withdrawals ([#16](https://github.com/heraldprotocol/herald/issues/16), [ADR-0020](./0020-bridges-checked-against-a-signed-minimum.md)), the same `amount` is drawn from the Agent's whole Balance on mainnet: the destination chain first, then other chains, each giving at least $1. Without `amount`, every chain holding at least $1 moves its whole balance.
 
 ## Considered Options
 
