@@ -64,6 +64,13 @@
       "when": 1796499931450,
       "tag": "0008_api_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796512083317,
+      "tag": "0009_cross_chain",
+      "breakpoints": true
     }
   ]
 }

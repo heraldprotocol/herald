@@ -13,6 +13,21 @@ export function swapMinPrice({
   return (minimumOutput * 10n ** BigInt(decimalsIn)) / amountIn;
 }
 
+const bridgeToleranceBips = 100n;
+
+export function bridgeMinPrice({
+  amountIn,
+  minimumOutput,
+  decimalsIn,
+}: {
+  amountIn: bigint;
+  minimumOutput: bigint;
+  decimalsIn: number;
+}): bigint {
+  const tolerated = (minimumOutput * (10_000n - bridgeToleranceBips)) / 10_000n;
+  return swapMinPrice({ amountIn, minimumOutput: tolerated, decimalsIn });
+}
+
 export function swapMinimumOutput({
   amountIn,
   minPrice,

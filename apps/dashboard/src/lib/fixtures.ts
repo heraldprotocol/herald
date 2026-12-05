@@ -312,6 +312,7 @@ function view(
     agentId: agent.id,
     status: input.status,
     transfersEnded: input.status === "completed" ? transfers.length : 0,
+    transfersDelivered: input.status === "completed" ? transfers.length : 0,
     operator,
     message: {
       account: getAddress(agent.receivingAddress),
@@ -519,6 +520,7 @@ export const fixtures = {
         ...approved,
         status: "completed",
         transfersEnded: approved.transfers.length,
+        transfersDelivered: approved.transfers.length,
         endedAt: new Date().toISOString(),
         transfers: approved.transfers.map((transfer) => ({
           ...transfer,

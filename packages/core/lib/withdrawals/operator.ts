@@ -17,6 +17,12 @@ export const operatorAbi = parseAbi([
   "error UnsupportedKind(uint8 kind)",
   "error UnpinnedTarget(address target)",
   "error BelowMinPrice(uint256 received, uint256 minimum)",
+  "error MalformedBridge()",
+  "error WrongBridgeRecipient(address recipient)",
+  "error WrongRefundAddress(address depositor)",
+  "error WrongBridgeDestination(uint256 chainId)",
+  "error WrongBridgeToken(address token)",
+  "error BridgeAmountTooLarge(uint256 inputAmount, uint256 available)",
 ]);
 
 export function runCalldata({

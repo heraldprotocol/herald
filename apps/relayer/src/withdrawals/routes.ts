@@ -12,7 +12,7 @@ import type { Provider } from "../session/sessions.ts";
 import { listBalances } from "./balances.ts";
 import {
   approveWithdrawal,
-  buildSameChainWithdrawal,
+  buildAgentWithdrawal,
   listWithdrawals,
   loadWithdrawal,
 } from "./withdrawals.ts";
@@ -73,6 +73,7 @@ function present(error: BuildError | ApproveError): Failure {
     }),
     NoRouteError: (e): Failure => ({ status: 422, code: "no_route", message: e.message }),
     NotClassicRouteError: (e): Failure => ({ status: 422, code: "no_route", message: e.message }),
+    NotBridgeRouteError: (e): Failure => ({ status: 422, code: "no_route", message: e.message }),
     AmountTooSmallError: (e): Failure => ({
       status: 422,
       code: "amount_too_small",
@@ -86,7 +87,8 @@ function present(error: BuildError | ApproveError): Failure {
     TradingApiError: (): Failure => ({
       status: 502,
       code: "quote_failed",
-      message: "Uniswap couldn't quote this swap right now. Nothing was built. Retry shortly.",
+      message:
+        "Uniswap couldn't quote this Withdrawal right now. Nothing was built. Retry shortly.",
     }),
     NotSetUpError: (e): Failure => ({ status: 409, code: "not_set_up", message: e.message }),
     TransferBelowMinimumError: (e): Failure => ({
@@ -173,7 +175,7 @@ export const withdrawalRoutes = new Hono<{
       return parsed.success ? parsed.data : invalid(c, parsed.error);
     }),
     async (c) => {
-      const built = await buildSameChainWithdrawal(
+      const built = await buildAgentWithdrawal(
         deps(c.env),
         c.var.provider,
         c.req.param("agentId"),

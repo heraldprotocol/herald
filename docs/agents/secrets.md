@@ -25,11 +25,12 @@ Each Worker reads the same names locally from its `.dev.vars` and when deployed 
 
 ## Dashboard
 
-| File                             | Variable                        | Value                                                 |
-| -------------------------------- | ------------------------------- | ----------------------------------------------------- |
-| `apps/dashboard/.env`            | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID                              |
-| `apps/dashboard/.env.production` | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID                              |
-| `apps/dashboard/.env.production` | `VITE_FLAG_API_KEY_MANAGEMENT`  | `true`, so Providers list, create and revoke API keys |
+| File                             | Variable                        | Value                                                           |
+| -------------------------------- | ------------------------------- | --------------------------------------------------------------- |
+| `apps/dashboard/.env`            | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID                                        |
+| `apps/dashboard/.env.production` | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID                                        |
+| `apps/dashboard/.env.production` | `VITE_FLAG_API_KEY_MANAGEMENT`  | `true`, so Providers list, create and revoke API keys           |
+| `apps/dashboard/.env.production` | `VITE_FLAG_CROSS_CHAIN`         | `true`, so the mainnet dashboard offers cross-chain Withdrawals |
 
 They are public and end up in the browser bundle.
 
@@ -41,7 +42,8 @@ They are public and end up in the browser bundle.
 | `RELAYER_PRIVATE_KEY`, `RELAYER_ADDRESS`                      | The Relayer's key and address, used by the spike scripts                           |
 | `SIGNER_PRIVATE_KEY`                                          | A test Signer. Signs only                                                          |
 | `BASE_SEPOLIA_RPC_URL`, `SEPOLIA_RPC_URL`, `ETHEREUM_RPC_URL` | RPC URLs for deploys and fork tests                                                |
-| `BASE_RPC_URL`                                                | An archive RPC for Base, for the `SWAP` fork tests                                 |
+| `BASE_RPC_URL`                                                | An archive RPC for Base, for the `SWAP` and `BRIDGE` fork tests                    |
+| `ARBITRUM_RPC_URL`, `ARC_RPC_URL`                             | RPC URLs for mainnet deploys on Arbitrum and Arc                                   |
 | `FACTORY_ADDRESS`, `OPERATOR_ADDRESS`                         | The platform's contracts                                                           |
 | `ENS_GATEWAY_SIGNER_ADDRESS`                                  | The address of `ENS_GATEWAY_SIGNER_KEY`, set as the resolver's signer              |
 

@@ -37,6 +37,31 @@ export class NotClassicRouteError extends TaggedError("NotClassicRouteError")<{
   }
 }
 
+export class NotBridgeRouteError extends TaggedError("NotBridgeRouteError")<{
+  routing: string;
+  message: string;
+}> {
+  constructor(args: { routing: string }) {
+    super({
+      ...args,
+      message: `Uniswap offered a ${args.routing} route, and a Transfer between chains needs a BRIDGE route of the stablecoin. Nothing was sent onchain.`,
+    });
+  }
+}
+
+export class AcrossStatusError extends TaggedError("AcrossStatusError")<{
+  originChainId: number;
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { originChainId: number; cause: unknown }) {
+    super({
+      ...args,
+      message: `Across couldn't report a deposit from chain ${args.originChainId} right now.`,
+    });
+  }
+}
+
 export class SwapValueError extends TaggedError("SwapValueError")<{
   value: bigint;
   message: string;
@@ -44,7 +69,7 @@ export class SwapValueError extends TaggedError("SwapValueError")<{
   constructor(args: { value: bigint }) {
     super({
       ...args,
-      message: `Uniswap's swap transaction asks for ${args.value} wei of native value, and the Operator contract only swaps the stablecoin it pulls. Nothing was sent onchain.`,
+      message: `Uniswap's transaction asks for ${args.value} wei of native value, and the Operator contract only moves the stablecoin it pulls. Nothing was sent onchain.`,
     });
   }
 }
@@ -86,10 +111,13 @@ export class AmountTooLargeError extends TaggedError("AmountTooLargeError")<{
   chainName: string;
   message: string;
 }> {
-  constructor(args: { chainName: string; balance: string; amount: string }) {
+  constructor(args: { chainName: string; balance: string; amount: string; parts?: boolean }) {
+    const holds = args.parts
+      ? `${args.balance} in parts of at least $1 on ${args.chainName}`
+      : `${args.balance} on ${args.chainName}`;
     super({
       chainName: args.chainName,
-      message: `The Agent holds ${args.balance} on ${args.chainName}, less than the ${args.amount} asked for. Nothing was built.`,
+      message: `The Agent holds ${holds}, less than the ${args.amount} asked for. Nothing was built.`,
     });
   }
 }

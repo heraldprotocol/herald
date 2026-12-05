@@ -12,7 +12,13 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { amountText, chainLabel, hasSwap, kindLabel, outputOf } from "@/components/withdraw/view";
+import {
+  amountText,
+  chainLabel,
+  isEstimate,
+  kindLabel,
+  outputOf,
+} from "@/components/withdraw/view";
 import type { Transfer } from "@/components/withdraw/view";
 import { formatAgo, formatDateTime, formatToken } from "@/lib/format";
 import { chainById, tokenMark } from "@/lib/marks";
@@ -111,7 +117,7 @@ function AmountCell({ withdrawal }: { withdrawal: WithdrawalView }) {
       <span className="inline-flex min-w-0 items-center gap-1.5">
         <TokenIcon token={mark} className="size-4 shrink-0" />
         <span className="truncate font-semibold text-ink tabular-nums">
-          {hasSwap(withdrawal) ? "≈ " : ""}
+          {isEstimate(withdrawal) ? "≈ " : ""}
           {token.decimals === undefined
             ? amountText(output, token)
             : formatToken(output, token.decimals, symbol)}
@@ -180,7 +186,7 @@ function WithdrawalDetail({ withdrawal, agent }: { withdrawal: WithdrawalView; a
     <>
       <SheetHeader className="gap-2 border-b border-border p-6 pr-14">
         <SheetTitle className="font-heading text-2xl font-normal text-ink">
-          {hasSwap(withdrawal) ? "≈ " : ""}
+          {isEstimate(withdrawal) ? "≈ " : ""}
           {amountText(outputOf(withdrawal), token)}
         </SheetTitle>
         <SheetDescription className="font-mono text-[13px] text-ink">{agent.name}</SheetDescription>

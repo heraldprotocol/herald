@@ -1,4 +1,5 @@
 import type { Chain, Environment } from "@hrld/core/environments";
+import { pickSources, rankSources } from "@hrld/core/withdrawals";
 import { formatUnits, getAddress, isAddress } from "viem";
 import type { Address } from "viem";
 import { fromScaled, oneDollar, parseUsd, scale, toScaled, usd } from "@/components/withdraw/money";
@@ -84,68 +85,6 @@ export type Funding = {
   error: string | undefined;
 };
 
-type Take = { holding: Holding; take: bigint };
-
-function allocate(ordered: Array<Holding>, requested: bigint): Array<Take> {
-  const preferred = combine(ordered, requested);
-  if (sum(preferred.map((entry) => entry.take)) === requested) {
-    return preferred;
-  }
-  const whole = ordered.find((holding) => holding.value >= requested);
-  if (whole) {
-    return [{ holding: whole, take: requested }];
-  }
-  const largest = combine(ordered.toSorted(rank(undefined)), requested);
-  return sum(largest.map((entry) => entry.take)) === requested ? largest : preferred;
-}
-
-function combine(ordered: Array<Holding>, requested: bigint): Array<Take> {
-  const takes: Array<Take> = [];
-  let remaining = requested;
-  for (const holding of ordered) {
-    if (remaining === 0n) {
-      break;
-    }
-    const take = holding.value < remaining ? holding.value : remaining;
-    takes.push({ holding, take });
-    remaining -= take;
-  }
-  const last = takes.at(-1);
-  if (last === undefined || last.take >= oneDollar) {
-    return takes;
-  }
-  const earlier = takes.slice(0, -1);
-  let need = oneDollar - last.take;
-  const spare = sum(earlier.map((entry) => entry.take - oneDollar));
-  if (spare < need) {
-    return earlier;
-  }
-  const lent = [...earlier];
-  for (let index = lent.length - 1; index >= 0 && need > 0n; index -= 1) {
-    const entry = lent[index];
-    if (entry === undefined) {
-      continue;
-    }
-    const room = entry.take - oneDollar;
-    const give = room < need ? room : need;
-    lent[index] = { holding: entry.holding, take: entry.take - give };
-    need -= give;
-  }
-  return [...lent, { holding: last.holding, take: oneDollar }];
-}
-
-function rank(destination: number | undefined) {
-  return (a: Holding, b: Holding) => {
-    if (a.chainId === destination) {
-      return -1;
-    }
-    if (b.chainId === destination) {
-      return 1;
-    }
-    return a.value === b.value ? 0 : a.value > b.value ? -1 : 1;
-  };
-}
-
 export function fundingOf(input: {
   balances: Array<Balance>;
   destination: Chain | undefined;
@@ -157,9 +96,10 @@ export function fundingOf(input: {
   const total = sum(holdings.map((holding) => holding.value));
   const unread = balances.some((balance) => balance.amount === null);
   const sendable = holdings.filter((holding) => holding.value >= oneDollar);
-  const pool = sendable
-    .filter((holding) => gate.available || holding.chainId === destination?.chainId)
-    .toSorted(rank(destination?.chainId));
+  const pool = sendable.filter(
+    (holding) => gate.available || holding.chainId === destination?.chainId,
+  );
+  const ranked = rankSources(pool, destination?.chainId);
   const movable = sum(pool.map((holding) => holding.value));
   const limited = !gate.available && sum(sendable.map((holding) => holding.value)) > movable;
   const base = { total, movable, unread };
@@ -169,7 +109,7 @@ export function fundingOf(input: {
       ...base,
       moving: movable,
       requested: undefined,
-      sources: pool.map((holding) => ({ chainId: holding.chainId, amount: undefined })),
+      sources: ranked.map((holding) => ({ chainId: holding.chainId, amount: undefined })),
       capped: limited,
       error: undefined,
     };
@@ -195,7 +135,15 @@ export function fundingOf(input: {
       ? refuse(capLine(movable, destination), true)
       : refuse(`Up to ${usd(movable)} can move.`);
   }
-  const takes = allocate(pool, requested);
+  const takes = pickSources({
+    holdings: pool,
+    destinationChainId: destination?.chainId ?? 0,
+    requested,
+    minimum: oneDollar,
+  }).flatMap(({ chainId, take }) => {
+    const holding = pool.find((candidate) => candidate.chainId === chainId);
+    return holding ? [{ holding, take }] : [];
+  });
   return {
     ...base,
     moving: sum(takes.map((entry) => entry.take)),

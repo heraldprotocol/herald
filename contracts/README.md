@@ -10,7 +10,7 @@ forge build
 forge test
 ```
 
-From the repo root, `vp run contracts:test` installs the dependencies and runs `forge test`. The tests fork Base Sepolia at a pinned block, through `BASE_SEPOLIA_RPC_URL` or `https://sepolia.base.org` when it isn't set. `OperatorSwap.t.sol` forks Base mainnet at the block of the recorded Trading API quote, through `BASE_RPC_URL`, which must serve historical state. It replays `packages/core/tests/fixtures/trading-api/swap-classic-base-usdc-eth.json`.
+From the repo root, `vp run contracts:test` installs the dependencies and runs `forge test`. The tests fork Base Sepolia at a pinned block, through `BASE_SEPOLIA_RPC_URL` or `https://sepolia.base.org` when it isn't set. `OperatorSwap.t.sol` forks Base mainnet at the block of the recorded Trading API quote, through `BASE_RPC_URL`, which must serve historical state. It replays `packages/core/tests/fixtures/trading-api/swap-classic-base-usdc-eth.json`. `OperatorBridge.t.sol` forks Base the same way, at the block after `swap-bridge-base-arbitrum-usdc.json` was recorded, and replays its Across deposit.
 
 ## Deploying
 
@@ -18,7 +18,9 @@ The scripts read `contracts/.env`, which is gitignored:
 
 ```sh
 BASE_SEPOLIA_RPC_URL=https://sepolia.base.org
-BASE_RPC_URL=https://...     # an archive RPC for Base, for the SWAP fork tests
+BASE_RPC_URL=https://...     # an archive RPC for Base, for the SWAP and BRIDGE fork tests
+ARBITRUM_RPC_URL=https://... # mainnet deploys on Arbitrum
+ARC_RPC_URL=https://...      # mainnet deploys on Arc
 DEPLOYER_PRIVATE_KEY=0x...   # pays for the factory deploy
 RELAYER_ADDRESS=0x...        # fixed in the factory as every account's broadcaster
 RELAYER_PRIVATE_KEY=0x...    # deploys accounts and submits setup meta-transactions

@@ -154,11 +154,23 @@ The Foundry fork tests in `contracts/test/OperatorSwap.t.sol` fork Base at block
 
 An Agent moves to version 2 by signing setup step 3 again on each chain: `approve(OperatorV2, max)`. The dashboard's setup already asks for only the missing steps, because the Relayer reads the allowance to `OPERATOR_ADDRESS`.
 
+### Version 3: `BRIDGE`
+
+`contracts/src/Operator.sol` adds `BRIDGE` ([#16](https://github.com/heraldprotocol/herald/issues/16), [ADR-0020](../adr/0020-bridges-checked-against-a-signed-minimum.md)).
+
+- **`route`** for a `BRIDGE` is `abi.encode(address target, bytes data)`, the `/swap` transaction of a Trading API `BRIDGE` quote, unchanged. It must be in canonical ABI layout, or `run` reverts `MalformedBridge`.
+- **Pinned Across SpokePool,** keyed by `block.chainid` and readable as `spokePool()`: Base, Arbitrum, Arc, Robinhood and Monad, with the addresses in [integrations/uniswap.md](./integrations/uniswap.md#bridge-targets). No testnet has one, so a `BRIDGE` there reverts `UnpinnedTarget`. `stablecoin(chainId)` returns each of those chains' stablecoin, which a deposit must deliver.
+- **The deposit** must be `depositV3` with an empty `message`. Its refund address (`depositor`) and `recipient` must be the account (`WrongRefundAddress`, `WrongBridgeRecipient`). It must go to the Withdrawal's destination chain, which isn't the current chain (`WrongBridgeDestination`). `inputToken` must be the signed token and `outputToken` the destination chain's stablecoin (`WrongBridgeToken`). `inputAmount` must be at most `min(maxAmount, balance)` (`BridgeAmountTooLarge`), and `outputAmount` at least `ceil(inputAmount × minPrice / 10^decimals)` (`BelowMinPrice`).
+- **`BRIDGE`** pulls exactly `inputAmount` into the Operator contract, approves the pool for it, calls the pool, resets the approval to 0 and sends anything left back to the account. `TransferRan` reports what the pool took. Anything else the account holds stays with it.
+- The fork tests in `contracts/test/OperatorBridge.t.sol` fork Base at block 66,605,900, just after the recorded quote, and replay `swap-bridge-base-arbitrum-usdc.json`'s deposit against the real SpokePool, with the depositor and recipient set to the test account. They cover a successful bridge, a bridge that leaves later funds with the account, and each refusal above. They need an archive RPC for Base in `BASE_RPC_URL`.
+
+An Agent moves to version 3 the same way, by signing setup step 3 again on each chain.
+
 - **Kind values:** `BRIDGE` is 0, `TRANSFER` 1, `SWAP` 2.
 - **The Withdrawal hash** used for replay protection is the full EIP-712 digest. `hashWithdrawal(withdrawal)` returns it.
 - **Amount:** `min(maxAmount, balance of the account)`. If that's zero, `run` reverts `NothingToPull`, so the Transfer isn't marked as run and can still run when funds arrive, for example after a late bridge.
 - **`TRANSFER`** calls `transferFrom(account, recipient, amount)`, so the funds never pass through the Operator contract.
-- **Refusals:** `WrongSigner` (wrong signer, or anything changed after the Approval), `Expired`, `WrongChain`, `AlreadyRun`, `NothingToPull`, `UnsupportedKind`, `UnpinnedTarget` and `BelowMinPrice`. A malformed signature reverts with OpenZeppelin's `ECDSAInvalidSignature`.
+- **Refusals:** `WrongSigner` (wrong signer, or anything changed after the Approval), `Expired`, `WrongChain`, `AlreadyRun`, `NothingToPull`, `UnsupportedKind`, `UnpinnedTarget` and `BelowMinPrice`, plus the `BRIDGE` refusals above. A malformed signature reverts with OpenZeppelin's `ECDSAInvalidSignature`.
 - **Event:** `TransferRan(withdrawalHash, index, account, amount)`.
 
 `@hrld/core/withdrawals` builds the Withdrawal, its typed data and its digest. The shared fixtures in `packages/core/tests/fixtures/withdrawals/digests.json` hold Withdrawals and their digests. The digests were checked against `cast wallet sign --data` (alloy's EIP-712 hashing), and both the Vitest and Foundry suites must reproduce them.

@@ -1,7 +1,10 @@
-import { findChain } from "@hrld/core/environments";
+import { enabledChains, findChain } from "@hrld/core/environments";
 import type { Token } from "@hrld/core/environments";
 import {
+  bridgeMinPrice,
   buildWithdrawal,
+  pickSources,
+  rankSources,
   swapMinimumOutput,
   swapMinPrice,
   TransferKind,
@@ -10,25 +13,30 @@ import {
   withdrawalToJson,
   withdrawalTypedData,
 } from "@hrld/core/withdrawals";
-import type { TransferKindName, Withdrawal, WithdrawalJson } from "@hrld/core/withdrawals";
+import type {
+  Transfer,
+  TransferKindName,
+  Withdrawal,
+  WithdrawalJson,
+} from "@hrld/core/withdrawals";
 import { agents, transfers, withdrawals } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { formatUnits, getAddress, isAddressEqual, parseUnits, recoverTypedDataAddress } from "viem";
 import type { Address, Hex, PublicClient } from "viem";
 import { query } from "../database.ts";
+import { chainClient } from "../chains/clients.ts";
 import type { EnabledChain } from "../chains/clients.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import { readLimits } from "../limits.ts";
-import type {
-  AgentNotFoundError,
-  ChainNotFoundError,
-  ChainUnavailableError,
-} from "../receiving-addresses/errors.ts";
+import { ChainUnavailableError } from "../receiving-addresses/errors.ts";
+import type { AgentNotFoundError, ChainNotFoundError } from "../receiving-addresses/errors.ts";
 import { ownedAgent, readAccount, resolveTarget } from "../receiving-addresses/setup.ts";
-import type { SetupDeps } from "../receiving-addresses/setup.ts";
+import type { SetupDeps, Target } from "../receiving-addresses/setup.ts";
 import type { Provider } from "../session/sessions.ts";
 import { readBalance } from "./balances.ts";
+import { quoteBridge } from "./bridges.ts";
+import type { BridgeQuoteError } from "./bridges.ts";
 import { quoteSwap, readToken } from "./swaps.ts";
 import type { SwapRequest } from "./swaps.ts";
 import type { SwapQuoteError } from "./trading-api.ts";
@@ -55,6 +63,7 @@ export type WithdrawalView = {
   agentId: string;
   status: WithdrawalStatus;
   transfersEnded: number;
+  transfersDelivered: number;
   operator: Address;
   message: WithdrawalJson;
   destination: { chainId: number; token: Token | { address: string } };
@@ -88,6 +97,7 @@ export type BuildError =
   | SwapUnavailableError
   | UnknownTokenError
   | SwapQuoteError
+  | BridgeQuoteError
   | NotSetUpError
   | TransferBelowMinimumError
   | AmountTooLargeError
@@ -116,7 +126,15 @@ type TransferTerms = {
   quotedOutput: bigint | null;
 };
 
-export async function buildSameChainWithdrawal(
+type Source = { chain: EnabledChain; client: PublicClient; balance: bigint };
+
+type Part = { chain: EnabledChain; amount: bigint };
+
+type PlannedTransfer = Transfer & { quotedOutput: bigint | null };
+
+const scale = 18;
+
+export async function buildAgentWithdrawal(
   deps: SetupDeps,
   provider: Provider,
   agentId: string,
@@ -139,32 +157,22 @@ export async function buildSameChainWithdrawal(
     }
     const limits = yield* Result.await(readLimits(deps.db));
     const balance = yield* Result.await(readBalance(client, chain, agent.account));
-    const units = (value: bigint) =>
-      `${formatUnits(value, chain.token.decimals)} ${chain.token.symbol}`;
-    const minimum = BigInt(limits.transfer_minimum_cents) * 10n ** BigInt(chain.token.decimals);
-    const amount =
-      request.amount === undefined ? balance : parseUnits(request.amount, chain.token.decimals);
-    if (amount * 100n < minimum) {
-      return Result.err(
-        new TransferBelowMinimumError({
-          chainName: chain.name,
-          minimumCents: limits.transfer_minimum_cents,
-          ...(request.amount === undefined
-            ? { balance: units(balance) }
-            : { amount: units(amount) }),
-        }),
-      );
-    }
-    if (amount > balance) {
-      return Result.err(
-        new AmountTooLargeError({
-          chainName: chain.name,
-          balance: units(balance),
-          amount: units(amount),
-        }),
-      );
-    }
+    const others = await otherSources(deps.env, chain, agent.account);
+    const parts = yield* pickParts({
+      destination: { chain, client, balance },
+      others,
+      amount: request.amount,
+      minimumCents: limits.transfer_minimum_cents,
+    });
+    yield* Result.await(checkSetUp(deps.env, target, parts, others));
     const recipient = getAddress(request.recipient);
+    const bridges: Array<PlannedTransfer> = [];
+    for (const part of parts.filter((each) => each.chain.chainId !== chain.chainId)) {
+      bridges.push(yield* Result.await(bridgeTerms(deps.env, agent.account, part, chain)));
+    }
+    const direct = parts.find((each) => each.chain.chainId === chain.chainId)?.amount ?? 0n;
+    const arriving = bridges.reduce((total, bridge) => total + (bridge.quotedOutput ?? 0n), 0n);
+    const amount = direct + arriving;
     const plan: TransferTerms = swapping
       ? yield* Result.await(
           swapTerms(deps.env, chain, client, {
@@ -175,6 +183,17 @@ export async function buildSameChainWithdrawal(
           }),
         )
       : { kind: TransferKind.TRANSFER, destination: chain.token, minPrice: 0n, quotedOutput: null };
+    const planned: Array<PlannedTransfer> = [
+      ...bridges,
+      {
+        chainId: BigInt(chain.chainId),
+        kind: plan.kind,
+        token: chain.token.address,
+        maxAmount: amount,
+        minPrice: plan.minPrice,
+        quotedOutput: plan.quotedOutput,
+      },
+    ];
     const id = crypto.randomUUID();
     const now = deps.now();
     const withdrawal = buildWithdrawal({
@@ -184,17 +203,10 @@ export async function buildSameChainWithdrawal(
       destinationChainId: BigInt(chain.chainId),
       destinationToken: plan.destination.address,
       recipient,
-      transfers: [
-        {
-          chainId: BigInt(chain.chainId),
-          kind: plan.kind,
-          token: chain.token.address,
-          maxAmount: amount,
-          minPrice: plan.minPrice,
-        },
-      ],
+      transfers: planned.map(({ quotedOutput: _, ...transfer }) => transfer),
     });
     const operator = getAddress(deps.env.OPERATOR_ADDRESS);
+    const quotedOutputs = planned.map((transfer) => transfer.quotedOutput);
     yield* Result.await(
       storeWithdrawal(deps.db, {
         id,
@@ -202,7 +214,7 @@ export async function buildSameChainWithdrawal(
         operator,
         withdrawal,
         destination: plan.destination,
-        quotedOutput: plan.quotedOutput,
+        quotedOutputs,
         now,
         limit: limits.withdrawals_per_agent_per_day,
       }),
@@ -225,6 +237,7 @@ export async function buildSameChainWithdrawal(
       createdAt: now,
       approvedAt: null,
       endedAt: null,
+      transfersDelivered: null,
     };
     const transferRows = withdrawal.transfers.map((transfer, index): TransferRow => ({
       withdrawalId: id,
@@ -234,7 +247,7 @@ export async function buildSameChainWithdrawal(
       token: transfer.token,
       maxAmount: transfer.maxAmount.toString(),
       minPrice: transfer.minPrice.toString(),
-      quotedOutput: plan.quotedOutput?.toString() ?? null,
+      quotedOutput: quotedOutputs[index]?.toString() ?? null,
       status: "pending",
       attempts: 0,
       transactionHash: null,
@@ -244,6 +257,189 @@ export async function buildSameChainWithdrawal(
     }));
     return Result.ok(present(row, transferRows, now));
   });
+}
+
+async function otherSources(
+  env: Env,
+  destination: EnabledChain,
+  account: Address,
+): Promise<Array<Source>> {
+  if (destination.spokePool === undefined) {
+    return [];
+  }
+  const candidates = enabledChains(env.MAINNET_ENABLED).filter(
+    (chain) =>
+      chain.environment === destination.environment &&
+      chain.chainId !== destination.chainId &&
+      chain.spokePool !== undefined,
+  );
+  const read = await Promise.all(
+    candidates.map(async (chain): Promise<Source | undefined> => {
+      const client = chainClient(env, chain);
+      if (!client) {
+        return undefined;
+      }
+      const balance = await readBalance(client, chain, account);
+      return balance.isOk() ? { chain, client, balance: balance.value } : undefined;
+    }),
+  );
+  return read.filter((source) => source !== undefined);
+}
+
+function pickParts({
+  destination,
+  others,
+  amount,
+  minimumCents,
+}: {
+  destination: Source;
+  others: Array<Source>;
+  amount: string | undefined;
+  minimumCents: number;
+}): Result<Array<Part>, TransferBelowMinimumError | AmountTooLargeError> {
+  const { chain } = destination;
+  const sources = [destination, ...others];
+  const scaled = (source: Source) => toScaled(source.balance, source.chain.token.decimals);
+  const minimum = BigInt(minimumCents) * 10n ** BigInt(scale - 2);
+  const units = (value: bigint) =>
+    `${formatUnits(value, chain.token.decimals)} ${chain.token.symbol}`;
+  const movable = sources.filter((source) => scaled(source) >= minimum);
+  if (amount === undefined) {
+    if (movable.length === 0) {
+      return Result.err(
+        new TransferBelowMinimumError({
+          chainName: chain.name,
+          minimumCents,
+          balance: units(destination.balance),
+        }),
+      );
+    }
+    return Result.ok(
+      rankSources(
+        movable.map((source) => ({ chainId: source.chain.chainId, value: scaled(source), source })),
+        chain.chainId,
+      ).map(({ source }) => ({ chain: source.chain, amount: source.balance })),
+    );
+  }
+  const requested = parseUnits(amount, scale);
+  if (requested < minimum) {
+    return Result.err(
+      new TransferBelowMinimumError({
+        chainName: chain.name,
+        minimumCents,
+        amount: units(parseUnits(amount, chain.token.decimals)),
+      }),
+    );
+  }
+  const total = movable.reduce((sum, source) => sum + scaled(source), 0n);
+  if (requested > total) {
+    return Result.err(
+      others.length === 0
+        ? new AmountTooLargeError({
+            chainName: chain.name,
+            balance: units(destination.balance),
+            amount: units(parseUnits(amount, chain.token.decimals)),
+          })
+        : new AmountTooLargeError({
+            chainName: chainNames(sources.map((source) => source.chain)),
+            balance: `$${formatUnits(total, scale)}`,
+            amount: `$${amount}`,
+            parts: true,
+          }),
+    );
+  }
+  const takes = pickSources({
+    holdings: movable.map((source) => ({ chainId: source.chain.chainId, value: scaled(source) })),
+    destinationChainId: chain.chainId,
+    requested,
+    minimum,
+  });
+  return Result.ok(
+    takes.flatMap(({ chainId, take }) => {
+      const source = movable.find((candidate) => candidate.chain.chainId === chainId);
+      return source
+        ? [{ chain: source.chain, amount: fromScaled(take, source.chain.token.decimals) }]
+        : [];
+    }),
+  );
+}
+
+async function checkSetUp(
+  env: Env,
+  target: Target,
+  parts: Array<Part>,
+  others: Array<Source>,
+): Promise<Result<void, NotSetUpError | ChainUnavailableError>> {
+  const bridged = parts.filter((part) => part.chain.chainId !== target.chain.chainId);
+  const states = await Promise.all(
+    bridged.map(async (part) => {
+      const source = others.find((other) => other.chain.chainId === part.chain.chainId);
+      if (!source) {
+        return Result.err(
+          new ChainUnavailableError({ chainName: part.chain.name, cause: "no RPC" }),
+        );
+      }
+      const state = await readAccount(env, {
+        ...target,
+        chain: source.chain,
+        client: source.client,
+      });
+      return state.map((read) => ({ chain: part.chain, setUp: read.status === "set_up" }));
+    }),
+  );
+  const missing: Array<EnabledChain> = [];
+  for (const state of states) {
+    if (state.isErr()) {
+      return Result.err(state.error);
+    }
+    if (!state.value.setUp) {
+      missing.push(state.value.chain);
+    }
+  }
+  return missing.length === 0
+    ? Result.ok(undefined)
+    : Result.err(new NotSetUpError({ chainName: chainNames(missing) }));
+}
+
+async function bridgeTerms(
+  env: Env,
+  account: Address,
+  part: Part,
+  destination: EnabledChain,
+): Promise<Result<PlannedTransfer, BridgeQuoteError>> {
+  const quote = await quoteBridge(env, "human_mediated", {
+    account,
+    source: part.chain,
+    destination,
+    amount: part.amount,
+  });
+  return quote.map((found) => ({
+    chainId: BigInt(part.chain.chainId),
+    kind: TransferKind.BRIDGE,
+    token: part.chain.token.address,
+    maxAmount: part.amount,
+    minPrice: bridgeMinPrice({
+      amountIn: part.amount,
+      minimumOutput: found.output.minimumAmount,
+      decimalsIn: part.chain.token.decimals,
+    }),
+    quotedOutput: found.output.amount,
+  }));
+}
+
+function chainNames(list: ReadonlyArray<EnabledChain>): string {
+  const names = list.map((chain) => chain.name);
+  return names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+}
+
+function toScaled(amount: bigint, decimals: number): bigint {
+  return amount * 10n ** BigInt(scale - decimals);
+}
+
+function fromScaled(value: bigint, decimals: number): bigint {
+  return value / 10n ** BigInt(scale - decimals);
 }
 
 async function swapTerms(
@@ -449,7 +645,7 @@ async function storeWithdrawal(
     operator,
     withdrawal,
     destination,
-    quotedOutput,
+    quotedOutputs,
     now,
     limit,
   }: {
@@ -458,7 +654,7 @@ async function storeWithdrawal(
     operator: Address;
     withdrawal: Withdrawal;
     destination: Token;
-    quotedOutput: bigint | null;
+    quotedOutputs: Array<bigint | null>;
     now: Date;
     limit: number;
   },
@@ -512,7 +708,7 @@ async function storeWithdrawal(
             transfer.token,
             transfer.maxAmount.toString(),
             transfer.minPrice.toString(),
-            quotedOutput?.toString() ?? null,
+            quotedOutputs[index]?.toString() ?? null,
           ),
       ),
     ]),
@@ -527,13 +723,18 @@ async function storeWithdrawal(
 function present(row: WithdrawalRow, transferRows: Array<TransferRow>, now: Date): WithdrawalView {
   const status = pastDeadline(row, now) ? "expired" : row.status;
   const ended = status === "completed" || status === "failed";
+  const delivered = transferRows.filter((transfer) => transfer.status === "delivered").length;
   return {
     id: row.id,
     agentId: row.agentId,
     status,
     transfersEnded: transferRows.filter(
-      (transfer) => transfer.status === "delivered" || (ended && transfer.status === "failed"),
+      (transfer) =>
+        transfer.status === "delivered" ||
+        transfer.status === "refunded" ||
+        (ended && transfer.status === "failed"),
     ).length,
+    transfersDelivered: row.transfersDelivered ?? delivered,
     operator: getAddress(row.operator),
     message: withdrawalToJson(withdrawalOf(row, transferRows)),
     destination: {
@@ -564,7 +765,9 @@ function knownToken(chainId: number, address: string): Token | { address: string
 function presentTransfer(transfer: TransferRow): TransferView {
   const found = findChain({ chainId: transfer.chainId });
   const token = knownToken(transfer.chainId, transfer.token);
-  const swap = transfer.kind === TransferKind.SWAP && "decimals" in token;
+  const priced =
+    (transfer.kind === TransferKind.SWAP || transfer.kind === TransferKind.BRIDGE) &&
+    "decimals" in token;
   return {
     index: transfer.index,
     chainId: transfer.chainId,
@@ -574,7 +777,7 @@ function presentTransfer(transfer: TransferRow): TransferView {
     token,
     maxAmount: transfer.maxAmount,
     quotedOutput: transfer.quotedOutput,
-    minimumOutput: swap
+    minimumOutput: priced
       ? swapMinimumOutput({
           amountIn: BigInt(transfer.maxAmount),
           minPrice: BigInt(transfer.minPrice),

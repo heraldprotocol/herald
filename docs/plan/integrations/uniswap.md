@@ -55,7 +55,7 @@ UniswapX needs a signature, so it's unavailable to contract swappers. Withdrawal
 
 ## Recorded routes
 
-The Trading API client in `@hrld/core/trading-api` was built against responses recorded on 2026-12-04. They're committed as test fixtures in `packages/core/tests/fixtures/trading-api/`, with no API key in them. To re-record, run `UNISWAP_API_KEY=… vpx tools/trading-api/record.ts`. The script refuses to write a fixture that contains the key. The fixtures cover the issue's four routes plus a `CHAINED` route and the error cases. The other rows below, the $1 bridges, and the Base, Arc and Monad SpokePools come from manual `curl` probes on the same day.
+The Trading API client in `@hrld/core/trading-api` was built against responses recorded on 2026-12-04. They're committed as test fixtures in `packages/core/tests/fixtures/trading-api/`, with no API key in them. To re-record, run `UNISWAP_API_KEY=… vpx tools/trading-api/record.ts`, or add a name filter such as `bridge-base-arbitrum` to re-record only the fixtures whose names contain it. `swap-bridge-base-arbitrum-usdc.json` was recorded that way for the `BRIDGE` fork test, with the swapper as its own recipient, as a Withdrawal bridges. The script refuses to write a fixture that contains the key. The fixtures cover the issue's four routes plus a `CHAINED` route and the error cases. The other rows below, the $1 bridges, and the Base, Arc and Monad SpokePools come from manual `curl` probes on the same day.
 
 | Route                                                                                              | Routing                 | $1        | $5  |
 | -------------------------------------------------------------------------------------------------- | ----------------------- | --------- | --- |
