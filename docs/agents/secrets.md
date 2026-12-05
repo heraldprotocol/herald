@@ -21,19 +21,16 @@ Each Worker reads the same names locally from its `.dev.vars` and when deployed 
 | `RPC_ETHEREUM`, `RPC_SEPOLIA` | RPC URLs for ENS checks                                                             |
 | `RELAYER_KEY`                 | The Relayer's gas key, the same on every chain, fixed in the factory as broadcaster |
 | `UNISWAP_API_KEY`             | Uniswap Developer Platform Trading API key                                          |
-| `TURNSTILE_SECRET_KEY`        | Turnstile secret. The always-pass test secret locally, the real one on Cloudflare   |
 | `ENS_GATEWAY_SIGNER_KEY`      | Signs ENS gateway answers. Holds no funds                                           |
 
 ## Dashboard
 
-| File                             | Variable                        | Value                                 |
-| -------------------------------- | ------------------------------- | ------------------------------------- |
-| `apps/dashboard/.env`            | `VITE_TURNSTILE_SITE_KEY`       | The always-pass test site key         |
-| `apps/dashboard/.env`            | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID              |
-| `apps/dashboard/.env.production` | `VITE_TURNSTILE_SITE_KEY`       | The real site key, read by `cf build` |
-| `apps/dashboard/.env.production` | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID              |
+| File                             | Variable                        | Value                    |
+| -------------------------------- | ------------------------------- | ------------------------ |
+| `apps/dashboard/.env`            | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID |
+| `apps/dashboard/.env.production` | `VITE_WALLETCONNECT_PROJECT_ID` | WalletConnect project ID |
 
-Both are public and end up in the browser bundle.
+It is public and ends up in the browser bundle.
 
 ## Contracts: `contracts/.env`
 

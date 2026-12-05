@@ -37,7 +37,6 @@ export default defineConfig({
         namespace: "1002",
         simple: { limit: 5, period: 60 },
       }),
-      TURNSTILE_SECRET_KEY: bindings.secret(),
       ENS_GATEWAY_SIGNER_KEY: bindings.secret(),
       RELAYER_KEY: bindings.secret(),
       UNISWAP_API_KEY: bindings.secret(),

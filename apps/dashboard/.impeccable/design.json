@@ -1,0 +1,845 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T10:39:18.640Z",
+  "title": "Design System: Herald Dashboard",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "theme": "light",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242527",
+          "#404245",
+          "#5f6165",
+          "#808286",
+          "#a2a5a9",
+          "#c7c9cc",
+          "#edeef0"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Instrument White",
+        "theme": "light",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Deep Ink Text",
+        "theme": "light",
+        "tonalRamp": [
+          "#060b15",
+          "#1a253a",
+          "#304263",
+          "#4e6186",
+          "#6e83a9",
+          "#90a6cc",
+          "#bacae6",
+          "#e7effe"
+        ]
+      },
+      "ink": {
+        "role": "secondary",
+        "displayName": "Intaglio Navy",
+        "theme": "light",
+        "tonalRamp": [
+          "#030a1d",
+          "#0f2349",
+          "#1f3f7b",
+          "#3c5fa0",
+          "#5c82c5",
+          "#7fa5e9",
+          "#aecafb",
+          "#e6effe"
+        ]
+      },
+      "link": {
+        "role": "primary",
+        "displayName": "Link Blue",
+        "theme": "light",
+        "tonalRamp": [
+          "#000826",
+          "#002059",
+          "#013a92",
+          "#0156d1",
+          "#2d7afb",
+          "#6fa4fe",
+          "#abcbff",
+          "#e6effe"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Herald Signal Blue",
+        "theme": "light",
+        "tonalRamp": [
+          "#000825",
+          "#002058",
+          "#013a92",
+          "#0256d1",
+          "#2a7afe",
+          "#6fa4fe",
+          "#abcbfe",
+          "#e6effe"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Wash",
+        "theme": "light",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22252a",
+          "#3e4249",
+          "#5c6269",
+          "#7d838b",
+          "#a0a5ad",
+          "#c5c9cf",
+          "#eceff2"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Wash",
+        "theme": "light",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232529",
+          "#3e4248",
+          "#5d6267",
+          "#7e8389",
+          "#a1a5ac",
+          "#c6c9ce",
+          "#edeff1"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Slate Note",
+        "theme": "light",
+        "tonalRamp": [
+          "#070b13",
+          "#1d2534",
+          "#35425a",
+          "#53627c",
+          "#73839e",
+          "#96a6c1",
+          "#becade",
+          "#e8effb"
+        ]
+      },
+      "accent": {
+        "role": "neutral",
+        "displayName": "Accent Wash",
+        "theme": "light",
+        "tonalRamp": [
+          "#090b0e",
+          "#21252c",
+          "#3c424c",
+          "#5b626d",
+          "#7c838e",
+          "#9ea5b1",
+          "#c4c9d2",
+          "#eceff4"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Rule Blue-Grey",
+        "theme": "light",
+        "tonalRamp": [
+          "#090b0f",
+          "#21252c",
+          "#3b424d",
+          "#5a626e",
+          "#7b8390",
+          "#9da6b2",
+          "#c4cad3",
+          "#ebeff4"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Field Stroke",
+        "theme": "light",
+        "tonalRamp": [
+          "#090b10",
+          "#20252e",
+          "#3a4250",
+          "#586271",
+          "#798393",
+          "#9ca6b6",
+          "#c2cad6",
+          "#eaeff6"
+        ]
+      },
+      "destructive": {
+        "role": "status",
+        "displayName": "Void Red",
+        "theme": "light",
+        "tonalRamp": [
+          "#1f0001",
+          "#4d0006",
+          "#800212",
+          "#b41523",
+          "#dd4545",
+          "#ff736d",
+          "#feb3ac",
+          "#ffe9e6"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Settled Green",
+        "theme": "light",
+        "tonalRamp": [
+          "#000f07",
+          "#002d1c",
+          "#034f33",
+          "#03744d",
+          "#37976d",
+          "#62ba90",
+          "#9ed9ba",
+          "#d7f8e6"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Caution Ochre",
+        "theme": "light",
+        "tonalRamp": [
+          "#120900",
+          "#322201",
+          "#573d00",
+          "#7e5a05",
+          "#a37b2d",
+          "#c69e56",
+          "#e1c594",
+          "#fdecd1"
+        ]
+      },
+      "paper-dark": {
+        "role": "neutral",
+        "displayName": "Night Navy",
+        "theme": "dark",
+        "tonalRamp": [
+          "#090b11",
+          "#202530",
+          "#3b4154",
+          "#596175",
+          "#7a8297",
+          "#9da5ba",
+          "#c3c9d9",
+          "#ebeef8"
+        ]
+      },
+      "card-dark": {
+        "role": "neutral",
+        "displayName": "Panel Navy",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080b13",
+          "#1e2534",
+          "#37425a",
+          "#55617c",
+          "#76829e",
+          "#98a5c1",
+          "#c0c9de",
+          "#e9effb"
+        ]
+      },
+      "popover-dark": {
+        "role": "neutral",
+        "displayName": "Popover Navy (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080b13",
+          "#1d2536",
+          "#36415c",
+          "#54617e",
+          "#7482a1",
+          "#97a5c4",
+          "#bfc9e0",
+          "#e8effc"
+        ]
+      },
+      "foreground-dark": {
+        "role": "neutral",
+        "displayName": "Deep Ink Text (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#22252b",
+          "#3d424b",
+          "#5c616c",
+          "#7d828d",
+          "#a0a5b0",
+          "#c5c9d1",
+          "#eceef3"
+        ]
+      },
+      "ink-dark": {
+        "role": "secondary",
+        "displayName": "Intaglio Navy (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#090b10",
+          "#20252f",
+          "#3a4252",
+          "#586173",
+          "#798395",
+          "#9ba5b8",
+          "#c2c9d7",
+          "#eaeff7"
+        ]
+      },
+      "link-dark": {
+        "role": "primary",
+        "displayName": "Link Blue (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#000a22",
+          "#002253",
+          "#013d8a",
+          "#255fb1",
+          "#4782d7",
+          "#6ca6fb",
+          "#a9cbfe",
+          "#e5efff"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Herald Signal Blue (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#000923",
+          "#002155",
+          "#003c8d",
+          "#0159ca",
+          "#1f7bff",
+          "#6ca5fe",
+          "#a9cbff",
+          "#e5efff"
+        ]
+      },
+      "ring-dark": {
+        "role": "primary",
+        "displayName": "Focus Ring Blue (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#000923",
+          "#002254",
+          "#013d8b",
+          "#005ac8",
+          "#2f7ef1",
+          "#6ba5fe",
+          "#a9cbfe",
+          "#e6effe"
+        ]
+      },
+      "secondary-dark": {
+        "role": "neutral",
+        "displayName": "Secondary Wash (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#070b14",
+          "#1d2537",
+          "#35415d",
+          "#536180",
+          "#7482a3",
+          "#96a5c6",
+          "#bec9e1",
+          "#e8effd"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Wash (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080b13",
+          "#1d2536",
+          "#36415c",
+          "#54617e",
+          "#7482a1",
+          "#97a5c4",
+          "#bfc9e0",
+          "#e8effc"
+        ]
+      },
+      "muted-foreground-dark": {
+        "role": "neutral",
+        "displayName": "Slate Note (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#080b12",
+          "#1e2534",
+          "#374259",
+          "#55617b",
+          "#75839d",
+          "#98a5c0",
+          "#c0c9dd",
+          "#e9effa"
+        ]
+      },
+      "accent-dark": {
+        "role": "neutral",
+        "displayName": "Accent Wash (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#070b15",
+          "#1b2439",
+          "#334162",
+          "#516185",
+          "#7182a8",
+          "#93a5cb",
+          "#bcc9e5",
+          "#e8effe"
+        ]
+      },
+      "border-dark": {
+        "role": "neutral",
+        "displayName": "Rule Blue-Grey (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#070b15",
+          "#1b2539",
+          "#334161",
+          "#516183",
+          "#7182a6",
+          "#94a5ca",
+          "#bcc9e4",
+          "#e7effe"
+        ]
+      },
+      "input-dark": {
+        "role": "neutral",
+        "displayName": "Field Stroke (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#060b16",
+          "#1a243b",
+          "#314164",
+          "#4f6187",
+          "#6f82ab",
+          "#91a5ce",
+          "#bbc9e7",
+          "#e7efff"
+        ]
+      },
+      "destructive-dark": {
+        "role": "status",
+        "displayName": "Void Red (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#1f0002",
+          "#4c000c",
+          "#80001b",
+          "#b11d31",
+          "#d94851",
+          "#fe7275",
+          "#feb2b0",
+          "#fee9e8"
+        ]
+      },
+      "success-dark": {
+        "role": "status",
+        "displayName": "Settled Green (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#000f07",
+          "#012d1d",
+          "#014f35",
+          "#01734f",
+          "#059a6b",
+          "#46be8d",
+          "#91dcb8",
+          "#d1fae5"
+        ]
+      },
+      "warning-dark": {
+        "role": "status",
+        "displayName": "Caution Ochre (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#110a00",
+          "#302301",
+          "#543e02",
+          "#7a5c01",
+          "#a17d1d",
+          "#c4a04c",
+          "#dfc68f",
+          "#fcedce"
+        ]
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "On Signal Blue",
+        "theme": "both",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "success-foreground-dark": {
+        "role": "status",
+        "displayName": "On Settled Green (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#000f07",
+          "#012d1d",
+          "#014f35",
+          "#01734f",
+          "#059a6b",
+          "#46be8d",
+          "#91dcb8",
+          "#d1fae5"
+        ]
+      },
+      "warning-foreground-dark": {
+        "role": "status",
+        "displayName": "On Caution Ochre (dark)",
+        "theme": "dark",
+        "tonalRamp": [
+          "#110a00",
+          "#302301",
+          "#543e02",
+          "#7a5c01",
+          "#a17d1d",
+          "#c4a04c",
+          "#dfc68f",
+          "#fcedce"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The one Balance on the Overview and Agent pages."
+      },
+      "figure-lg": {
+        "displayName": "Figure Large",
+        "purpose": "\"You send\" on the Withdrawal summary."
+      },
+      "figure-md": {
+        "displayName": "Figure Medium",
+        "purpose": "The Payments received total."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Agent slot and Agent row Balances."
+      },
+      "figure-sm": {
+        "displayName": "Figure Small",
+        "purpose": "The Withdraw \"From\" Balance."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles, including an Agent's label on its page."
+      },
+      "agent-name-suffix": {
+        "displayName": "Agent-name Suffix",
+        "purpose": "The muted .xhrld.eth suffix after the Agent's label in an Agent page title."
+      },
+      "headline-sm": {
+        "displayName": "Headline Small",
+        "purpose": "Empty-state headings and the sign-in API key step."
+      },
+      "title-dialog": {
+        "displayName": "Dialog Title",
+        "purpose": "Dialog titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings and in-panel headings such as \"Balance\" and \"Payments received\"."
+      },
+      "body-lead": {
+        "displayName": "Body Lead",
+        "purpose": "Page descriptions."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Table cells, controls and list text."
+      },
+      "helper": {
+        "displayName": "Helper",
+        "purpose": "Field help, notes under an action and inline errors."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, table headers and chart axes."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "Header tabs and primary CTA labels."
+      },
+      "micr": {
+        "displayName": "MICR",
+        "purpose": "Addresses, the Owner wallet address, Buyer addresses and hashes."
+      },
+      "agent-name": {
+        "displayName": "Agent Name",
+        "purpose": "Agent names such as weather.xhrld.eth."
+      }
+    },
+    "shadows": [
+      {
+        "name": "overlay-lift",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1), 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent)",
+        "purpose": "Dropdown menus, select lists and popovers."
+      },
+      {
+        "name": "sheet-lift",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "The Withdrawal history sheet."
+      },
+      {
+        "name": "chart-readout-lift",
+        "value": "0 6px 20px -8px rgb(10 42 102 / 0.35)",
+        "purpose": "The per-day readout above the Payments received bars."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-quint",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Tab underline and collapsible height."
+      },
+      {
+        "name": "duration-overlay",
+        "value": "100ms",
+        "purpose": "Popover, menu, select and tooltip fade and zoom from 95%."
+      },
+      {
+        "name": "duration-quick",
+        "value": "150ms",
+        "purpose": "Row hover, chart bar dimming, collapsible trigger."
+      },
+      {
+        "name": "duration-state",
+        "value": "200ms",
+        "purpose": "Buttons, cards, segmented thumb, copy icon swap."
+      },
+      {
+        "name": "duration-collapsible",
+        "value": "250ms",
+        "purpose": "Collapsible height on the quint ease-out."
+      },
+      {
+        "name": "duration-page",
+        "value": "300ms",
+        "purpose": "Page fade-in, tab underline scale and sign-in step markers."
+      },
+      {
+        "name": "duration-fresh-row",
+        "value": "700ms",
+        "purpose": "A just-approved Withdrawal row's primary/8 tint fading back."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Every animation and transition under prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px",
+        "note": "Page padding 32px; Transaction column shows; Withdraw panels widen their padding."
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "note": "Overview Agent slots in three columns; Agent rows go horizontal; Agent column in tables."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "note": "Tabs move into the header bar; Overview 2fr/1fr; Withdraw 7/5 columns; sticky action bar hides."
+      },
+      {
+        "name": "xl",
+        "value": "1280px",
+        "note": "Full Address on the Agent page; Owner wallet address in the profile trigger; Latest Payments beside Latest Withdrawals."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary CTA Button",
+      "kind": "button",
+      "refersTo": "button-primary-cta",
+      "description": "The one filled action on a panel: Withdraw, Review Withdrawal, Create Agent.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Withdraw</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 2px; background: var(--primary, #006aff); color: var(--primary-foreground, #ffffff); font: 500 15px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-btn-primary:hover { background: color-mix(in oklab, var(--primary, #006aff) 80%, transparent); } .ds-btn-primary:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); } .ds-btn-primary:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary page actions such as View Payments, Cancel and Try again.",
+      "html": "<button class=\"ds-btn-outline\" type=\"button\">View Payments</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border: 1px solid var(--border, #d9e2f0); border-radius: 2px; background: var(--background, #f4f7fb); color: var(--foreground, #0e1e3d); font: 500 14px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-btn-outline:hover { background: var(--muted, #edf2f9); } .ds-btn-outline:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); } .ds-btn-outline:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-form",
+      "description": "A labelled 40px field on the Withdraw form and in dialogs.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Recipient</span><input class=\"ds-input\" value=\"0x16D726c2052ac8FC26618A0e8dceDc03AF1F704b\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 8px; font: 400 14px/1.43 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; color: var(--foreground, #0e1e3d); } .ds-input { height: 40px; padding: 0 10px; border: 1px solid var(--input, #cdd8ea); border-radius: 2px; background: var(--card, #ffffff); color: var(--ink, #0a2a66); font: 400 13px/1 \"JetBrains Mono Variable\", ui-monospace, monospace; letter-spacing: 0.06em; transition: border-color 150ms ease-out; } .ds-input:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); }"
+    },
+    {
+      "name": "Header Tabs",
+      "kind": "nav",
+      "refersTo": "nav-tab",
+      "description": "The only navigation: centered tabs with a 2px ink underline on the active one.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab ds-tab-active\" href=\"#\">Overview</a><a class=\"ds-tab\" href=\"#\">Agents</a><a class=\"ds-tab\" href=\"#\">Payments</a><a class=\"ds-tab\" href=\"#\">Withdraw</a><a class=\"ds-tab\" href=\"#\">API keys</a></nav>",
+      "css": ".ds-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border, #d9e2f0); } .ds-tab { position: relative; display: flex; align-items: center; height: 64px; padding: 0 12px; border-radius: 2px; color: var(--muted-foreground, #56657f); font: 500 15px/1.5 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; text-decoration: none; transition: color 150ms ease-out; } .ds-tab:hover, .ds-tab-active { color: var(--ink, #0a2a66); } .ds-tab::after { content: \"\"; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: var(--ink, #0a2a66); transform: scaleX(0); transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-tab-active::after { transform: scaleX(1); } .ds-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring, #006aff); }"
+    },
+    {
+      "name": "Environment Badge",
+      "kind": "chip",
+      "refersTo": "environment-badge-testnet",
+      "description": "Names the Environment and links to the other dashboard.",
+      "html": "<a class=\"ds-env\" href=\"#\"><span class=\"ds-env-dot\"></span>Testnet</a> <a class=\"ds-env ds-env-mainnet\" href=\"#\"><span class=\"ds-env-dot\"></span>Mainnet</a>",
+      "css": ".ds-env { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid color-mix(in oklab, var(--ink, #0a2a66) 20%, transparent); border-radius: 1px; color: var(--ink, #0a2a66); font: 600 13px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; text-decoration: none; transition: background-color 150ms ease-out; } .ds-env:hover { background: var(--accent, #e6eefb); } .ds-env:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); } .ds-env-dot { width: 6px; height: 6px; border-radius: 9999px; border: 1px solid currentColor; } .ds-env-mainnet { background: var(--ink, #0a2a66); color: var(--background, #f4f7fb); } .ds-env-mainnet:hover { background: color-mix(in oklab, var(--ink, #0a2a66) 90%, transparent); } .ds-env-mainnet .ds-env-dot { border: 0; background: var(--success, #0f7b53); }"
+    },
+    {
+      "name": "Balance Panel",
+      "kind": "card",
+      "refersTo": "balance-panel",
+      "description": "The defining component: one Balance figure on a flat panel, the Address, and Withdraw.",
+      "html": "<section class=\"ds-balance\"><h2 class=\"ds-balance-title\">Balance</h2><div class=\"ds-balance-figure\">$14.20</div><div class=\"ds-balance-foot\"><div class=\"ds-balance-address\"><span>Address</span><code>0x5E8c…4d11</code></div><button class=\"ds-balance-cta\" type=\"button\">Withdraw</button></div></section>",
+      "css": ".ds-balance { display: flex; flex-direction: column; gap: 24px; padding: 24px; border: 1px solid var(--border, #d9e2f0); border-radius: 2px; background: var(--card, #ffffff); } .ds-balance-title { margin: 0; color: var(--ink, #0a2a66); font: 500 1.25rem/1.25 \"Spectral\", ui-serif, Georgia, serif; letter-spacing: -0.01em; } .ds-balance-figure { padding-bottom: 20px; border-bottom: 1px solid color-mix(in oklab, var(--ink, #0a2a66) 15%, transparent); color: var(--ink, #0a2a66); font: 400 clamp(3.25rem, 7vw, 5.5rem)/1 \"Spectral\", ui-serif, Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; } .ds-balance-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; } .ds-balance-address { display: flex; flex-direction: column; gap: 4px; color: var(--muted-foreground, #56657f); font: 400 12px/1.33 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; } .ds-balance-address code { color: var(--ink, #0a2a66); font: 400 15px/1.4 \"JetBrains Mono Variable\", ui-monospace, monospace; letter-spacing: 0.14em; } .ds-balance-cta { height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 2px; background: var(--primary, #006aff); color: var(--primary-foreground, #ffffff); font: 500 15px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: all 200ms ease-out; } .ds-balance-cta:hover { background: color-mix(in oklab, var(--primary, #006aff) 80%, transparent); } .ds-balance-cta:focus-visible { outline: none; border-color: var(--ring, #006aff); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring, #006aff) 50%, transparent); }"
+    },
+    {
+      "name": "Agent Slot",
+      "kind": "card",
+      "refersTo": "agent-slot",
+      "description": "An Agent on the Overview: name, Balance and 30-day Payments received.",
+      "html": "<a class=\"ds-slot\" href=\"#\"><span class=\"ds-slot-name\">weather.xhrld.eth</span><span class=\"ds-slot-row\"><span class=\"ds-slot-figure\">$14.20</span><span class=\"ds-slot-note\"><b>$2.37</b> from 77 Payments, last 30 days</span></span></a>",
+      "css": ".ds-slot { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--border, #d9e2f0); border-radius: 2px; background: var(--card, #ffffff); text-decoration: none; transition: border-color 200ms ease-out, translate 200ms ease-out; } .ds-slot:hover { translate: 0 -1px; border-color: color-mix(in oklab, var(--ink, #0a2a66) 35%, transparent); } .ds-slot:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); } .ds-slot-name { color: var(--ink, #0a2a66); font: 500 14px/1.4 \"JetBrains Mono Variable\", ui-monospace, monospace; } .ds-slot-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; } .ds-slot-figure { color: var(--ink, #0a2a66); font: 400 2rem/1 \"Spectral\", ui-serif, Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; } .ds-slot-note { color: var(--muted-foreground, #56657f); font: 400 12px/1.33 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; text-align: right; } .ds-slot-note b { color: var(--ink, #0a2a66); font-weight: 600; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "chip",
+      "refersTo": "segmented",
+      "description": "The 7d / 30d / 90d period switch with a sliding ink thumb.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"false\">7d</button><button class=\"ds-seg-opt ds-seg-on\" role=\"radio\" aria-checked=\"true\">30d</button><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"false\">90d</button></div>",
+      "css": ".ds-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: 2px; background: var(--muted, #edf2f9); box-shadow: inset 0 0 0 1px var(--border, #d9e2f0); } .ds-seg-opt { height: 28px; min-width: 40px; padding: 0 10px; border: 0; border-radius: 1px; background: transparent; color: var(--muted-foreground, #56657f); font: 500 12px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; transition: color 200ms ease-out, background-color 200ms ease-out; } .ds-seg-opt:hover { color: var(--ink, #0a2a66); } .ds-seg-on, .ds-seg-on:hover { background: var(--ink, #0a2a66); color: var(--background, #f4f7fb); } .ds-seg-opt:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring, #006aff); }"
+    },
+    {
+      "name": "Status Mark",
+      "kind": "chip",
+      "description": "Inline status: a 12px glyph plus the word, in the tone colour.",
+      "html": "<span class=\"ds-status ds-status-success\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><path d=\"m2.5 6.2 2.3 2.3 4.7-5\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg>Completed</span> <span class=\"ds-status ds-status-muted\"><svg viewBox=\"0 0 12 12\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"6\" r=\"4.2\" stroke-width=\"1.4\"/><path d=\"M3.2 8.8 8.8 3.2\" stroke-width=\"1.4\"/></svg>Expired</span>",
+      "css": ".ds-status { display: inline-flex; align-items: center; gap: 6px; font: 500 13px/1 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; white-space: nowrap; } .ds-status-success { color: var(--success, #0f7b53); } .ds-status-muted { color: var(--muted-foreground, #56657f); }"
+    },
+    {
+      "name": "Soon Tag",
+      "kind": "chip",
+      "refersTo": "soon-tag",
+      "description": "Marks a disabled feature with its one reason.",
+      "html": "<span class=\"ds-soon\">Coming soon</span>",
+      "css": ".ds-soon { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px dashed color-mix(in oklab, var(--ink, #0a2a66) 30%, transparent); border-radius: 1px; color: var(--muted-foreground, #56657f); font: 500 11px/1.4 \"Figtree Variable\", ui-sans-serif, system-ui, sans-serif; white-space: nowrap; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Cheque",
+    "overview": "The dashboard reads like a clean bank statement for money the Provider's own wallet controls. Its one defining move is the amount line of a cheque: each Balance is set as one large tabular Spectral figure in intaglio navy on a flat white panel, over a single hairline rule. Nothing else decorates the page. The system rejects the dark developer console with grey stat cards and sparklines.\n\nEverything is flat paper. Light mode is cool paper with white panels; dark mode is deep night navy with slightly lifted navy panels. Panels are drawn with 1px rules and 2px corners, and depth comes from tone and lines. Density is low and readable from across a room: one figure per panel, one primary action per panel, generous section gaps, and as few words as the task allows.\n\nThree faces carry three jobs. Spectral sets headings and figures. Figtree sets all UI text. JetBrains Mono, tracked wide like a MICR line, sets addresses and hashes. Josefin Sans appears only as outlined glyphs inside the wordmark SVG.",
+    "keyCharacteristics": [
+      "One Balance in USD per panel, with no chain split anywhere a Balance is shown.",
+      "Intaglio navy for figures and headings; logo blue only for actions; a darker link blue for text links.",
+      "Flat panels with no background graphics or ornament.",
+      "Sharp corners: 2px at most, with only coin logos and status dots round.",
+      "Shadows only on things that float: menus, selects, the history sheet and the chart readout.",
+      "Short ease-out fades and colour changes. No bounce, no loops, no drawn animation.",
+      "All navigation in the header; no sidebar.",
+      "Say less: every label and hint earns its place."
+    ],
+    "rules": [
+      {
+        "name": "The One Balance Rule",
+        "body": "A Balance is always one figure in USD. Chains appear only where money leaves (the Withdrawal's \"To\" chain and the \"You receive\" row), in the collapsed \"What your wallet signs\" detail, in a Withdrawal's Transfers, and as a small chain logo in a Payment's Transaction cell.",
+        "section": "overview"
+      },
+      {
+        "name": "The Blue Has One Job Rule",
+        "body": "Signal Blue fills actions and nothing else. Headings, figures, chart bars and selected states are Intaglio Navy; text links are Link Blue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never By Colour Alone Rule",
+        "body": "Every status pairs its colour with a glyph and a word: a check for Completed and Delivered, a cross for Failed, a ringed dot for Processing and Submitted, a struck circle for Expired, a dashed circle for Awaiting approval and Pending.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Faces Rule",
+        "body": "Spectral for headings and figures, Figtree for everything you operate, mono for anything a machine wrote. A total that sits inside running text uses Figtree semibold tabular figures, not Spectral.",
+        "section": "typography"
+      },
+      {
+        "name": "The Amount Carries Its Unit Rule",
+        "body": "Every amount is printed with its unit in the same cell: \"$14.20\", \"0.05 USDC\", \"≈ 0.00172 ETH\".",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Paper Rule",
+        "body": "Panels, cards and rows never carry a shadow or a background graphic. A panel separates from the page by tone and a 1px border; a selected card separates by an ink border and an accent tint.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Two Pixel Rule",
+        "body": "No corner exceeds 2px. Round is reserved for coins and status dots.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Quiet Motion Rule",
+        "body": "Motion only confirms state: fades, colour changes and a 1px nudge. Nothing is drawn, nothing bounces and nothing loops.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do show one Balance in USD on every panel, card and form, and choose a chain only under Withdraw's \"To\".",
+      "Do put the chain logo in a Payment's Transaction cell with a \"Settled on <chain>\" tooltip, and never add a Chain column.",
+      "Do set every figure and heading in Spectral Intaglio Navy, and every address and hash in the MICR mono with 0.14em tracking.",
+      "Do keep Signal Blue (`primary`) to action fills and the focus ring, and use Link Blue (`link`) for text links.",
+      "Do keep every corner at 2px, or 1px on small marks, and keep round shapes to token logos and status dots.",
+      "Do give each panel exactly one primary action, bottom right.",
+      "Do pair every status with a glyph and a word.",
+      "Do label the Signer \"Owner\" (or \"Owner wallet\") and the Receiving Address \"Address\" on screen, and use the other GLOSSARY.md terms exactly (Provider, Agent, Buyer, Payment, Balance, Payments received, Withdrawal, Transfer, Approval, Environment, Agent name, API key) in plain sentence case.",
+      "Do say less: cut any label, hint or line that repeats a heading or explains the obvious, name buttons by their action, and write errors as what happened and what to do.",
+      "Do show unfinished features disabled with one Soon tag that names the reason."
+    ],
+    "donts": [
+      "Don't split a Balance by chain or show per-chain amounts outside \"What your wallet signs\" and a Withdrawal's Transfers.",
+      "Don't add background patterns, ornaments or drawn marks to panels; the figure and its rule are the only decoration.",
+      "Don't round a corner past 2px.",
+      "Don't use Josefin Sans anywhere outside the wordmark SVG.",
+      "Don't put shadows on panels, cards or rows; shadows belong to menus, selects, popovers, the history sheet and the chart readout.",
+      "Don't build grey stat cards with sparklines, or a sidebar; navigation stays in the header.",
+      "Don't add bounce, looping or scattered entrance animations.",
+      "Don't write \"user\", \"earnings\", \"wallet\" for an Agent's Address, \"sweep\" or \"payout\", and don't use em dashes or exclamation marks in UI copy.",
+      "Don't print an amount without its unit."
+    ]
+  }
+}

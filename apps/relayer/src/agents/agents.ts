@@ -1,7 +1,6 @@
 import { checkAgentLabel } from "@hrld/core/agent-names";
 import type { AgentNameError } from "@hrld/core/agent-names";
 import { predictReceivingAddress } from "@hrld/core/receiving-addresses";
-import type { Turnstile, TurnstileError } from "@hrld/core/turnstile";
 import { agents, dailyCounters } from "@hrld/db/schema";
 import { Result } from "better-result";
 import { and, asc, count, eq } from "drizzle-orm";
@@ -32,20 +31,13 @@ export type CreateAgentError =
   | DailyLimitReachedError
   | RateLimitedError
   | RateLimiterUnavailableError
-  | TurnstileError
   | DatabaseError;
 
 type Deps = { db: Database; factory: Address; ensParent: string };
 
 export async function createAgent(
-  deps: Deps & { turnstile: Turnstile; burstLimits: { ip: RateLimit; signer: RateLimit } },
-  input: {
-    provider: Provider;
-    label: string;
-    turnstileToken: string | undefined;
-    remoteIp: string | undefined;
-    now: Date;
-  },
+  deps: Deps & { burstLimits: { ip: RateLimit; signer: RateLimit } },
+  input: { provider: Provider; label: string; remoteIp: string | undefined; now: Date },
 ): Promise<Result<Agent, CreateAgentError>> {
   const { db } = deps;
   const { provider, now } = input;
@@ -71,7 +63,6 @@ export async function createAgent(
       );
     }
     yield* Result.await(nameIsFree(db, label));
-    yield* Result.await(deps.turnstile.verify(input.turnstileToken ?? "", input.remoteIp));
     const agent: NewAgent = {
       id: crypto.randomUUID(),
       providerId: provider.id,

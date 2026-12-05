@@ -31,7 +31,7 @@ The dashboard shows the expected output and the fees, for example "≈ 0.000312 
 
 ## Withdrawal lifecycle
 
-1. The Provider picks one Agent, the source chains, the destination chain and token, and the recipient.
+1. The Provider picks one Agent, an amount of its Balance, the destination chain and token, and the recipient. The sources are the destination chain first, then other chains, each giving at least $1.
 2. The Relayer gets quotes and builds the Withdrawal, with `maxAmount` per chain and a `minPrice` for the final swap. Status: `Awaiting approval`.
 3. Chains not set up yet are deployed and set up first ([02-accounts-signers.md](./02-accounts-signers.md#setting-up-a-receiving-address-on-a-chain)).
 4. The Signer signs the Approval. Status: `Processing (0/m)`.
@@ -86,13 +86,13 @@ When the token in `POST /agents/:agentId/withdrawals` isn't the chain's stableco
 
 The platform pays every cost and has no revenue yet, so it limits what it sponsors. All limits are admin settings.
 
-| Limit                    | Default                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Minimum per Transfer     | $1                                                                                                             |
-| Withdrawals per Agent    | 10 per 24 hours                                                                                                |
-| Transfers per Withdrawal | 1 per chain, so at most 5                                                                                      |
-| Agents per Provider      | 3                                                                                                              |
-| Agent creation           | Turnstile, plus rate limits per IP and per Signer ([integrations/cloudflare.md](./integrations/cloudflare.md)) |
+| Limit                    | Default                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Minimum per Transfer     | $1                                                                                             |
+| Withdrawals per Agent    | 10 per 24 hours                                                                                |
+| Transfers per Withdrawal | 1 per chain, so at most 5                                                                      |
+| Agents per Provider      | 3                                                                                              |
+| Agent creation           | Rate limits per IP and per Signer ([integrations/cloudflare.md](./integrations/cloudflare.md)) |
 
 ## Keys
 

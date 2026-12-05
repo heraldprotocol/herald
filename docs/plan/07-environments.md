@@ -1,6 +1,6 @@
 # Environments
 
-There are two Environments: mainnet and testnet. One deployment serves both. A Provider's Agents, their Agent names and Receiving Addresses, and its API key are the same in both. The Receiving Address depends only on the Signer's wallet and the Agent's number, so it's the same on every chain, test or not.
+There are two Environments: mainnet and testnet. One Facilitator and one Relayer serve both. The dashboard is deployed once per Environment: `app.heraldprotocol.xyz` for mainnet and `testnet.heraldprotocol.xyz` for testnet, each set by its `ENVIRONMENT` variable. A Provider's Agents, their Agent names and Receiving Addresses, and its API keys are the same in both, and it signs in to each dashboard separately. The Receiving Address depends only on the Signer's wallet and the Agent's number, so it's the same on every chain, test or not.
 
 ## Chains
 
@@ -21,7 +21,7 @@ Robinhood and Monad have no testnet here. Bloxchain has no Monad testnet deploym
 | Same-chain swap (Uniswap)                         | Every chain. Liquidity on Arc, Robinhood and Monad to verify | Base Sepolia only, thin liquidity     |
 | Cross-chain Withdrawal (Uniswap `BRIDGE`, Across) | Yes                                                          | No. Neither has a cross-chain testnet |
 
-The Withdraw screen shows routes that don't exist in the current Environment as "mainnet only".
+The Withdraw screen shows routes that don't exist in the current Environment as "mainnet only". When `MAINNET_ENABLED` is off, the mainnet dashboard shows one "Mainnet is paused" notice in place of every page.
 
 **Warning:** Bloxchain is in beta, the deployed core has changed since its audit, and the factory, the Operator contract and BasicAccount are unaudited. The mainnet dashboard shows an "unaudited contracts, demo amounts only" banner, and the demo uses $5 or less.
 

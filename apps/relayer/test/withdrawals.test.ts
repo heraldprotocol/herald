@@ -10,7 +10,6 @@ import {
   balances,
   buildWithdrawal,
   createAgent,
-  fakeTurnstile,
   getWithdrawal,
   listWithdrawals,
   newLabel,
@@ -21,7 +20,6 @@ import {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 type AgentBody = { agent: { id: string; receivingAddress: `0x${string}` } };
@@ -55,7 +53,6 @@ async function newAgent(wallet: PrivateKeyAccount = newWallet()) {
 }
 
 async function fundedAgent(amount: bigint = 1_000_000n) {
-  fakeTurnstile();
   const chains = fakeChains();
   const { cookie, agent, wallet } = await newAgent();
   chains[baseSepolia].setUpDirectly(wallet.address, 0);
@@ -69,7 +66,6 @@ function directWithdrawal(recipient: string) {
 
 describe("an Agent's balance per chain", () => {
   test("is read from each chain, including funds paid before the account was deployed", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent } = await newAgent();
     chains[baseSepolia].fund(agent.receivingAddress, 1_250_000n);
@@ -93,7 +89,6 @@ describe("an Agent's balance per chain", () => {
   });
 
   test("is null on a chain Herald can't read, and the other chains still answer", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent } = await newAgent();
     chains[baseSepolia].fund(agent.receivingAddress, 1_000_000n);
@@ -111,7 +106,6 @@ describe("an Agent's balance per chain", () => {
   });
 
   test("is only shown to the Agent's Provider", async () => {
-    fakeTurnstile();
     fakeChains();
     const { agent } = await newAgent();
     const stranger = await signedInCookie();
@@ -265,7 +259,6 @@ describe("refusing to build a Withdrawal", () => {
   });
 
   test("refuses a chain where the Receiving Address isn't set up", async () => {
-    fakeTurnstile();
     const chains = fakeChains();
     const { cookie, agent, wallet } = await newAgent();
     chains[baseSepolia].deployDirectly(wallet.address, 0);

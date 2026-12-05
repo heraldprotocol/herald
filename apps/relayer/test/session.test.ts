@@ -1,10 +1,8 @@
 import { env, exports } from "cloudflare:workers";
-import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import {
-  fakeTurnstile,
   getSession,
   newWallet,
-  passingTurnstileToken,
   postSignIn,
   relayerUrl,
   requestNonce,
@@ -13,13 +11,8 @@ import {
   signInMessage,
 } from "./fixtures.ts";
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe("signing up", () => {
   test("a new wallet signs up, sees its API key once, and lands signed in", async () => {
-    fakeTurnstile();
     const wallet = newWallet();
 
     const response = await signIn(wallet);
@@ -39,17 +32,15 @@ describe("signing up", () => {
 
 describe("signing in again", () => {
   test("a returning wallet gets the same Provider and no second API key", async () => {
-    const turnstile = fakeTurnstile();
     const wallet = newWallet();
     const signup: { provider: { id: string } } = await (await signIn(wallet)).json();
 
-    const response = await signIn(wallet, "");
+    const response = await signIn(wallet);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       provider: { id: signup.provider.id, signer: wallet.address },
     });
-    expect(turnstile.checks).toHaveLength(1);
     const keys = await env.DB.prepare("SELECT id FROM api_keys WHERE provider_id = ?")
       .bind(signup.provider.id)
       .all();
@@ -59,7 +50,6 @@ describe("signing in again", () => {
 
 describe("the session", () => {
   test("lasts across requests until the Provider signs out", async () => {
-    fakeTurnstile();
     const cookie = sessionCookie(await signIn(newWallet()));
     expect((await getSession(cookie)).status).toBe(200);
     expect((await getSession(cookie)).status).toBe(200);
@@ -85,14 +75,13 @@ describe("the session", () => {
 
 describe("refusing a sign-in", () => {
   test("a reused nonce is refused", async () => {
-    fakeTurnstile();
     const wallet = newWallet();
     const message = signInMessage(wallet, await requestNonce());
     const signature = await wallet.signMessage({ message });
-    const first = await postSignIn({ message, signature, turnstileToken: passingTurnstileToken });
+    const first = await postSignIn({ message, signature });
     expect(first.status).toBe(201);
 
-    const replay = await postSignIn({ message, signature, turnstileToken: passingTurnstileToken });
+    const replay = await postSignIn({ message, signature });
 
     expect(replay.status).toBe(401);
     expect(await replay.json()).toMatchObject({ error: { code: "nonce_refused" } });
@@ -100,14 +89,12 @@ describe("refusing a sign-in", () => {
   });
 
   test("a nonce the Relayer never issued is refused", async () => {
-    fakeTurnstile();
     const wallet = newWallet();
     const message = signInMessage(wallet, "abcdef0123456789abcdef0123456789");
 
     const response = await postSignIn({
       message,
       signature: await wallet.signMessage({ message }),
-      turnstileToken: passingTurnstileToken,
     });
 
     expect(response.status).toBe(401);
@@ -116,7 +103,6 @@ describe("refusing a sign-in", () => {
   });
 
   test("an expired message is refused", async () => {
-    fakeTurnstile();
     const wallet = newWallet();
     const now = Date.now();
     const message = signInMessage(wallet, await requestNonce(), {
@@ -127,7 +113,6 @@ describe("refusing a sign-in", () => {
     const response = await postSignIn({
       message,
       signature: await wallet.signMessage({ message }),
-      turnstileToken: passingTurnstileToken,
     });
 
     expect(response.status).toBe(401);
@@ -136,7 +121,6 @@ describe("refusing a sign-in", () => {
   });
 
   test("a signature from another address is refused", async () => {
-    fakeTurnstile();
     const wallet = newWallet();
     const impostor = newWallet();
     const message = signInMessage(wallet, await requestNonce());
@@ -144,7 +128,6 @@ describe("refusing a sign-in", () => {
     const response = await postSignIn({
       message,
       signature: await impostor.signMessage({ message }),
-      turnstileToken: passingTurnstileToken,
     });
 
     expect(response.status).toBe(401);
@@ -154,54 +137,22 @@ describe("refusing a sign-in", () => {
   });
 
   test("a message for another domain is refused", async () => {
-    fakeTurnstile();
     const wallet = newWallet();
     const message = signInMessage(wallet, await requestNonce(), { domain: "phishing.test" });
 
     const response = await postSignIn({
       message,
       signature: await wallet.signMessage({ message }),
-      turnstileToken: passingTurnstileToken,
     });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: "wrong_domain" } });
     expect(await providerCount(wallet.address)).toBe(0);
   });
-
-  test("a failed Turnstile check is refused and creates nothing", async () => {
-    const turnstile = fakeTurnstile();
-    const wallet = newWallet();
-
-    const response = await signIn(wallet, "turnstile-fail");
-
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      error: {
-        code: "turnstile_failed",
-        message: "The bot check failed (invalid-input-response). Complete it again and retry.",
-      },
-    });
-    expect(turnstile.checks).toEqual([
-      { secret: "turnstile-test-secret", response: "turnstile-fail" },
-    ]);
-    expect(await providerCount(wallet.address)).toBe(0);
-  });
-
-  test("a new wallet without a Turnstile token is refused", async () => {
-    fakeTurnstile();
-    const wallet = newWallet();
-
-    const response = await signIn(wallet, "");
-
-    expect(response.status).toBe(403);
-    expect(await providerCount(wallet.address)).toBe(0);
-  });
 });
 
 describe("storing the API key", () => {
   test("only the key's SHA-256 hash is stored", async () => {
-    fakeTurnstile();
     const response = await signIn(newWallet());
     const { provider, apiKey }: { provider: { id: string }; apiKey: string } =
       await response.json();

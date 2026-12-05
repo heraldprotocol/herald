@@ -42,7 +42,7 @@ Each step ends with something that works on its own.
 5. **Direct Withdrawals.** Account setup, the Approval, and the Operator contract's `TRANSFER`. Scenario 1 works end to end on testnet.
 6. **Uniswap swaps.** `SWAP` with the minimum-output check. Scenario 2 works on Base Sepolia.
 7. **Cross-chain.** `BRIDGE` to the Agent's own address, bridge tracking, then the final Transfer. Scenarios 3 to 5 on mainnet with small amounts.
-8. **Mainnet chains and polish.** Turn on Arc, Robinhood and Monad, handling their quirks, then limits, Turnstile, statuses and the Uniswap attribution.
+8. **Mainnet chains and polish.** Turn on Arc, Robinhood and Monad, handling their quirks, then limits, statuses and the Uniswap attribution.
 
 If time runs out, cut from the bottom. Keep step 2 (ENS), steps 5 and 6 (Bloxchain and Uniswap), and at least one cross-chain Withdrawal from step 7.
 

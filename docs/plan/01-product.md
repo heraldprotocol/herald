@@ -63,7 +63,7 @@ A Buyer's stock x402 client picks the option for its chain and signs a payment. 
 
 ### 4. Withdraw
 
-1. The Provider picks one Agent, the source chains (or all), the destination chain and token, and the recipient address.
+1. The Provider picks one Agent, an amount of its Balance, the destination chain and token, and the recipient address. The sources are the destination chain first, then other chains, each giving at least $1.
 2. The Relayer gets Uniswap quotes and builds the Withdrawal.
 3. If the Receiving Address isn't set up yet on a chain the Withdrawal touches, the Relayer deploys it and the Signer signs the one-time setup for that chain.
 4. The Signer signs the Withdrawal once. This is the Approval.

@@ -10,7 +10,7 @@ There's one Signer per Provider. Changing it, or recovering after losing it, is 
 
 ## Signup
 
-1. The Provider connects its wallet and completes a Cloudflare Turnstile check.
+1. The Provider connects its wallet.
 2. The Signer signs a signup message that names the platform, the wallet and an expiry.
 3. The platform creates the Provider and issues an API key.
 

@@ -1,6 +1,5 @@
 import { hashApiKey } from "@hrld/core/api-keys";
 import { apiKeys, providers, sessions, signInNonces } from "@hrld/db/schema";
-import type { Turnstile, TurnstileError } from "@hrld/core/turnstile";
 import { Result } from "better-result";
 import { and, eq, gt, lte } from "drizzle-orm";
 import type { Hex } from "viem";
@@ -23,11 +22,7 @@ export type SignedIn = {
   sessionToken: string;
 };
 
-export type SignInError =
-  | SignInMessageError
-  | SignInNonceRefusedError
-  | TurnstileError
-  | DatabaseError;
+export type SignInError = SignInMessageError | SignInNonceRefusedError | DatabaseError;
 
 export async function issueNonce(db: Database, now: Date): Promise<Result<string, DatabaseError>> {
   const nonce = randomNonce();
@@ -43,17 +38,9 @@ export async function issueNonce(db: Database, now: Date): Promise<Result<string
 }
 
 export async function signIn(
-  deps: { db: Database; turnstile: Turnstile },
-  input: {
-    message: string;
-    signature: Hex;
-    turnstileToken: string | undefined;
-    domain: string;
-    remoteIp: string | undefined;
-    now: Date;
-  },
+  db: Database,
+  input: { message: string; signature: Hex; domain: string; now: Date },
 ): Promise<Result<SignedIn, SignInError>> {
-  const { db, turnstile } = deps;
   const { now } = input;
   return Result.gen(async function* () {
     const checked = yield* Result.await(
@@ -65,9 +52,6 @@ export async function signIn(
       }),
     );
     const existing = yield* Result.await(findProvider(db, checked.signer));
-    if (!existing) {
-      yield* Result.await(turnstile.verify(input.turnstileToken ?? "", input.remoteIp));
-    }
     yield* Result.await(consumeNonce(db, checked.nonce, now));
     const { provider, apiKey } = existing
       ? { provider: existing, apiKey: undefined }
