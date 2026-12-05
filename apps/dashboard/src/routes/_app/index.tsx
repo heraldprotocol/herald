@@ -268,7 +268,7 @@ function FirstAgent() {
         </h2>
         <p className="max-w-md text-[15px] leading-relaxed text-muted-foreground">
           It gets an Agent name like <span className="font-mono text-ink">agent001.xhrld.eth</span>{" "}
-          and one Address on every chain. It’s free.
+          and one Address on every chain.
         </p>
         <Link
           to="/agents"

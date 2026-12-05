@@ -4,9 +4,9 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { Result, TaggedError } from "better-result";
 import { useState } from "react";
 import { createSiweMessage } from "viem/siwe";
-import { useAccount, useSignMessage } from "wagmi";
+import { useAccount, useDisconnect, useSignMessage } from "wagmi";
 import { CopyButton } from "@/components/brand/marks";
-import { Wordmark } from "@/components/brand/wordmark";
+import logo from "@/assets/brand/logo.svg?url";
 import { Notice, Panel } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -126,6 +126,7 @@ function SignInSteps({
 }) {
   const { address, chainId } = useAccount();
   const { signMessageAsync } = useSignMessage();
+  const { disconnect } = useDisconnect();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -173,8 +174,8 @@ function SignInSteps({
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-6">
-        <Wordmark className="h-10 w-auto self-start text-ink" />
+      <div className="flex flex-col items-center gap-6 text-center">
+        <img src={logo} alt="Herald" width={56} height={56} className="size-14" />
         <h1 className="font-heading text-[2rem] leading-tight font-medium tracking-[-0.02em] text-ink">
           Sign in to Herald
         </h1>
@@ -183,13 +184,13 @@ function SignInSteps({
         <SignInButton pending={pending} address={fixtures.signerAddress} onSignIn={handleSignIn} />
       ) : (
         <ConnectButton.Custom>
-          {({ account, mounted, openConnectModal, openAccountModal }) =>
+          {({ account, mounted, openConnectModal }) =>
             mounted && account ? (
               <SignInButton
                 pending={pending}
                 address={account.address}
                 onSignIn={handleSignIn}
-                onSwitch={openAccountModal}
+                onDisconnect={() => disconnect()}
               />
             ) : (
               <Button size="lg" className="h-11 w-full" onClick={openConnectModal}>
@@ -212,27 +213,34 @@ function SignInButton({
   pending,
   address,
   onSignIn,
-  onSwitch,
+  onDisconnect,
 }: {
   pending: boolean;
   address: string;
   onSignIn: () => Promise<void>;
-  onSwitch?: () => void;
+  onDisconnect?: () => void;
 }) {
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-muted-foreground">Wallet</span>
+        <span className="flex h-11 items-center rounded-sm border border-border bg-card px-3.5 font-mono text-[14px] text-ink tabular-nums">
+          {shorten(address, 8, 6)}
+        </span>
+      </div>
       <Button size="lg" className="h-11 w-full" disabled={pending} onClick={() => void onSignIn()}>
         {pending ? <Spinner data-icon="inline-start" /> : null}
-        {pending ? "Waiting for your wallet…" : "Sign in with Ethereum"}
+        {pending ? "Waiting for your wallet…" : "Sign message"}
       </Button>
-      <button
-        type="button"
-        disabled={onSwitch === undefined}
-        onClick={onSwitch}
-        className="micr self-center rounded-sm px-2 py-1 text-[13px] text-muted-foreground transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring disabled:hover:text-muted-foreground"
+      <Button
+        variant="ghost"
+        size="lg"
+        className="h-11 w-full text-muted-foreground hover:text-ink"
+        disabled={pending || onDisconnect === undefined}
+        onClick={onDisconnect}
       >
-        {shorten(address)}
-      </button>
+        Disconnect
+      </Button>
     </div>
   );
 }

@@ -12,7 +12,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -49,7 +48,6 @@ export function CreateAgentDialog({
           <DialogTitle className="font-heading text-[1.375rem] leading-tight text-ink">
             Create an Agent
           </DialogTitle>
-          <DialogDescription className="leading-relaxed text-pretty">It’s free.</DialogDescription>
         </DialogHeader>
         <CreateAgentForm />
       </DialogContent>
@@ -182,7 +180,7 @@ function CreateAgentForm() {
             <>
               <CheckIcon aria-hidden className="size-3.5" />
               <span>
-                <span className="font-mono">{free}</span> is free
+                <span className="font-mono">{free}</span> is available
               </span>
             </>
           )}
