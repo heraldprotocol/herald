@@ -5,6 +5,12 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { UptoEvmScheme } from "@x402/evm/upto/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/hono";
 import { Hono } from "hono";
+import { existsSync } from "node:fs";
+
+const envFile = new URL("../.env", import.meta.url);
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
+}
 
 function setting(name: string): string {
   const value = process.env[name];

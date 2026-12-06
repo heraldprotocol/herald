@@ -3,8 +3,11 @@
 A Provider's weather API on a stock `@x402/hono` server, taking Payments through `accepts()` from `@hrld/x402`.
 
 ```sh
-HERALD_ENV=testnet HERALD_API_KEY=hrld_... AGENT_NAME=agent001.xhrld.eth vp run start
+cp .env.example .env   # then fill in HERALD_API_KEY and AGENT_NAME
+vp run start
 ```
+
+It reads `examples/paid-api/.env` when the file exists. `vp run` starts the script in a clean environment, so variables set in the shell don't reach it. To set one from the shell instead, run `HERALD_ENV=mainnet vpx src/index.ts`, where a shell variable wins over the file.
 
 | Variable         | Meaning                                            |
 | ---------------- | -------------------------------------------------- |
