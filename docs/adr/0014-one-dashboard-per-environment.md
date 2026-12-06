@@ -1,6 +1,6 @@
 # One dashboard per Environment
 
-The dashboard is deployed once per Environment: `app.heraldprotocol.xyz` for mainnet and `testnet.heraldprotocol.xyz` for testnet. Each reads its Environment from its `ENVIRONMENT` variable, set at deploy time by `DASHBOARD_ENVIRONMENT`, and shows only that Environment's chains. One Facilitator and one Relayer serve both. The Environment is a developer's choice of where to run, not something a Provider flips mid-session, and one dashboard showing both would put test USDC and real USDC side by side in one Balance.
+The dashboard is deployed once per Environment: `dashboard.heraldprotocol.xyz` for mainnet and `dashboard-testnet.heraldprotocol.xyz` for testnet. Each reads its Environment from its `ENVIRONMENT` variable, set at deploy time by `DASHBOARD_ENVIRONMENT`, and shows only that Environment's chains. One Facilitator and one Relayer serve both. The Environment is a developer's choice of where to run, not something a Provider flips mid-session, and one dashboard showing both would put test USDC and real USDC side by side in one Balance.
 
 ## Considered Options
 

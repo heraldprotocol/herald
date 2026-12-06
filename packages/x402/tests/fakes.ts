@@ -2,9 +2,9 @@ import type { FacilitatorClient } from "@x402/core/server";
 import type { Network, SupportedKind } from "@x402/core/types";
 import { vi } from "vite-plus/test";
 
-export const lookupApi = "https://herald-relayer.luckzivanius.workers.dev/names/";
+export const lookupApi = "https://relayer.heraldprotocol.xyz/names/";
 
-export const facilitatorApi = "https://herald-facilitator.luckzivanius.workers.dev";
+export const facilitatorApi = "https://facilitator.heraldprotocol.xyz";
 
 export const receivingAddress = "0x9A3dA2C8F1b4D1e6a0C7E5B3F2d4a6c8E0b1D2f3";
 
