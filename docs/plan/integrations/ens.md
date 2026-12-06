@@ -45,12 +45,12 @@ The Universal Resolver calls the gateway through its batch gateway, which viem r
 
 ## Resolver deployments
 
-|             | Sepolia                                                                       | Ethereum                                                              |
-| ----------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Resolver    | `0x2B1A6593216A3C37ae98F0E3464CC4E1437E60C0`                                  | `0x5d470DA162D054e6d153E857f4a5c39dF2402032`                          |
-| Gateway URL | `https://relayer-testnet.heraldprotocol.xyz/ens/testnet/{sender}/{data}.json` | `https://relayer.heraldprotocol.xyz/ens/mainnet/{sender}/{data}.json` |
-| Owner       | The deployer, `0x528dE0411Fff05624b416F3A5C06D31879c12039`                    | The same                                                              |
-| Signer      | `ENS_GATEWAY_SIGNER_ADDRESS`, `0x6BE3d1a7327e05C172E8f8A391C769fEe1dF3237`    | The same                                                              |
+|             | Sepolia                                                                    | Ethereum                                                              |
+| ----------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Resolver    | `0x2B1A6593216A3C37ae98F0E3464CC4E1437E60C0`                               | `0x5d470DA162D054e6d153E857f4a5c39dF2402032`                          |
+| Gateway URL | `https://relayer.heraldprotocol.xyz/ens/testnet/{sender}/{data}.json`      | `https://relayer.heraldprotocol.xyz/ens/mainnet/{sender}/{data}.json` |
+| Owner       | The deployer, `0x528dE0411Fff05624b416F3A5C06D31879c12039`                 | The same                                                              |
+| Signer      | `ENS_GATEWAY_SIGNER_ADDRESS`, `0x6BE3d1a7327e05C172E8f8A391C769fEe1dF3237` | The same                                                              |
 
 Each resolver takes its URL in its constructor, so the two have different addresses. CreateX lets any wallet send the deploy, and the owner of `xhrld.eth` sent both mainnet transactions.
 
