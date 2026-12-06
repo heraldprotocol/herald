@@ -52,7 +52,7 @@ The Universal Resolver calls the gateway through its batch gateway, which viem r
 | Owner       | The deployer, `0x528dE0411Fff05624b416F3A5C06D31879c12039`                 | The same                                                              |
 | Signer      | `ENS_GATEWAY_SIGNER_ADDRESS`, `0x6BE3d1a7327e05C172E8f8A391C769fEe1dF3237` | The same                                                              |
 
-Each resolver takes its URL in its constructor, so the two have different addresses. CreateX lets any wallet send the deploy, and the owner of `xhrld.eth` sent both mainnet transactions.
+Each resolver takes its URL in its constructor, so the two have different addresses. CreateX lets any wallet send the deploy, and the owner of `xhrld.eth` sent both mainnet transactions. On 2026-12-06 the owner moved both gateway URLs from `herald-relayer.luckzivanius.workers.dev` to `relayer.heraldprotocol.xyz` with `setUrl` ([Sepolia tx](https://sepolia.etherscan.io/tx/0x482e44c358e0dc0e11c4874bba9cebbc7565145e05a5adc89483a64cc5b304ff), [Ethereum tx](https://etherscan.io/tx/0xe597bb992ffedbc8d6c771742bf68446358ef2a445acd0aeb03b1fcc6e859fee), 48,294 gas on Ethereum).
 
 Gas, measured on 2026-12-05 at $1,554 per ETH:
 
