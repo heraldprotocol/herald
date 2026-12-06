@@ -45,14 +45,14 @@ The Universal Resolver calls the gateway through its batch gateway, which viem r
 
 ## Resolver deployments
 
-|             | Sepolia                                                                            | Ethereum                                                                           |
-| ----------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Resolver    | `0x2B1A6593216A3C37ae98F0E3464CC4E1437E60C0`                                       | `0x5d470DA162D054e6d153E857f4a5c39dF2402032`                                       |
-| Gateway URL | `https://herald-relayer.luckzivanius.workers.dev/ens/testnet/{sender}/{data}.json` | `https://herald-relayer.luckzivanius.workers.dev/ens/mainnet/{sender}/{data}.json` |
-| Owner       | The deployer, `0x528dE0411Fff05624b416F3A5C06D31879c12039`                         | The same                                                                           |
-| Signer      | `ENS_GATEWAY_SIGNER_ADDRESS`, `0x6BE3d1a7327e05C172E8f8A391C769fEe1dF3237`         | The same                                                                           |
+|             | Sepolia                                                                    | Ethereum                                                              |
+| ----------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Resolver    | `0x2B1A6593216A3C37ae98F0E3464CC4E1437E60C0`                               | `0x5d470DA162D054e6d153E857f4a5c39dF2402032`                          |
+| Gateway URL | `https://relayer.heraldprotocol.xyz/ens/testnet/{sender}/{data}.json`      | `https://relayer.heraldprotocol.xyz/ens/mainnet/{sender}/{data}.json` |
+| Owner       | The deployer, `0x528dE0411Fff05624b416F3A5C06D31879c12039`                 | The same                                                              |
+| Signer      | `ENS_GATEWAY_SIGNER_ADDRESS`, `0x6BE3d1a7327e05C172E8f8A391C769fEe1dF3237` | The same                                                              |
 
-Each resolver takes its URL in its constructor, so the two have different addresses. CreateX lets any wallet send the deploy, and the owner of `xhrld.eth` sent both mainnet transactions.
+Each resolver takes its URL in its constructor, so the two have different addresses. CreateX lets any wallet send the deploy, and the owner of `xhrld.eth` sent both mainnet transactions. On 2026-12-06 the owner moved both gateway URLs from `herald-relayer.luckzivanius.workers.dev` to `relayer.heraldprotocol.xyz` with `setUrl` ([Sepolia tx](https://sepolia.etherscan.io/tx/0x482e44c358e0dc0e11c4874bba9cebbc7565145e05a5adc89483a64cc5b304ff), [Ethereum tx](https://etherscan.io/tx/0xe597bb992ffedbc8d6c771742bf68446358ef2a445acd0aeb03b1fcc6e859fee), 48,294 gas on Ethereum).
 
 Gas, measured on 2026-12-05 at $1,554 per ETH:
 

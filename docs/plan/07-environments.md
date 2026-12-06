@@ -1,6 +1,6 @@
 # Environments
 
-There are two Environments: mainnet and testnet. One Facilitator and one Relayer serve both. The dashboard is deployed once per Environment: `app.heraldprotocol.xyz` for mainnet and `testnet.heraldprotocol.xyz` for testnet, each set by its `ENVIRONMENT` variable. A Provider's Agents, their Agent names and Receiving Addresses, and its API keys are the same in both, and it signs in to each dashboard separately. The Receiving Address depends only on the Signer's wallet and the Agent's number, so it's the same on every chain, test or not.
+There are two Environments: mainnet and testnet. One Facilitator and one Relayer serve both. The dashboard is deployed once per Environment: `dashboard.heraldprotocol.xyz` for mainnet and `dashboard-testnet.heraldprotocol.xyz` for testnet, each set by its `ENVIRONMENT` variable. A Provider's Agents, their Agent names and Receiving Addresses, and its API keys are the same in both, and it signs in to each dashboard separately. The Receiving Address depends only on the Signer's wallet and the Agent's number, so it's the same on every chain, test or not.
 
 ## Chains
 

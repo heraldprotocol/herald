@@ -53,7 +53,7 @@ The Withdrawal digest tests read the shared fixtures in `packages/core/tests/fix
 The offchain resolver is deployed once per Environment, with the gateway URL for that Environment. The deployer becomes its owner. Then the owner of `xhrld.eth` points the name at it through ENSv2's ETHRegistry, and `resolve-agent.ts` checks an Agent name through the Universal Resolver:
 
 ```sh
-ENS_GATEWAY_URL='https://herald-relayer.luckzivanius.workers.dev/ens/testnet/{sender}/{data}.json' \
+ENS_GATEWAY_URL='https://relayer.heraldprotocol.xyz/ens/testnet/{sender}/{data}.json' \
   forge script script/DeployOffchainResolver.s.sol --rpc-url sepolia --broadcast
 cast send 0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4 'setResolver(uint256,address)' \
   $(cast call 0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4 'findTokenId(string)(uint256)' xhrld --rpc-url sepolia) \

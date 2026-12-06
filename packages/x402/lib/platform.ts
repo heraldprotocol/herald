@@ -1,3 +1,3 @@
-export const relayerUrl = "https://herald-relayer.luckzivanius.workers.dev";
+export const relayerUrl = "https://relayer.heraldprotocol.xyz";
 
-export const facilitatorUrl = "https://herald-facilitator.luckzivanius.workers.dev";
+export const facilitatorUrl = "https://facilitator.heraldprotocol.xyz";
