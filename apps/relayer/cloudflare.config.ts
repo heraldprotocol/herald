@@ -16,7 +16,7 @@ export default defineConfig({
       traces: { enabled: true },
     },
     env: {
-      MAINNET_ENABLED: bindings.text("false"),
+      MAINNET_ENABLED: bindings.secret(),
       ENS_PARENT: bindings.text("xhrld.eth"),
       FACTORY_ADDRESS: bindings.text("0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36"),
       OPERATOR_ADDRESS: bindings.text("0x6d0039b56aCdFE8ff648CB830B169dd270eAa1c3"),

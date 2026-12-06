@@ -48,6 +48,8 @@ export const mainnetRpcUrls = {
   8453: "https://base.rpc.test/",
   42_161: "https://arbitrum.rpc.test/",
   5042: "https://arc.rpc.test/",
+  4663: "https://robinhood.rpc.test/",
+  143: "https://monad.rpc.test/",
 };
 
 const rpcUrls = { ...testnetRpcUrls, ...mainnetRpcUrls };
@@ -72,6 +74,8 @@ const stablecoins = new Map<number, Address>([
   [8453, "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"],
   [42_161, "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"],
   [5042, "0x3600000000000000000000000000000000000000"],
+  [4663, "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"],
+  [143, "0x754704Bc059F8C67012fEd69BC8A327a5aafb603"],
   [84_532, "0x036CbD53842c5426634e7929541eC2318f3dCF7e"],
   [421_614, "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d"],
   [5_042_002, "0x3600000000000000000000000000000000000000"],

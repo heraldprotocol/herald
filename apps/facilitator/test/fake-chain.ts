@@ -60,6 +60,7 @@ export type SentTransaction = {
   from: Address;
   to: Address | undefined;
   nonce: number;
+  gas: bigint;
   maxFeePerGas: bigint;
 };
 
@@ -100,11 +101,14 @@ function failure(code: number, message: string, data?: Hex): RpcAnswer {
 
 export class FakeChain {
   readonly sent: Array<SentTransaction> = [];
+  readonly refusedSends: Array<string> = [];
   readonly chain: Chain;
   readonly domain: Eip712Domain;
   readonly rpcUrl: string;
   baseFeePerGas = parseGwei("0.01");
   maxPriorityFeePerGas = parseGwei("0.001");
+  droppingSends = 0;
+  onReceiptMiss: (() => void) | undefined = undefined;
   #blockNumber = 1000n;
   #balances = new Map<string, bigint>();
   #usedAuthorizations = new Set<string>();
@@ -332,15 +336,18 @@ export class FakeChain {
     }
     const expected = this.#nonces.get(from.toLowerCase()) ?? 0;
     const nonce = transaction.nonce ?? 0;
-    if (nonce < expected) {
-      return failure(-32_000, "nonce too low");
-    }
-    if (nonce > expected) {
-      return failure(-32_000, "nonce too high");
+    if (nonce !== expected) {
+      const refusal = nonce < expected ? "nonce too low" : "nonce too high";
+      this.refusedSends.push(refusal);
+      return failure(-32_000, refusal);
     }
     const maxFeePerGas = transaction.maxFeePerGas ?? 0n;
     const to = transaction.to ?? undefined;
-    this.sent.push({ hash, from, to, nonce, maxFeePerGas });
+    this.sent.push({ hash, from, to, nonce, gas: transaction.gas ?? 0n, maxFeePerGas });
+    if (this.droppingSends > 0) {
+      this.droppingSends -= 1;
+      return ok(hash);
+    }
     this.#nonces.set(from.toLowerCase(), nonce + 1);
     if (maxFeePerGas < this.chain.minBaseFeePerGas) {
       return ok(hash);
@@ -360,6 +367,7 @@ export class FakeChain {
     const key: Hex = `0x${hash.slice(2)}`;
     const receipt = this.#receipts.get(key);
     if (!receipt) {
+      this.onReceiptMiss?.();
       return null;
     }
     const blockHash = keccak256(numberToHex(receipt.blockNumber));

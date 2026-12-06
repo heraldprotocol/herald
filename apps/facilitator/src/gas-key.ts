@@ -23,9 +23,9 @@ export class GasKey extends DurableObject<Env> {
     const transport = http(rpcUrl(this.env, chain));
     const client = createPublicClient({ transport });
     const wallet = createWalletClient({ transport });
-    const gas =
-      request.gas ??
-      (await client.estimateGas({ account: account.address, to: request.to, data: request.data }));
+    const estimate = () =>
+      client.estimateGas({ account: account.address, to: request.to, data: request.data });
+    const gas = chain.chargesGasLimit || request.gas === undefined ? await estimate() : request.gas;
     const fees = await feesPerGas(client, chain);
     return this.#serially(async () => {
       for (let attempt = 0; ; attempt++) {
@@ -53,6 +53,12 @@ export class GasKey extends DurableObject<Env> {
           throw error;
         }
       }
+    });
+  }
+
+  async forgetNonce(): Promise<void> {
+    await this.#serially(async () => {
+      this.#nextNonce = undefined;
     });
   }
 

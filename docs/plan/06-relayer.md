@@ -25,7 +25,7 @@ Every route comes from the [Uniswap Trading API](./integrations/uniswap.md).
 | Destination chain, stablecoin to another token       | `SWAP`     | `CLASSIC` with `swapSource: UNIVERSAL_ROUTER`, output to the recipient           |
 | Any other source chain                               | `BRIDGE`   | `BRIDGE` to the Agent's own address on the destination chain (Across underneath) |
 
-A Withdrawal always has the same shape: bridges from the other chains into the Agent's address on the destination chain, then one final `TRANSFER` or `SWAP` there. A source chain whose stablecoin isn't bridged as one asset, for example USDG on Robinhood to USDC on Base, may come back as a `CHAINED` route. Its exact shape is pinned in the first spike.
+A Withdrawal always has the same shape: bridges from the other chains into the Agent's address on the destination chain, then one final `TRANSFER` or `SWAP` there. USDG on Robinhood to USDC on Base comes back as a plain `BRIDGE` through Across, not `CHAINED`: on 2026-12-06 the Trading API quoted it that way for $1, $1.50 and $2, and on 2026-12-04 for $5 (`quote-bridge-robinhood-usdg-base-usdc.json`). The Relayer refuses any other route type for a bridge.
 
 The dashboard shows the expected output and the fees, for example "≈ 0.000312 ETH after fees".
 

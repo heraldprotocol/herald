@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { isAddress, isHex, TransactionNotFoundError } from "viem";
 import type { Address, Hex, PublicClient } from "viem";
 import { z } from "zod";
-import { chainClient, findEnabledChain, relayerAccount } from "./clients.ts";
+import { chainClient, findEnabledChain, relayerAccount, unavailableReason } from "./clients.ts";
 import { TransactionNotSentError } from "./errors.ts";
 
 export type RelayerTransaction = { chainId: number; to: Address; data: Hex; gas: bigint };
@@ -78,7 +78,7 @@ export class RelayerChain extends DurableObject<Env> {
     const client = chain && chainClient(this.env, chain);
     if (!client) {
       return Result.err(
-        new TransactionNotSentError({ chainId, reason: "no RPC is configured for it" }),
+        new TransactionNotSentError({ chainId, reason: unavailableReason(this.env, chainId) }),
       );
     }
     const account = relayerAccount(this.env);

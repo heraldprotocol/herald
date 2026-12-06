@@ -20,6 +20,7 @@ export type Chain = {
   spokePool: Address | undefined;
   minBaseFeePerGas: bigint;
   deployGas: bigint;
+  chargesGasLimit: boolean;
 };
 
 const eip7825Cap = 16_777_216n;
@@ -42,12 +43,14 @@ function chain(
     spokePool,
     minBaseFeePerGas = 0n,
     deployGas = eip7825Cap,
+    chargesGasLimit = false,
   }: {
     nativeToken?: Token;
     universalRouter?: Address;
     spokePool?: Address;
     minBaseFeePerGas?: bigint;
     deployGas?: bigint;
+    chargesGasLimit?: boolean;
   } = {},
 ): Chain {
   return {
@@ -63,6 +66,7 @@ function chain(
     spokePool,
     minBaseFeePerGas,
     deployGas,
+    chargesGasLimit,
   };
 }
 
@@ -128,6 +132,8 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
         nativeToken: native("MON"),
         universalRouter: "0xa6CE4F10d83dBdDAc17E68e1837ca9cE6a1b596e",
         spokePool: "0xd2ecb3afe598b746F8123CaE365a598DA831A449",
+        deployGas: 25_000_000n,
+        chargesGasLimit: true,
       },
     ),
   ],
