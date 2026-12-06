@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["es2024", "esnext.temporal"],
     "types": ["@cloudflare/vitest-plugin/types"]
   },
   "include": ["src", "test", "cloudflare.config.ts", "vite.config.ts", ".cloudflare/types"]

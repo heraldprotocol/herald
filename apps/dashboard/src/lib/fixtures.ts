@@ -21,6 +21,7 @@ import type {
   WithdrawalQuote,
   WithdrawalView,
 } from "@/lib/relayer";
+import { dayOf } from "@/lib/payment-range";
 import { RelayerRefusedError } from "@/lib/relayer";
 
 const signer: Address = "0x16D726c2052ac8FC26618A0e8dceDc03AF1F704b";
@@ -118,8 +119,6 @@ function makePayments(agentId: string): Array<Payment> {
 
 const pageSize = 25;
 
-const dayMs = 86_400_000;
-
 function scopedPayments(scope: PaymentScope, range: PaymentRange): PaymentsPage["payments"] {
   const from = Date.parse(range.from);
   const to = Date.parse(range.to);
@@ -150,14 +149,22 @@ function pageOf(
 }
 
 function totalsOf(scope: PaymentScope, range: PaymentRange): PaymentTotals {
-  const start = Date.parse(range.from);
-  const days = Math.ceil((Date.parse(range.to) - start) / dayMs);
-  const buckets = Array.from({ length: days }, (_, index) => ({
-    day: new Date(start + index * dayMs).toISOString().slice(0, 10),
-    totals: new Map<string, PaymentTotals[number]["totals"][number]>(),
-  }));
+  const buckets: Array<{
+    day: string;
+    end: number;
+    totals: Map<string, PaymentTotals[number]["totals"][number]>;
+  }> = [];
+  const end = Date.parse(range.to);
+  for (let start = new Date(range.from); start.getTime() < end;) {
+    const next = new Date(start);
+    next.setHours(0, 0, 0, 0);
+    next.setDate(next.getDate() + 1);
+    buckets.push({ day: dayOf(start), end: next.getTime(), totals: new Map() });
+    start = next;
+  }
   for (const payment of scopedPayments(scope, range)) {
-    const bucket = buckets[Math.floor((Date.parse(payment.settledAt) - start) / dayMs)];
+    const at = Date.parse(payment.settledAt);
+    const bucket = buckets.find((each) => at < each.end);
     if (bucket === undefined) {
       continue;
     }

@@ -451,7 +451,7 @@ A muted track with a 1px inset rule and a 2px inner gap. The selected option is 
 
 ### Date Range Picker
 
-An outline button on a card fill, 32px tall beside the Agent picker, with a calendar icon and the range ("Nov 7 – Dec 6, 2026"). It opens a popover with two months (one below `sm`) of whole UTC days. The first and last days are Intaglio Navy with paper-coloured text, the days between are muted, and future days are disabled. A range is at most 30 days: the first click starts one and the second ends it, and a second click more than 30 days away starts over. A footer says "Up to 30 days, in UTC." and offers "Last 7 days" and "Last 30 days". The default, the last 30 days, keeps the URL clean.
+An outline button on a card fill, 32px tall beside the Agent picker, with a calendar icon and the range ("Nov 7 – Dec 6, 2026"). It opens a popover with two months (one below `sm`) of whole days in the browser's time zone. The first and last days are Intaglio Navy with paper-coloured text, the days between are muted, and future days are disabled. A range is at most 30 days: the first click starts one and the second ends it, and a second click more than 30 days away starts over. A footer says "Up to 30 days." and offers "Last 7 days" and "Last 30 days". The default, the last 30 days, keeps the URL clean. A URL with only `from` shows 30 days from it, up to today, and one with only `to` shows the 30 days ending on it.
 
 ### Tables and Lists
 

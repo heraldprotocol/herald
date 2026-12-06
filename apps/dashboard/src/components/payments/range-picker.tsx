@@ -5,27 +5,18 @@ import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { dayOf, lastDays, maxRangeDays, startOfDay, utcToday } from "@/lib/payment-range";
+import { dateOf, dayOf, lastDays, maxRangeDays, today } from "@/lib/payment-range";
 import type { DaySpan } from "@/lib/payment-range";
 
-const dayLabel = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const dayLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
 const yearLabel = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
-  timeZone: "UTC",
 });
 
 const presets = [7, maxRangeDays] as const;
-
-function dateOf(day: string): Date {
-  return new Date(startOfDay(day));
-}
 
 export function spanLabel(span: DaySpan): string {
   const first = dateOf(span.first);
@@ -33,13 +24,13 @@ export function spanLabel(span: DaySpan): string {
   if (span.first === span.last) {
     return yearLabel.format(last);
   }
-  const sameYear = first.getUTCFullYear() === last.getUTCFullYear();
+  const sameYear = first.getFullYear() === last.getFullYear();
   return `${(sameYear ? dayLabel : yearLabel).format(first)} – ${yearLabel.format(last)}`;
 }
 
 function monthBefore(day: string): Date {
   const last = dateOf(day);
-  return new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() - 1, 1));
+  return new Date(last.getFullYear(), last.getMonth() - 1, 1);
 }
 
 export function RangePicker({
@@ -54,7 +45,7 @@ export function RangePicker({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange>();
   const [months, setMonths] = useState(2);
-  const today = dateOf(utcToday());
+  const latest = dateOf(today());
   const selected = draft ?? { from: dateOf(value.first), to: dateOf(value.last) };
 
   function openChange(next: boolean) {
@@ -72,7 +63,7 @@ export function RangePicker({
 
   function select(range: DateRange | undefined) {
     if (range?.from !== undefined && range.to !== undefined) {
-      choose({ first: dayOf(range.from.getTime()), last: dayOf(range.to.getTime()) });
+      choose({ first: dayOf(range.from), last: dayOf(range.to) });
       return;
     }
     setDraft(range);
@@ -95,7 +86,6 @@ export function RangePicker({
       <PopoverContent align="start" className="w-auto gap-0 p-0">
         <Calendar
           mode="range"
-          timeZone="UTC"
           numberOfMonths={months}
           showOutsideDays={false}
           defaultMonth={months === 1 ? dateOf(value.last) : monthBefore(value.last)}
@@ -103,13 +93,13 @@ export function RangePicker({
           onSelect={select}
           resetOnSelect
           max={maxRangeDays - 1}
-          disabled={{ after: today }}
-          endMonth={today}
+          disabled={{ after: latest }}
+          endMonth={latest}
         />
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-2.5">
           <p className="text-[13px] text-muted-foreground">
             {draft?.from === undefined
-              ? `Up to ${maxRangeDays} days, in UTC.`
+              ? `Up to ${maxRangeDays} days.`
               : `Pick the last day, up to ${maxRangeDays} days in.`}
           </p>
           <div className="flex gap-1.5">

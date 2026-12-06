@@ -275,13 +275,34 @@ describe("a Provider's Payments across Agents", () => {
 
     const same = await listPayments(cookie, { ...november, cursor });
     const other = await listPayments(cookie, { from: "2026-11-02", to: "2026-11-30", cursor });
-    const unbounded = await listPayments(cookie, { cursor });
 
     expect(cursor).not.toBe("");
     expect(same.status).toBe(200);
     expect(other.status).toBe(400);
     expect(await other.json()).toMatchObject({ error: { code: "invalid_request" } });
-    expect(unbounded.status).toBe(400);
+  });
+
+  test("with a cursor and no range, continues in the cursor's range", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    const start = Date.parse("2026-11-05T00:00:00Z");
+    await settle(
+      Array.from({ length: 30 }, (_, index) => ({
+        agentId: agent,
+        transactionHash: hash(16_000 + index),
+        settledAt: new Date(start + index * 60_000),
+      })),
+    );
+    const first: Page = await (await listPayments(cookie, november)).json();
+
+    const next = await listPayments(cookie, { cursor: first.nextCursor ?? "" });
+
+    expect(next.status).toBe(200);
+    const page: Page = await next.json();
+    expect(page.payments.map((each) => each.transactionHash)).toEqual(
+      Array.from({ length: 5 }, (_, index) => hash(16_004 - index)),
+    );
+    expect(page.nextCursor).toBeNull();
   });
 
   test("refuses a cursor whose position lies outside its own range", async () => {
@@ -549,6 +570,99 @@ describe("a Provider's Payments received per day", () => {
       from: "2026-10-01",
       to: "2026-11-01",
     });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
+  });
+
+  test("sums per day in the time zone it is given", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    await settle([
+      {
+        agentId: agent,
+        amount: "1",
+        transactionHash: hash(17_000),
+        settledAt: new Date("2026-08-09T16:59:59Z"),
+      },
+      {
+        agentId: agent,
+        amount: "20",
+        transactionHash: hash(17_001),
+        settledAt: new Date("2026-08-09T17:00:00Z"),
+      },
+      {
+        agentId: agent,
+        amount: "300",
+        transactionHash: hash(17_002),
+        settledAt: new Date("2026-08-10T16:59:59Z"),
+      },
+      {
+        agentId: agent,
+        amount: "4000",
+        transactionHash: hash(17_003),
+        settledAt: new Date("2026-08-10T17:00:00Z"),
+      },
+    ]);
+
+    const body: Totals = await (
+      await paymentTotals(cookie, {
+        from: "2026-08-10T00:00:00+07:00",
+        to: "2026-08-12T00:00:00+07:00",
+        timeZone: "Asia/Jakarta",
+      })
+    ).json();
+
+    expect(body.days).toEqual([
+      { day: "2026-08-10", totals: [expect.objectContaining({ amount: "320", count: 2 })] },
+      { day: "2026-08-11", totals: [expect.objectContaining({ amount: "4000", count: 1 })] },
+    ]);
+  });
+
+  test("takes 30 days across a daylight saving change, with the 25-hour day as one day", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    await settle([
+      {
+        agentId: agent,
+        amount: "5",
+        transactionHash: hash(18_000),
+        settledAt: new Date("2026-11-01T04:30:00Z"),
+      },
+      {
+        agentId: agent,
+        amount: "7",
+        transactionHash: hash(18_001),
+        settledAt: new Date("2026-11-02T04:30:00Z"),
+      },
+    ]);
+    const range = { from: "2026-10-15T00:00:00-04:00", timeZone: "America/New_York" };
+
+    const thirty = await paymentTotals(cookie, { ...range, to: "2026-11-14T00:00:00-05:00" });
+    const longer = await paymentTotals(cookie, { ...range, to: "2026-11-14T00:00:01-05:00" });
+
+    expect(thirty.status).toBe(200);
+    const body: Totals = await thirty.json();
+    expect(body.days).toHaveLength(30);
+    expect(body.days.find((day) => day.day === "2026-11-01")?.totals).toEqual([
+      expect.objectContaining({ amount: "12", count: 2 }),
+    ]);
+    expect(longer.status).toBe(400);
+  });
+
+  test("with no range, sums the last 30 days up to today in the given time zone", async () => {
+    const timeZone = "Pacific/Kiritimati";
+
+    const body: Totals = await (await paymentTotals(await signedInCookie(), { timeZone })).json();
+
+    expect(body.days).toHaveLength(30);
+    expect(body.days.at(-1)?.day).toBe(
+      new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date()),
+    );
+  });
+
+  test("refuses a time zone it doesn't know", async () => {
+    const response = await paymentTotals(await signedInCookie(), { timeZone: "Mars/Olympus" });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });

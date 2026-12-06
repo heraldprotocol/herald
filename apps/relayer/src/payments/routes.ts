@@ -7,7 +7,14 @@ import type { AgentNotFoundError } from "../agents/errors.ts";
 import { database } from "../database.ts";
 import type { DatabaseError } from "../database.ts";
 import { signedIn } from "../session/signed-in.ts";
-import { decodeCursor, issuedFor, listPayments, paymentTotals, rangeOf } from "./history.ts";
+import {
+  decodeCursor,
+  isTimeZone,
+  issuedFor,
+  listPayments,
+  paymentTotals,
+  rangeOf,
+} from "./history.ts";
 
 const instant = z
   .union([z.iso.date(), z.iso.datetime({ offset: true })])
@@ -19,10 +26,14 @@ const filterQuery = z.object({
   environment: z.enum(["mainnet", "testnet"]).optional(),
   from: instant,
   to: instant,
+  timeZone: z
+    .string()
+    .refine(isTimeZone, { message: "The time zone is not an IANA time zone name." })
+    .default("UTC"),
 });
 
 function withRange<T extends z.infer<typeof filterQuery>>(query: T, context: z.RefinementCtx) {
-  const range = rangeOf(query, new Date());
+  const range = rangeOf(query, query.timeZone, new Date());
   if (range.isErr()) {
     context.addIssue({ code: "custom", message: range.error, path: ["to"] });
     return z.NEVER;
@@ -47,7 +58,14 @@ const listQuery = filterQuery
       })
       .optional(),
   })
-  .transform(withRange)
+  .transform((query, context) =>
+    withRange(
+      query.cursor !== undefined && query.from === undefined && query.to === undefined
+        ? { ...query, ...query.cursor.range }
+        : query,
+      context,
+    ),
+  )
   .refine((query) => query.cursor === undefined || issuedFor(query.cursor, query.range), {
     message: "The cursor belongs to another range. Start again without it.",
     path: ["cursor"],
@@ -103,6 +121,7 @@ export const paymentRoutes = new Hono<{ Bindings: Env }>()
     const totals = await paymentTotals(database(c.env.DB), c.var.provider, {
       ...filterOf(query),
       range: query.range,
+      timeZone: query.timeZone,
     });
     if (totals.isErr()) {
       return fail(c, totals.error);

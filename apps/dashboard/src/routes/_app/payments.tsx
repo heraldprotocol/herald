@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 import { z } from "zod";
@@ -231,7 +231,9 @@ function PaymentsPage({
               className="w-full min-w-0 bg-card sm:w-auto sm:min-w-56"
             />
             {span === undefined ? null : (
-              <RangePicker value={span} onChange={pick} className="w-full sm:w-auto" />
+              <ClientOnly fallback={<Skeleton className="h-8 w-full sm:w-56" />}>
+                <RangePicker value={span} onChange={pick} className="w-full sm:w-auto" />
+              </ClientOnly>
             )}
           </div>
           <Summary {...summary} />

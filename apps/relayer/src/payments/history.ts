@@ -30,27 +30,32 @@ export type TokenTotal = { token: PaymentToken; amount: string; count: number };
 
 export type DayTotals = { day: string; totals: Array<TokenTotal> };
 
-const dayMs = 86_400_000;
-
 export const maxRangeDays = 30;
 
 const lowAmountDigits = 9;
 
-function startOfUtcDay(at: Date): number {
-  return Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+export function isTimeZone(name: string): boolean {
+  return Result.try(() => new Intl.DateTimeFormat("en-US", { timeZone: name })).isOk();
+}
+
+function zoned(at: Date, timeZone: string): Temporal.ZonedDateTime {
+  return Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
 }
 
 export function rangeOf(
   bounds: { from?: Date | undefined; to?: Date | undefined },
+  timeZone: string,
   now: Date,
 ): Result<Range, string> {
-  const to = bounds.to ?? new Date(startOfUtcDay(now) + dayMs);
-  const from = bounds.from ?? new Date(to.getTime() - maxRangeDays * dayMs);
+  const to =
+    bounds.to ?? new Date(zoned(now, timeZone).startOfDay().add({ days: 1 }).epochMilliseconds);
+  const from =
+    bounds.from ?? new Date(zoned(to, timeZone).subtract({ days: maxRangeDays }).epochMilliseconds);
   if (to < from) {
     return Result.err("`to` is before `from`.");
   }
-  if (to.getTime() - from.getTime() > maxRangeDays * dayMs) {
-    return Result.err(`The range is longer than ${maxRangeDays} days.`);
+  if (to.getTime() > zoned(from, timeZone).add({ days: maxRangeDays }).epochMilliseconds) {
+    return Result.err(`The range is longer than ${maxRangeDays} days in ${timeZone}.`);
   }
   return Result.ok({ from, to });
 }
@@ -172,23 +177,39 @@ async function ownedAgentIds(
 export async function paymentTotals(
   db: Database,
   provider: Provider,
-  options: PaymentFilter & { range: Range },
+  options: PaymentFilter & { range: Range; timeZone: string },
 ): Promise<Result<{ days: Array<DayTotals> }, AgentNotFoundError | DatabaseError>> {
   return Result.gen(async function* () {
     const agentIds = yield* Result.await(ownedAgentIds(db, provider, options.agentId));
     const { from, to } = options.range;
-    const start = startOfUtcDay(from);
-    const length = Math.ceil((to.getTime() - start) / dayMs);
-    const days = Array.from({ length }, (_, index) => ({
-      day: new Date(start + index * dayMs).toISOString().slice(0, 10),
+    const starts: Array<Temporal.ZonedDateTime> = [];
+    for (
+      let start = zoned(from, options.timeZone).startOfDay();
+      start.epochMilliseconds < to.getTime();
+      start = start.add({ days: 1 })
+    ) {
+      starts.push(start);
+    }
+    const days = starts.map((start) => ({
+      day: start.toPlainDate().toString(),
       totals: new Map<string, { token: PaymentToken; amount: bigint; count: number }>(),
     }));
+    const ends = starts.slice(1).map((start) => start.epochMilliseconds);
     const rows =
       agentIds.length === 0
         ? []
         : yield* Result.await(
             query("sum a Provider's Payments per day", () => {
-              const day = sql<number>`cast((${payments.settledAt} - ${start}) / ${dayMs} as integer)`;
+              const day =
+                ends.length === 0
+                  ? sql<number>`0`
+                  : sql<number>`case ${sql.join(
+                      ends.map(
+                        (end, index) =>
+                          sql`when ${payments.settledAt} < ${sql.raw(end.toString())} then ${sql.raw(index.toString())}`,
+                      ),
+                      sql` `,
+                    )} else ${sql.raw(ends.length.toString())} end`;
               return db
                 .select({
                   day,

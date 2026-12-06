@@ -286,7 +286,7 @@ const paymentsPageResponse = z.object({
 
 export type PaymentsPage = z.infer<typeof paymentsPageResponse>;
 
-export type PaymentRange = { from: string; to: string };
+export type PaymentRange = { from: string; to: string; timeZone: string };
 
 export type PaymentScope = { agentId: string | undefined; environment: Environment };
 
