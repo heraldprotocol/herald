@@ -57,6 +57,7 @@ type WithdrawalBody = {
 const base = 8453;
 const arbitrum = 42_161;
 const arc = 5042;
+const robinhood = 4663;
 const baseSepolia = 84_532;
 const arbitrumSepolia = 421_614;
 
@@ -65,6 +66,8 @@ const usdc = {
   arbitrum: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
   baseSepolia: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
 };
+
+const usdgRobinhood = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 
 const eth = "0x0000000000000000000000000000000000000000";
 
@@ -280,7 +283,7 @@ describe("building a cross-chain Withdrawal", () => {
     expect(built.error).toEqual({
       code: "amount_too_large",
       message:
-        "The Agent holds $3 in parts of at least $1 on Base, Arbitrum One and Arc, less than the $3.50 asked for. Nothing was built.",
+        "The Agent holds $3 in parts of at least $1 on Base, Arbitrum One, Arc, Robinhood and Monad, less than the $3.50 asked for. Nothing was built.",
     });
   });
 
@@ -301,7 +304,7 @@ describe("building a cross-chain Withdrawal", () => {
     expect(built.error).toEqual({
       code: "amount_too_large",
       message:
-        "Herald can't make $1.50 from parts of at least $1 on Base, Arbitrum One and Arc. Ask for $1 instead. Nothing was built.",
+        "Herald can't make $1.50 from parts of at least $1 on Base, Arbitrum One, Arc, Robinhood and Monad. Ask for $1 instead. Nothing was built.",
     });
     const listed: { withdrawals: Array<unknown> } = await (
       await listWithdrawals(cookie, agent.id)
@@ -398,6 +401,87 @@ describe("quoting a cross-chain Withdrawal", () => {
       await listWithdrawals(cookie, agent.id)
     ).json();
     expect(listed.withdrawals).toEqual([]);
+  });
+});
+
+describe("turning mainnet off", () => {
+  test("stops an approved mainnet Withdrawal before it sends anything, and refuses new ones", async () => {
+    const { chains, wallet, cookie, agent } = await agentHolding({
+      [base]: 1_000_000n,
+      [arbitrum]: 1_000_000n,
+    });
+    const recipient = newWallet().address;
+    const { withdrawal } = await build(cookie, agent.id, {
+      chainId: base,
+      token: usdc.base,
+      recipient,
+    });
+    await approve(wallet, cookie, agent.id, withdrawal);
+
+    Object.assign(env, { MAINNET_ENABLED: "false" });
+    const stopped = await runUntil(cookie, agent.id, withdrawal.id, (seen) =>
+      seen.transfers.some((transfer) => transfer.attempts > 0),
+    );
+    const refused = await build(cookie, agent.id, { chainId: base, token: usdc.base, recipient });
+
+    expect(stopped.status).toBe("processing");
+    expect(bridges(stopped)[0]).toMatchObject({ status: "failed" });
+    expect(bridges(stopped)[0]?.error).toContain("mainnet is paused");
+    expect(chains[arbitrum]?.runs).toEqual([]);
+    expect(chains[base]?.runs).toEqual([]);
+    expect(refused.status).toBe(404);
+  });
+});
+
+describe("pausing mainnet while a Transfer is in flight", () => {
+  test("keeps waiting for the sent Transfer, then sees it delivered once mainnet is back", async () => {
+    const { chains, across, wallet, cookie, agent } = await agentHolding({
+      [base]: 1_000_000n,
+      [arbitrum]: 1_000_000n,
+    });
+    const source = chains[arbitrum];
+    if (!source) {
+      throw new Error("No fake Arbitrum");
+    }
+    source.holdReceipts = true;
+    const { withdrawal } = await build(cookie, agent.id, {
+      chainId: base,
+      token: usdc.base,
+      recipient: newWallet().address,
+    });
+    await approve(wallet, cookie, agent.id, withdrawal);
+    await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => bridges(seen)[0]?.status === "submitted",
+    );
+
+    Object.assign(env, { MAINNET_ENABLED: "false" });
+    await runDurableObjectAlarm(env.WITHDRAWAL_RUN.getByName(withdrawal.id));
+    const paused = await current(cookie, agent.id, withdrawal.id);
+    Object.assign(env, { MAINNET_ENABLED: "true" });
+    source.holdReceipts = false;
+    const bridging = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => bridges(seen)[0]?.status === "bridging",
+    );
+
+    expect(bridges(paused)[0]).toMatchObject({ status: "submitted", attempts: 1 });
+    expect(bridges(bridging)[0]).toMatchObject({ attempts: 1 });
+    expect(source.runs).toHaveLength(1);
+    for (const deposit of across.deposits()) {
+      across.fill(deposit);
+    }
+    const completed = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.status === "completed",
+    );
+    expect(completed).toMatchObject({ transfersDelivered: 2 });
   });
 });
 
@@ -522,6 +606,72 @@ describe("running a cross-chain Withdrawal", () => {
     expect(chains[base]?.nativeBalanceOf(recipient)).toBe(
       (1_995_000n * api.outputPerWholeInput) / 1_000_000n,
     );
+    expect(chains[base]?.balanceOf(agent.receivingAddress)).toBe(0n);
+  });
+
+  test("bridges USDC from Arbitrum and USDG from Robinhood into Base, then swaps all of it to ETH (scenario 4)", async () => {
+    const { chains, api, across, wallet, cookie, agent } = await agentHolding(
+      { [arbitrum]: 1_500_000n, [base]: 1_000_000n, [robinhood]: 1_200_000n },
+      [base, arbitrum, robinhood],
+    );
+    const recipient = newWallet().address;
+
+    const built = await build(cookie, agent.id, { chainId: base, token: eth, recipient });
+
+    expect(built.status).toBe(201);
+    expect(built.withdrawal.message.transfers).toEqual([
+      expect.objectContaining({
+        chainId: String(arbitrum),
+        kind: 0,
+        token: usdc.arbitrum,
+        maxAmount: "1500000",
+      }),
+      expect.objectContaining({
+        chainId: String(robinhood),
+        kind: 0,
+        token: usdgRobinhood,
+        maxAmount: "1200000",
+      }),
+      expect.objectContaining({ chainId: String(base), kind: 2, maxAmount: "3686500" }),
+    ]);
+    expect(api.quotes).toContainEqual(
+      expect.objectContaining({
+        tokenInChainId: robinhood,
+        tokenOutChainId: base,
+        tokenIn: usdgRobinhood,
+        tokenOut: usdc.base,
+        swapper: agent.receivingAddress,
+        recipient: agent.receivingAddress,
+      }),
+    );
+
+    await approve(wallet, cookie, agent.id, built.withdrawal);
+    await runUntil(cookie, agent.id, built.withdrawal.id, (seen) =>
+      bridges(seen).every((transfer) => transfer.status === "bridging"),
+    );
+    for (const deposit of across.deposits()) {
+      across.fill(deposit);
+    }
+    const completed = await runUntil(
+      cookie,
+      agent.id,
+      built.withdrawal.id,
+      (seen) => seen.status === "completed",
+    );
+
+    expect(completed).toMatchObject({ transfersEnded: 3, transfersDelivered: 3 });
+    expect(chains[robinhood]?.deposits).toEqual([
+      expect.objectContaining({
+        account: agent.receivingAddress,
+        destinationChainId: base,
+        inputAmount: 1_200_000n,
+      }),
+    ]);
+    expect(chains[base]?.nativeBalanceOf(recipient)).toBe(
+      (3_686_500n * api.outputPerWholeInput) / 1_000_000n,
+    );
+    expect(chains[robinhood]?.balanceOf(agent.receivingAddress)).toBe(0n);
+    expect(chains[arbitrum]?.balanceOf(agent.receivingAddress)).toBe(0n);
     expect(chains[base]?.balanceOf(agent.receivingAddress)).toBe(0n);
   });
 

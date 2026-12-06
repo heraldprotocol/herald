@@ -62,13 +62,13 @@ Official networks that this plan uses: Base, Arbitrum One, Arc, Robinhood, Monad
 - `BasicFactory.cloneBlox*` reverts unless `msg.sender == initialOwner`, so the platform can't deploy or pay for a user's account through it. That's why the platform has its own factory ([03-contracts.md](../03-contracts.md#the-factory)).
 - Deploy gas is about 16.2M. It has to be a direct EOA transaction under the 2^24 cap (EIP-7825) where that applies. Through our factory it measured 16,090,111 on Base Sepolia, 687,105 under the cap ([03-contracts.md](../03-contracts.md#the-factory)).
 
-| Chain                          | Send gas limit (catalog) | Notes                                                          |
-| ------------------------------ | ------------------------ | -------------------------------------------------------------- |
-| Base, Base Sepolia, Arc        | 16,777,216               | Our factory's deploy measured 16,090,111 on Base Sepolia       |
-| Arbitrum One, Arbitrum Sepolia | 25,000,000               | L1 posting cost counts inside the limit                        |
-| Robinhood                      | 16,777,216               | Estimate about 16.67M. Probably needs 25M to 30M like Arbitrum |
-| Monad                          | 25,000,000               | Charged on the limit, not on use: at least 2.5 MON per deploy  |
-| Sepolia (not used)             | 100,000,000              | About 76.7M after Glamsterdam                                  |
+| Chain                          | Send gas limit (catalog) | Notes                                                                                                                                                                            |
+| ------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base, Base Sepolia, Arc        | 16,777,216               | Our factory's deploy measured 16,090,111 on Base Sepolia                                                                                                                         |
+| Arbitrum One, Arbitrum Sepolia | 25,000,000               | L1 posting cost counts inside the limit                                                                                                                                          |
+| Robinhood                      | 16,777,216               | `eth_estimateGas` through our factory said 16,774,583 on 2026-12-06, L1 posting included. The Relayer sends with 30M, and pays only for gas used                                 |
+| Monad                          | 25,000,000               | Charged on the limit, not on use: 2.55 MON per deploy at 102 gwei. `eth_estimateGas` through our factory said 16,559,012 on 2026-12-06. The Relayer sends with the catalog's 25M |
+| Sepolia (not used)             | 100,000,000              | About 76.7M after Glamsterdam                                                                                                                                                    |
 
 - CREATE2 addresses depend on the factory, the salt and the template, not on the chain. Funds sent to a predicted address before deployment are controlled by the account once it exists.
 

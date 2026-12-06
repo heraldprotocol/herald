@@ -1,4 +1,4 @@
-import { enabledChains } from "@hrld/core/environments";
+import { enabledChains, findChain } from "@hrld/core/environments";
 import type { Chain, Environment } from "@hrld/core/environments";
 import { createPublicClient, http, isHex } from "viem";
 import type { Hex, PublicClient } from "viem";
@@ -9,6 +9,13 @@ export type EnabledChain = Chain & { environment: Environment };
 
 export function findEnabledChain(env: Env, chainId: number): EnabledChain | undefined {
   return enabledChains(env.MAINNET_ENABLED).find((chain) => chain.chainId === chainId);
+}
+
+export function unavailableReason(env: Env, chainId: number): string {
+  const known = findChain({ chainId });
+  return known && !findEnabledChain(env, chainId)
+    ? `${known.environment} is paused`
+    : "no RPC is configured for it";
 }
 
 function rpcUrls(env: Env): Map<string, string | undefined> {

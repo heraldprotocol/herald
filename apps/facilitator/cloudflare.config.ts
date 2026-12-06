@@ -12,7 +12,7 @@ export default defineConfig({
       traces: { enabled: true },
     },
     env: {
-      MAINNET_ENABLED: bindings.text("false"),
+      MAINNET_ENABLED: bindings.secret(),
       DB: bindings.d1({ name: "herald" }),
       FACILITATOR_KEY: bindings.secret(),
       RPC_BASE: bindings.secret(),

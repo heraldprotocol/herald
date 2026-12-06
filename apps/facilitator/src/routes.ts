@@ -9,6 +9,7 @@ import { database, unavailable } from "./database.ts";
 import { checkPayment, payerOf, recordPayment } from "./payments.ts";
 import type { PaymentCheckError } from "./payments.ts";
 import { createFacilitator } from "./x402.ts";
+import type { Settlement } from "./x402.ts";
 
 const network = z.custom<Network>(
   (value) => typeof value === "string" && /^[^:]+:[^:]+$/.test(value),
@@ -130,8 +131,24 @@ export const paymentRoutes = new Hono<{ Bindings: Env; Variables: { providerId: 
         200,
       );
     }
-    const facilitator = createFacilitator(c.env, checked.value.chain);
+    const settlement: Settlement = { dropped: undefined };
+    const facilitator = createFacilitator(c.env, checked.value.chain, settlement);
     const settled = await facilitator.settle(paymentPayload, paymentRequirements);
+    if (!settled.success && settlement.dropped) {
+      const { chain, agentId } = checked.value;
+      console.error(
+        `Settlement ${settlement.dropped} on ${chain.name} to Agent ${agentId} never landed: the chain dropped it. The Facilitator answered failed and recorded no Payment.`,
+      );
+      return c.json(
+        {
+          ...settled,
+          errorReason: "transaction_dropped",
+          errorMessage: `${chain.name} dropped the settlement transaction without including it, so the Buyer paid nothing. Retry the Payment.`,
+          transaction: settlement.dropped,
+        },
+        200,
+      );
+    }
     if (settled.success) {
       const recorded = await recordPayment(database(c.env.DB), {
         payment: checked.value,

@@ -29,14 +29,14 @@ The Withdraw screen shows routes that don't exist in the current Environment as 
 
 Each Worker reads these from env vars and secrets:
 
-| Variable                              | Meaning                                                                                                                     |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `MAINNET_ENABLED`                     | Turns mainnet off without a redeploy. Off by default in dev                                                                 |
-| `RPC_<CHAIN>`                         | RPC URL per chain, for example `RPC_BASE`, `RPC_ARC`, `RPC_ROBINHOOD`, plus `RPC_ETHEREUM` and `RPC_SEPOLIA` for ENS checks |
-| `FACTORY_ADDRESS`, `OPERATOR_ADDRESS` | The platform's contracts, the same on every chain                                                                           |
-| `ENS_PARENT`                          | `xhrld.eth`                                                                                                                 |
-| `ENS_GATEWAY_SIGNER_KEY`              | The Relayer's key for signing ENS gateway answers. Holds no funds. Server-side only                                         |
-| `UNISWAP_API_KEY`                     | Trading API key. Server-side only, never in the repo                                                                        |
-| Gas keys                              | One secret per role (Facilitator per chain, Relayer)                                                                        |
+| Variable                              | Meaning                                                                                                                                         |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MAINNET_ENABLED`                     | Turns mainnet off without a redeploy. A Worker secret, off unless set to `true` ([ADR-0022](../adr/0022-mainnet-enabled-is-a-worker-secret.md)) |
+| `RPC_<CHAIN>`                         | RPC URL per chain, for example `RPC_BASE`, `RPC_ARC`, `RPC_ROBINHOOD`, plus `RPC_ETHEREUM` and `RPC_SEPOLIA` for ENS checks                     |
+| `FACTORY_ADDRESS`, `OPERATOR_ADDRESS` | The platform's contracts, the same on every chain                                                                                               |
+| `ENS_PARENT`                          | `xhrld.eth`                                                                                                                                     |
+| `ENS_GATEWAY_SIGNER_KEY`              | The Relayer's key for signing ENS gateway answers. Holds no funds. Server-side only                                                             |
+| `UNISWAP_API_KEY`                     | Trading API key. Server-side only, never in the repo                                                                                            |
+| Gas keys                              | One secret per role (Facilitator per chain, Relayer)                                                                                            |
 
 In the SDK, the only Environment setting is the required `env` argument of `accepts()`. See [04-sdk.md](./04-sdk.md).

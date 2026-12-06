@@ -19,6 +19,8 @@ export default defineConfig(async () => ({
           RPC_BASE: "https://base.rpc.test/",
           RPC_ARBITRUM: "https://arbitrum.rpc.test/",
           RPC_ARC: "https://arc.rpc.test/",
+          RPC_ROBINHOOD: "https://robinhood.rpc.test/",
+          RPC_MONAD: "https://monad.rpc.test/",
           RPC_BASE_SEPOLIA: "https://base-sepolia.rpc.test/",
           RPC_ARBITRUM_SEPOLIA: "https://arbitrum-sepolia.rpc.test/",
           RPC_ARC_TESTNET: "https://arc-testnet.rpc.test/",

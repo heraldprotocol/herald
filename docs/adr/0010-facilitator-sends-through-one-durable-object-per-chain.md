@@ -11,5 +11,5 @@ The Facilitator runs the stock `x402Facilitator` with `exact` and `upto` in the 
 ## Consequences
 
 - Throughput per chain is bounded by one broadcast at a time, about one RPC round trip per Payment.
-- A transaction the chain drops silently without an error leaves a nonce gap until `GasKey` wakes up again. Robinhood's dropped transactions are handled in [#17](https://github.com/heraldprotocol/herald/issues/17).
+- A transaction the chain drops silently without an error would leave a nonce gap. The Worker detects the drop while it waits for the receipt and tells `GasKey` to forget its nonce ([ADR-0021](./0021-facilitator-fails-a-dropped-settlement.md)).
 - Arc's 20 gwei minimum base fee lives in the chain registry in `@hrld/core/environments`. `GasKey` never prices a transaction's `maxFeePerGas` below that floor plus the priority fee.

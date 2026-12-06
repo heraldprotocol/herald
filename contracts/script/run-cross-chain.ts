@@ -213,6 +213,10 @@ async function setUp(agentId: string, chainId: number): Promise<void> {
   log(`chain ${chainId}`, state);
 }
 
+function comparableKinds(kinds: Array<string>): string {
+  return JSON.stringify([...kinds.slice(0, -1).toSorted(), kinds.at(-1)]);
+}
+
 async function withdraw(
   agentId: string,
   request: { chainId: number; token: Address; recipient: Address; amount?: string },
@@ -225,7 +229,7 @@ async function withdraw(
   log("built", built.body);
   const { withdrawal } = withdrawalBody.parse(built.body);
   const kinds = withdrawal.transfers.map((transfer) => `${transfer.kind}@${transfer.chainId}`);
-  if (JSON.stringify(kinds) !== JSON.stringify(expectedKinds)) {
+  if (comparableKinds(kinds) !== comparableKinds(expectedKinds)) {
     throw new Error(`Unexpected Transfers ${kinds.join(", ")}. Not approving.`);
   }
   const signature = await signer.signTypedData(
@@ -272,6 +276,8 @@ if (phase === "setup") {
   await setUp(id, 42_161);
 } else if (phase === "setup-arc") {
   await setUp(id, 5042);
+} else if (phase === "setup-robinhood") {
+  await setUp(id, 4663);
 } else if (phase === "base-to-arbitrum") {
   await withdraw(
     id,
@@ -295,6 +301,16 @@ if (phase === "setup") {
   await withdraw(id, { chainId: 5042, token: usdcArc, recipient: getAddress(recipient) }, [
     "BRIDGE@8453",
     "TRANSFER@5042",
+  ]);
+} else if (phase === "scenario-4") {
+  const recipient = process.env.RECIPIENT;
+  if (!recipient || !isAddress(recipient)) {
+    throw new Error("Set RECIPIENT.");
+  }
+  await withdraw(id, { chainId: 8453, token: eth, recipient: getAddress(recipient) }, [
+    "BRIDGE@42161",
+    "BRIDGE@4663",
+    "SWAP@8453",
   ]);
 } else {
   log("balances", (await call(`/agents/${id}/balances`)).body);
