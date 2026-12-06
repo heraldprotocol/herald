@@ -64,9 +64,10 @@ const arbitrumSepolia = 421_614;
 const usdc = {
   base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   arbitrum: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
-  usdgRobinhood: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
   baseSepolia: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
 };
+
+const usdgRobinhood = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 
 const eth = "0x0000000000000000000000000000000000000000";
 
@@ -432,6 +433,58 @@ describe("turning mainnet off", () => {
   });
 });
 
+describe("pausing mainnet while a Transfer is in flight", () => {
+  test("keeps waiting for the sent Transfer, then sees it delivered once mainnet is back", async () => {
+    const { chains, across, wallet, cookie, agent } = await agentHolding({
+      [base]: 1_000_000n,
+      [arbitrum]: 1_000_000n,
+    });
+    const source = chains[arbitrum];
+    if (!source) {
+      throw new Error("No fake Arbitrum");
+    }
+    source.holdReceipts = true;
+    const { withdrawal } = await build(cookie, agent.id, {
+      chainId: base,
+      token: usdc.base,
+      recipient: newWallet().address,
+    });
+    await approve(wallet, cookie, agent.id, withdrawal);
+    await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => bridges(seen)[0]?.status === "submitted",
+    );
+
+    Object.assign(env, { MAINNET_ENABLED: "false" });
+    await runDurableObjectAlarm(env.WITHDRAWAL_RUN.getByName(withdrawal.id));
+    const paused = await current(cookie, agent.id, withdrawal.id);
+    Object.assign(env, { MAINNET_ENABLED: "true" });
+    source.holdReceipts = false;
+    const bridging = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => bridges(seen)[0]?.status === "bridging",
+    );
+
+    expect(bridges(paused)[0]).toMatchObject({ status: "submitted", attempts: 1 });
+    expect(bridges(bridging)[0]).toMatchObject({ attempts: 1 });
+    expect(source.runs).toHaveLength(1);
+    for (const deposit of across.deposits()) {
+      across.fill(deposit);
+    }
+    const completed = await runUntil(
+      cookie,
+      agent.id,
+      withdrawal.id,
+      (seen) => seen.status === "completed",
+    );
+    expect(completed).toMatchObject({ transfersDelivered: 2 });
+  });
+});
+
 describe("approving a cross-chain Withdrawal", () => {
   test("refuses an Approval in the last 3 minutes, when the bridges could no longer arrive", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -576,7 +629,7 @@ describe("running a cross-chain Withdrawal", () => {
       expect.objectContaining({
         chainId: String(robinhood),
         kind: 0,
-        token: usdc.usdgRobinhood,
+        token: usdgRobinhood,
         maxAmount: "1200000",
       }),
       expect.objectContaining({ chainId: String(base), kind: 2, maxAmount: "3686500" }),
@@ -585,7 +638,7 @@ describe("running a cross-chain Withdrawal", () => {
       expect.objectContaining({
         tokenInChainId: robinhood,
         tokenOutChainId: base,
-        tokenIn: usdc.usdgRobinhood,
+        tokenIn: usdgRobinhood,
         tokenOut: usdc.base,
         swapper: agent.receivingAddress,
         recipient: agent.receivingAddress,

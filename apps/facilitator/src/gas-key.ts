@@ -25,7 +25,9 @@ export class GasKey extends DurableObject<Env> {
     const wallet = createWalletClient({ transport });
     const estimate = () =>
       client.estimateGas({ account: account.address, to: request.to, data: request.data });
-    const gas = chain.chargesGasLimit || request.gas === undefined ? await estimate() : request.gas;
+    const gas = chain.chargesGasLimit
+      ? ((await estimate()) * 11n) / 10n
+      : (request.gas ?? (await estimate()));
     const fees = await feesPerGas(client, chain);
     return this.#serially(async () => {
       for (let attempt = 0; ; attempt++) {

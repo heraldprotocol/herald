@@ -26,7 +26,7 @@ const droppedAfterMs = 15_000;
 
 export type Settlement = { dropped: Hex | undefined };
 
-export class TransactionDroppedError extends Error {
+class TransactionDroppedError extends Error {
   constructor(hash: Hex) {
     super(`The chain dropped transaction ${hash} without including it.`);
   }

@@ -213,7 +213,7 @@ async function setUp(agentId: string, chainId: number): Promise<void> {
   log(`chain ${chainId}`, state);
 }
 
-function inAnyBridgeOrder(kinds: Array<string>): string {
+function comparableKinds(kinds: Array<string>): string {
   return JSON.stringify([...kinds.slice(0, -1).toSorted(), kinds.at(-1)]);
 }
 
@@ -229,7 +229,7 @@ async function withdraw(
   log("built", built.body);
   const { withdrawal } = withdrawalBody.parse(built.body);
   const kinds = withdrawal.transfers.map((transfer) => `${transfer.kind}@${transfer.chainId}`);
-  if (inAnyBridgeOrder(kinds) !== inAnyBridgeOrder(expectedKinds)) {
+  if (comparableKinds(kinds) !== comparableKinds(expectedKinds)) {
     throw new Error(`Unexpected Transfers ${kinds.join(", ")}. Not approving.`);
   }
   const signature = await signer.signTypedData(

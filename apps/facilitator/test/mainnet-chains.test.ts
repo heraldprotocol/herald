@@ -1,4 +1,4 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { parseGwei } from "viem";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import worker from "../src/index.ts";
@@ -7,7 +7,6 @@ import type { FakeChain } from "./fake-chain.ts";
 import {
   bearer,
   facilitatorAddress,
-  newAddress,
   facilitatorUrl,
   newBuyer,
   newProvider,
@@ -136,18 +135,15 @@ describe("a settlement the chain silently drops", () => {
 
 describe("the gas limit of a settlement", () => {
   test.each([
-    ["Monad, which charges for the whole limit, gets only the estimate", 143, 90_000n],
-    ["Base keeps the limit x402 asked for", 8453, 300_000n],
+    ["Monad, which charges for the whole limit, gets the estimate plus 10%", 143, 99_000n],
+    ["Base gets the estimate", 8453, 90_000n],
   ])("%s", async (_name, chainId, expectedGas) => {
     const fake = installFakeChains().get(chainId)!;
+    const { apiKey, agents } = await newProvider();
 
-    await exports.GasKey.getByName(fake.chain.network).send({
-      chainId,
-      to: newAddress(),
-      data: "0x",
-      gas: 300_000n,
-    });
+    const body = await settleOnMainnet(fake, apiKey, agents[0]);
 
+    expect(body.success).toBe(true);
     expect(fake.sent.map(({ gas }) => gas)).toEqual([expectedGas]);
   });
 });

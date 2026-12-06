@@ -45,6 +45,8 @@ const bridgePollMs = 5000;
 
 const lateBridgePollMs = 60_000;
 
+const unreadableChainPollMs = 60_000;
+
 const lateBridgeFollowSeconds = 8 * 60 * 60;
 
 const notStartedBridge = "The final Transfer ran before this bridge started.";
@@ -221,6 +223,9 @@ async function advanceTransfer(
   }
   const chain = findEnabledChain(env, transfer.chainId);
   const client = chain && chainClient(env, chain);
+  if (transfer.status === "submitted" && !client && isHex(hash)) {
+    return Result.ok({ next: nowMs + unreadableChainPollMs, ended: false, delivered: false });
+  }
   if (transfer.status === "submitted" && client && isHex(hash)) {
     const receipt = await Result.tryPromise(() => client.getTransactionReceipt({ hash }));
     if (receipt.isOk() && receipt.value.status === "success") {

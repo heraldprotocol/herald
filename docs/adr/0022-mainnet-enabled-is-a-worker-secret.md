@@ -9,5 +9,5 @@ The Facilitator and the Relayer declare `MAINNET_ENABLED` with `bindings.secret(
 
 ## Consequences
 
-- Turning mainnet off stops new mainnet Payments at once. Withdrawals on mainnet can't be built or set up, and an approved one sends nothing: each run attempt fails with "mainnet is paused" and retries until its deadline. If mainnet is back on before then, it runs.
+- Turning mainnet off stops new mainnet Payments at once. Withdrawals on mainnet can't be built or set up, and an approved one sends nothing more: each run attempt fails with "mainnet is paused" and retries until its deadline, and a Transfer already sent keeps waiting until the Relayer can read its chain again. If mainnet is back on before the deadline, the rest runs.
 - After the first deploy with this change, set the secret on both Workers. Until then mainnet is off.
