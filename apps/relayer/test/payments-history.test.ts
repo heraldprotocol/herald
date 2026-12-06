@@ -7,7 +7,7 @@ import { createAgent, newLabel, relayerUrl, signedInCookie } from "./fixtures.ts
 type AgentBody = { agent: { id: string } };
 
 type Page = {
-  payments: Array<{ agentId: string; transactionHash: string; settledAt: string }>;
+  payments: Array<{ agentId: string; amount: string; transactionHash: string; settledAt: string }>;
   nextCursor: string | null;
 };
 
@@ -65,7 +65,50 @@ async function allPages(cookie: string, query: Record<string, string> = {}): Pro
   return pages;
 }
 
+const dayMs = 86_400_000;
+
+function utcDay(daysAgo: number) {
+  const today = new Date();
+  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const at = start - daysAgo * dayMs;
+  return { start: at, label: new Date(at).toISOString().slice(0, 10) };
+}
+
+const november = { from: "2026-11-01", to: "2026-11-30" };
+
 describe("a Provider's Payments across Agents", () => {
+  test("pages through a 30-day range, listing every Payment in it once and none outside it", async () => {
+    const cookie = await signedInCookie();
+    const first = await newAgent(cookie);
+    const second = await newAgent(cookie);
+    const from = Date.parse("2026-10-01T00:00:00Z");
+    const to = Date.parse("2026-10-31T00:00:00Z");
+    const inside = Array.from({ length: 56 }, (_, index) => ({
+      agentId: index % 2 === 0 ? first : second,
+      transactionHash: hash(10_000 + index),
+      settledAt: new Date(from + index * 12 * 3_600_000),
+    }));
+    await settle([
+      ...inside,
+      { agentId: first, transactionHash: hash(10_100), settledAt: new Date(from - 1) },
+      { agentId: second, transactionHash: hash(10_101), settledAt: new Date(to) },
+      { agentId: first, transactionHash: hash(10_102), settledAt: new Date(to + 60_000) },
+    ]);
+    await settle([{ agentId: second, transactionHash: hash(10_103), settledAt: new Date(to - 1) }]);
+
+    const pages = await allPages(cookie, {
+      from: "2026-10-01",
+      to: "2026-10-31T00:00:00.000Z",
+    });
+
+    expect(pages.map((page) => page.payments.length)).toEqual([25, 25, 7]);
+    expect(pages.at(-1)?.nextCursor).toBeNull();
+    expect(pages.flatMap((page) => page.payments.map((each) => each.transactionHash))).toEqual([
+      hash(10_103),
+      ...Array.from({ length: 56 }, (_, index) => hash(10_055 - index)),
+    ]);
+  });
+
   test("pages 60 Payments of two Agents newest first, 25 a page, with no duplicates", async () => {
     const cookie = await signedInCookie();
     const first = await newAgent(cookie);
@@ -79,7 +122,7 @@ describe("a Provider's Payments across Agents", () => {
       })),
     );
 
-    const pages = await allPages(cookie);
+    const pages = await allPages(cookie, november);
 
     expect(pages.map((page) => page.payments.length)).toEqual([25, 25, 10]);
     expect(pages.at(-1)?.nextCursor).toBeNull();
@@ -109,7 +152,7 @@ describe("a Provider's Payments across Agents", () => {
       })),
     );
 
-    const pages = await allPages(cookie);
+    const pages = await allPages(cookie, november);
 
     expect(pages.map((page) => page.payments.length)).toEqual([25, 5]);
     const listed = pages.flatMap((page) => page.payments.map((each) => each.transactionHash));
@@ -129,7 +172,7 @@ describe("a Provider's Payments across Agents", () => {
       })),
     );
 
-    const pages = await allPages(cookie, { agent: first });
+    const pages = await allPages(cookie, { ...november, agent: first });
 
     expect(pages.map((page) => page.payments.length)).toEqual([25, 5]);
     const listed = pages.flatMap((page) => page.payments);
@@ -202,6 +245,62 @@ describe("a Provider's Payments across Agents", () => {
     expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
   });
 
+  test("refuses a range over 30 days, and one that ends before it starts", async () => {
+    const cookie = await signedInCookie();
+
+    const long = await listPayments(cookie, { from: "2026-10-01", to: "2026-10-31T00:00:01Z" });
+    const backwards = await listPayments(cookie, { from: "2026-10-10", to: "2026-10-09" });
+    const thirty = await listPayments(cookie, { from: "2026-10-01", to: "2026-10-31T00:00:00Z" });
+
+    expect(long.status).toBe(400);
+    expect(await long.json()).toMatchObject({ error: { code: "invalid_request" } });
+    expect(backwards.status).toBe(400);
+    expect(await backwards.json()).toMatchObject({ error: { code: "invalid_request" } });
+    expect(thirty.status).toBe(200);
+  });
+
+  test("refuses a cursor reused with another range", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    const start = Date.parse("2026-11-04T00:00:00Z");
+    await settle(
+      Array.from({ length: 30 }, (_, index) => ({
+        agentId: agent,
+        transactionHash: hash(11_000 + index),
+        settledAt: new Date(start + index * 60_000),
+      })),
+    );
+    const first: Page = await (await listPayments(cookie, november)).json();
+    const cursor = first.nextCursor ?? "";
+
+    const same = await listPayments(cookie, { ...november, cursor });
+    const other = await listPayments(cookie, { from: "2026-11-02", to: "2026-11-30", cursor });
+    const unbounded = await listPayments(cookie, { cursor });
+
+    expect(cursor).not.toBe("");
+    expect(same.status).toBe(200);
+    expect(other.status).toBe(400);
+    expect(await other.json()).toMatchObject({ error: { code: "invalid_request" } });
+    expect(unbounded.status).toBe(400);
+  });
+
+  test("with no range, lists the last 30 UTC days up to today", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    await settle([
+      { agentId: agent, transactionHash: hash(12_000), settledAt: new Date(utcDay(29).start) },
+      { agentId: agent, transactionHash: hash(12_001), settledAt: new Date(utcDay(29).start - 1) },
+      { agentId: agent, transactionHash: hash(12_002), settledAt: new Date(Date.now() - 1000) },
+    ]);
+
+    const pages = await allPages(cookie);
+
+    expect(pages.flatMap((page) => page.payments.map((each) => each.transactionHash))).toEqual([
+      hash(12_002),
+      hash(12_000),
+    ]);
+  });
+
   test("needs a session", async () => {
     const response = await listPayments("");
 
@@ -227,19 +326,14 @@ async function paymentTotals(cookie: string, query: Record<string, string>): Pro
   );
 }
 
-const dayMs = 86_400_000;
-
-function utcDay(daysAgo: number) {
-  const today = new Date();
-  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
-  const at = start - daysAgo * dayMs;
-  return { start: at, label: new Date(at).toISOString().slice(0, 10) };
+function lastWeek() {
+  return { from: utcDay(6).label, to: utcDay(-1).label };
 }
 
 const arbitrumSepoliaToken = "0x1111111111111111111111111111111111111111";
 
 describe("a Provider's Payments received per day", () => {
-  test("sums 30 days of Payments per UTC day and token, with every day present", async () => {
+  test("with no range, sums the last 30 UTC days per day and token, with every day present", async () => {
     const cookie = await signedInCookie();
     const first = await newAgent(cookie);
     const second = await newAgent(cookie);
@@ -301,7 +395,7 @@ describe("a Provider's Payments received per day", () => {
       },
     ]);
 
-    const response = await paymentTotals(cookie, { days: "30" });
+    const response = await paymentTotals(cookie, {});
 
     expect(response.status).toBe(200);
     const body: Totals = await response.json();
@@ -358,7 +452,7 @@ describe("a Provider's Payments received per day", () => {
       { agentId: second, amount: "200", transactionHash: hash(6001), settledAt: new Date() },
     ]);
 
-    const response = await paymentTotals(cookie, { days: "7", agent: second });
+    const response = await paymentTotals(cookie, { ...lastWeek(), agent: second });
 
     const body: Totals = await response.json();
     expect(body.days).toHaveLength(7);
@@ -386,7 +480,7 @@ describe("a Provider's Payments received per day", () => {
       },
     ]);
 
-    const response = await paymentTotals(cookie, { days: "7", environment: "mainnet" });
+    const response = await paymentTotals(cookie, { ...lastWeek(), environment: "mainnet" });
 
     const body: Totals = await response.json();
     expect(body.days.at(-1)?.totals).toEqual([
@@ -405,21 +499,61 @@ describe("a Provider's Payments received per day", () => {
   test("refuses another Provider's Agent", async () => {
     const theirs = await newAgent(await signedInCookie());
 
-    const response = await paymentTotals(await signedInCookie(), { days: "30", agent: theirs });
+    const response = await paymentTotals(await signedInCookie(), { agent: theirs });
 
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ error: { code: "agent_not_found" } });
   });
 
-  test("takes a period of 7, 30 or 90 days only", async () => {
+  test("refuses a range over 30 days", async () => {
+    const response = await paymentTotals(await signedInCookie(), {
+      from: "2026-10-01",
+      to: "2026-11-01",
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
+  });
+
+  test("sums a range to the same amounts and counts as the Payments it lists", async () => {
     const cookie = await signedInCookie();
+    const first = await newAgent(cookie);
+    const second = await newAgent(cookie);
+    const from = Date.parse("2026-09-10T00:00:00Z");
+    const range = { from: "2026-09-10", to: "2026-10-01" };
+    await settle([
+      ...Array.from({ length: 40 }, (_, index) => ({
+        agentId: index % 2 === 0 ? first : second,
+        amount: (1000 + index * 37).toString(),
+        transactionHash: hash(13_000 + index),
+        settledAt: new Date(from + index * 11 * 3_600_000),
+      })),
+      {
+        agentId: first,
+        amount: "999",
+        transactionHash: hash(13_100),
+        settledAt: new Date(from - 1),
+      },
+      {
+        agentId: second,
+        amount: "999",
+        transactionHash: hash(13_101),
+        settledAt: new Date(Date.parse("2026-10-01T00:00:00Z")),
+      },
+    ]);
 
-    const ninety: Totals = await (await paymentTotals(cookie, { days: "90" })).json();
-    const fourteen = await paymentTotals(cookie, { days: "14" });
+    const listed = (await allPages(cookie, range)).flatMap((page) => page.payments);
+    const body: Totals = await (await paymentTotals(cookie, range)).json();
 
-    expect(ninety.days).toHaveLength(90);
-    expect(ninety.days.at(-1)).toEqual({ day: utcDay(0).label, totals: [] });
-    expect(fourteen.status).toBe(400);
-    expect(await fourteen.json()).toMatchObject({ error: { code: "invalid_request" } });
+    const summed = body.days.flatMap((day) => day.totals);
+    expect(body.days).toHaveLength(21);
+    expect(body.days[0]?.day).toBe("2026-09-10");
+    expect(body.days.at(-1)?.day).toBe("2026-09-30");
+    expect(summed.reduce((sum, total) => sum + total.count, 0)).toBe(40);
+    expect(listed).toHaveLength(40);
+    expect(summed.reduce((sum, total) => sum + BigInt(total.amount), 0n)).toBe(
+      listed.reduce((sum, payment) => sum + BigInt(payment.amount), 0n),
+    );
+    expect(summed.reduce((sum, total) => sum + BigInt(total.amount), 0n)).toBe(68_860n);
   });
 });
