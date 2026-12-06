@@ -11,7 +11,7 @@ import type {
   ChainSetup,
   NameCheck,
   Payment,
-  PaymentPeriod,
+  PaymentRange,
   PaymentScope,
   PaymentTotals,
   PaymentsPage,
@@ -120,17 +120,27 @@ const pageSize = 25;
 
 const dayMs = 86_400_000;
 
-function scopedPayments(scope: PaymentScope): PaymentsPage["payments"] {
+function scopedPayments(scope: PaymentScope, range: PaymentRange): PaymentsPage["payments"] {
+  const from = Date.parse(range.from);
+  const to = Date.parse(range.to);
   return agents
     .filter((agent) => scope.agentId === undefined || agent.id === scope.agentId)
     .flatMap((agent) =>
       makePayments(agent.id).map((payment) => ({ ...payment, agentId: agent.id })),
     )
+    .filter((payment) => {
+      const at = Date.parse(payment.settledAt);
+      return at >= from && at < to;
+    })
     .toSorted((a, b) => b.settledAt.localeCompare(a.settledAt));
 }
 
-function pageOf(scope: PaymentScope, cursor: string | undefined): PaymentsPage {
-  const list = scopedPayments(scope);
+function pageOf(
+  scope: PaymentScope,
+  range: PaymentRange,
+  cursor: string | undefined,
+): PaymentsPage {
+  const list = scopedPayments(scope, range);
   const start = cursor === undefined ? 0 : Number(cursor);
   const end = start + pageSize;
   return {
@@ -139,15 +149,14 @@ function pageOf(scope: PaymentScope, cursor: string | undefined): PaymentsPage {
   };
 }
 
-function totalsOf(scope: PaymentScope, days: PaymentPeriod): PaymentTotals {
-  const now = new Date();
-  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + dayMs;
-  const start = end - days * dayMs;
+function totalsOf(scope: PaymentScope, range: PaymentRange): PaymentTotals {
+  const start = Date.parse(range.from);
+  const days = Math.ceil((Date.parse(range.to) - start) / dayMs);
   const buckets = Array.from({ length: days }, (_, index) => ({
     day: new Date(start + index * dayMs).toISOString().slice(0, 10),
     totals: new Map<string, PaymentTotals[number]["totals"][number]>(),
   }));
-  for (const payment of scopedPayments(scope)) {
+  for (const payment of scopedPayments(scope, range)) {
     const bucket = buckets[Math.floor((Date.parse(payment.settledAt) - start) / dayMs)];
     if (bucket === undefined) {
       continue;
@@ -474,10 +483,10 @@ export const fixtures = {
   },
   balances: (agentId: string) => ok(balancesFor(agentId)),
   payments: (agentId: string) => ok(makePayments(agentId)),
-  paymentsPage: (scope: PaymentScope, cursor: string | undefined) =>
-    ownsScope(scope) ? ok(pageOf(scope, cursor)) : noSuchAgent(),
-  paymentTotals: (scope: PaymentScope, days: PaymentPeriod) =>
-    ownsScope(scope) ? ok(totalsOf(scope, days)) : noSuchAgent(),
+  paymentsPage: (scope: PaymentScope, range: PaymentRange, cursor: string | undefined) =>
+    ownsScope(scope) ? ok(pageOf(scope, range, cursor)) : noSuchAgent(),
+  paymentTotals: (scope: PaymentScope, range: PaymentRange) =>
+    ownsScope(scope) ? ok(totalsOf(scope, range)) : noSuchAgent(),
   chainSetups: (agentId: string): Promise<Result<Array<ChainSetup>, RelayerError>> =>
     ok(
       activeChains().map((chain) => ({

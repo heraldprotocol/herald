@@ -28,7 +28,7 @@ import {
 } from "@/lib/relayer";
 import type {
   ChainStatus,
-  PaymentPeriod,
+  PaymentRange,
   PaymentScope,
   RelayerError,
   WithdrawalPlan,
@@ -47,10 +47,12 @@ export const api = {
     fixtureMode ? fixtures.balances(agentId) : fetchBalances(agentId),
   payments: (agentId: string) =>
     fixtureMode ? fixtures.payments(agentId) : fetchPayments(agentId),
-  paymentsPage: (scope: PaymentScope, cursor: string | undefined) =>
-    fixtureMode ? fixtures.paymentsPage(scope, cursor) : fetchPaymentsPage(scope, cursor),
-  paymentTotals: (scope: PaymentScope, days: PaymentPeriod) =>
-    fixtureMode ? fixtures.paymentTotals(scope, days) : fetchPaymentTotals(scope, days),
+  paymentsPage: (scope: PaymentScope, range: PaymentRange, cursor: string | undefined) =>
+    fixtureMode
+      ? fixtures.paymentsPage(scope, range, cursor)
+      : fetchPaymentsPage(scope, range, cursor),
+  paymentTotals: (scope: PaymentScope, range: PaymentRange) =>
+    fixtureMode ? fixtures.paymentTotals(scope, range) : fetchPaymentTotals(scope, range),
   chainSetups: (agentId: string) =>
     fixtureMode ? fixtures.chainSetups(agentId) : fetchChainSetups(agentId),
   withdrawals: (agentId: string) =>
