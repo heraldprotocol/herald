@@ -1,5 +1,12 @@
 import { findChain } from "@hrld/core/environments";
-import { encodeAbiParameters } from "viem";
+import {
+  concat,
+  encodeAbiParameters,
+  encodeFunctionData,
+  getAddress,
+  parseAbi,
+  zeroAddress,
+} from "viem";
 import type { Address } from "viem";
 import { vi } from "vite-plus/test";
 import { z } from "zod";
@@ -17,9 +24,21 @@ const quoteBody = z.object({
 });
 
 const swapBody = z.object({
-  quote: z.object({ output: z.object({ amount: z.string() }) }),
+  quote: z.object({
+    chainId: z.number(),
+    destinationChainId: z.number().optional(),
+    swapper: z.string(),
+    input: z.object({ token: z.string(), amount: z.string() }),
+    output: z.object({ token: z.string(), amount: z.string(), recipient: z.string() }),
+  }),
   swapSource: z.string().optional(),
 });
+
+const depositV3Abi = parseAbi([
+  "function depositV3(address depositor, address recipient, address inputToken, address outputToken, uint256 inputAmount, uint256 outputAmount, uint256 destinationChainId, address exclusiveRelayer, uint32 quoteTimestamp, uint32 fillDeadline, uint32 exclusivityParameter, bytes message)",
+]);
+
+const integratorTag = "0x1dc0de0041940ec621";
 
 export type QuoteCall = z.infer<typeof quoteBody> & { decisionOrigin: string; apiKey: string };
 
@@ -32,7 +51,8 @@ export class FakeTradingApi {
   outputPerWholeInput = 631_502_650_143_765n;
   slippageBips = 50n;
   swapValue = 0n;
-  router: Address | undefined = findChain({ chainId: 84_532 })?.chain.universalRouter;
+  bridgeFeeBips = 50n;
+  router: Address | undefined = undefined;
 
   async handle(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
@@ -63,6 +83,9 @@ export class FakeTradingApi {
       apiKey: request.headers.get("x-api-key") ?? "",
     });
     const amountIn = BigInt(body.amount);
+    if (body.tokenInChainId !== body.tokenOutChainId) {
+      return this.#bridgeQuote(body, amountIn);
+    }
     const output = (amountIn * this.outputPerWholeInput) / 1_000_000n;
     const minimum = (output * (10_000n - this.slippageBips)) / 10_000n;
     const quote = {
@@ -79,16 +102,71 @@ export class FakeTradingApi {
     return Response.json({ requestId: "fake", routing: "CLASSIC", quote });
   }
 
+  #bridgeQuote(body: z.infer<typeof quoteBody>, amountIn: bigint): Response {
+    const output = amountIn - (amountIn * this.bridgeFeeBips) / 10_000n;
+    const quoteTimestamp = Math.floor(Date.now() / 1000);
+    const quote = {
+      chainId: body.tokenInChainId,
+      destinationChainId: body.tokenOutChainId,
+      swapper: body.swapper,
+      provider: "ACROSS",
+      approvalSpender: findChain({ chainId: body.tokenInChainId })?.chain.spokePool,
+      quoteTimestamp,
+      fillDeadline: quoteTimestamp + 7200,
+      estimatedFillTimeMs: 2000,
+      input: { token: body.tokenIn, amount: body.amount },
+      output: {
+        token: body.tokenOut,
+        amount: output.toString(),
+        minimumAmount: output.toString(),
+        recipient: body.recipient ?? body.swapper,
+      },
+    };
+    return Response.json({ requestId: "fake", routing: "BRIDGE", quote });
+  }
+
   async #swap(request: Request): Promise<Response> {
     const body = swapBody.parse(await request.json());
     this.swaps.push(body);
+    const { quote } = body;
+    if (quote.destinationChainId !== undefined) {
+      return Response.json({
+        requestId: "fake",
+        swap: {
+          to: this.router ?? findChain({ chainId: quote.chainId })?.chain.spokePool,
+          data: concat([
+            encodeFunctionData({
+              abi: depositV3Abi,
+              functionName: "depositV3",
+              args: [
+                getAddress(quote.swapper),
+                getAddress(quote.output.recipient),
+                getAddress(quote.input.token),
+                getAddress(quote.output.token),
+                BigInt(quote.input.amount),
+                BigInt(quote.output.amount),
+                BigInt(quote.destinationChainId),
+                zeroAddress,
+                Math.floor(Date.now() / 1000),
+                Math.floor(Date.now() / 1000) + 7200,
+                3,
+                "0x",
+              ],
+            }),
+            integratorTag,
+          ]),
+          value: `0x${this.swapValue.toString(16)}`,
+          chainId: quote.chainId,
+        },
+      });
+    }
     return Response.json({
       requestId: "fake",
       swap: {
-        to: this.router,
-        data: encodeAbiParameters([{ type: "uint256" }], [BigInt(body.quote.output.amount)]),
+        to: this.router ?? findChain({ chainId: quote.chainId })?.chain.universalRouter,
+        data: encodeAbiParameters([{ type: "uint256" }], [BigInt(quote.output.amount)]),
         value: `0x${this.swapValue.toString(16)}`,
-        chainId: 84_532,
+        chainId: quote.chainId,
       },
     });
   }

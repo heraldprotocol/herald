@@ -13,28 +13,63 @@ export function amountText(amount: bigint | string, token: TokenLike): string {
   return formatToken(amount, token.decimals, token.symbol ?? shorten(token.address));
 }
 
-export function hasSwap(withdrawal: WithdrawalView): boolean {
+export function hasSwap(withdrawal: Summarized): boolean {
   return withdrawal.transfers.some((transfer) => transfer.kind === "SWAP");
 }
 
-export function outputOf(withdrawal: WithdrawalView | WithdrawalQuote): bigint {
-  return withdrawal.transfers.reduce((sum, transfer) => {
-    if (transfer.kind === "SWAP") {
-      return sum + BigInt(transfer.quotedOutput ?? transfer.minimumOutput ?? "0");
-    }
-    return sum + BigInt(("amount" in transfer ? transfer.amount : null) ?? transfer.maxAmount);
-  }, 0n);
+type Summarized = WithdrawalView | WithdrawalQuote;
+
+export function hasBridge(withdrawal: Summarized): boolean {
+  return withdrawal.transfers.some((transfer) => transfer.kind === "BRIDGE");
+}
+
+function finalTransfer<Shown extends Summarized>(
+  withdrawal: Shown,
+): Shown["transfers"][number] | undefined {
+  return withdrawal.transfers.findLast(
+    (transfer) => transfer.kind !== "BRIDGE" && transfer.chainId === withdrawal.destination.chainId,
+  );
+}
+
+export function outputOf(withdrawal: Summarized): bigint {
+  const transfer = finalTransfer(withdrawal);
+  if (transfer === undefined) {
+    return 0n;
+  }
+  if (transfer.kind === "SWAP") {
+    return BigInt(transfer.quotedOutput ?? transfer.minimumOutput ?? "0");
+  }
+  return BigInt(("amount" in transfer ? transfer.amount : null) ?? transfer.maxAmount);
 }
 
 export function estimateText(quote: WithdrawalQuote): string {
-  return `≈ ${amountText(outputOf(quote), quote.destination.token)}`;
+  return quoteLine(quote);
 }
 
 export function minimumOf(withdrawal: WithdrawalView): bigint {
-  return withdrawal.transfers.reduce(
-    (sum, transfer) => sum + BigInt(transfer.minimumOutput ?? transfer.maxAmount),
-    0n,
-  );
+  const transfer = finalTransfer(withdrawal);
+  if (transfer === undefined) {
+    return 0n;
+  }
+  const bridges = withdrawal.transfers.filter((each) => each.kind === "BRIDGE");
+  const quoted = bridges.reduce((sum, each) => sum + BigInt(each.quotedOutput ?? "0"), 0n);
+  const least = bridges.reduce((sum, each) => sum + BigInt(each.minimumOutput ?? "0"), 0n);
+  const input = BigInt(transfer.maxAmount) - quoted + least;
+  if (transfer.kind !== "SWAP") {
+    return input;
+  }
+  const minPrice = BigInt(withdrawal.message.transfers[transfer.index]?.minPrice ?? 0n);
+  const unit = 10n ** BigInt(transfer.token.decimals ?? 0);
+  return (input * minPrice + unit - 1n) / unit;
+}
+
+export function isEstimate(withdrawal: Summarized): boolean {
+  return hasSwap(withdrawal) || hasBridge(withdrawal);
+}
+
+export function quoteLine(withdrawal: Summarized): string {
+  const amount = amountText(outputOf(withdrawal), withdrawal.destination.token);
+  return isEstimate(withdrawal) ? `≈ ${amount} after fees` : amount;
 }
 
 export function chainLabel(chainId: number, name?: string | null): string {

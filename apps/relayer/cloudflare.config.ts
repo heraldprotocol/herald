@@ -19,7 +19,7 @@ export default defineConfig({
       MAINNET_ENABLED: bindings.text("false"),
       ENS_PARENT: bindings.text("xhrld.eth"),
       FACTORY_ADDRESS: bindings.text("0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36"),
-      OPERATOR_ADDRESS: bindings.text("0xef95636B41D284653d6b04307273c78ADfBfD587"),
+      OPERATOR_ADDRESS: bindings.text("0x6d0039b56aCdFE8ff648CB830B169dd270eAa1c3"),
       DB: bindings.d1({ name: "herald" }),
       RELAYER_CHAIN: bindings.durableObject({
         worker: "herald-relayer",

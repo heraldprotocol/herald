@@ -10,6 +10,8 @@ if (!apiKey) {
   process.exit(1);
 }
 
+const only = process.argv[2];
+
 const swapper = "0x1111111111111111111111111111111111111111";
 const recipient = "0x2222222222222222222222222222222222222222";
 const fundedArbitrumSwapper = "0xB38e8c17e38363aF6EbdCb3dAE12e0243582891D";
@@ -49,6 +51,9 @@ async function call(
   body: Json,
   key = apiKey!,
 ): Promise<Recorded> {
+  if (only !== undefined && !name.includes(only)) {
+    return { status: 0, body: {} };
+  }
   const response = await fetch(`${baseUrl}${path}`, {
     method: "POST",
     headers: { ...headers, "x-api-key": key },
@@ -118,6 +123,25 @@ const bridge = await call(
 );
 await call("swap-bridge-arbitrum-base-usdc", "/swap", baseHeaders, {
   quote: bridge.body.quote ?? null,
+});
+
+const bridgeToSelf = await call(
+  "quote-bridge-base-arbitrum-usdc",
+  "/quote",
+  chainedHeaders,
+  quoteRequest({
+    amount: "1000000",
+    tokenInChainId: 8453,
+    tokenOutChainId: 42_161,
+    tokenIn: usdc.base,
+    tokenOut: usdc.arbitrum,
+    swapper,
+    recipient: swapper,
+    slippageTolerance: 0.5,
+  }),
+);
+await call("swap-bridge-base-arbitrum-usdc", "/swap", baseHeaders, {
+  quote: bridgeToSelf.body.quote ?? null,
 });
 
 const robinhood = await call(

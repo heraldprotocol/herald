@@ -11,8 +11,10 @@ import type { Address, Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  bridgeMinPrice,
   buildWithdrawal,
   hashWithdrawal,
+  pickSources,
   runCalldata,
   swapMinimumOutput,
   swapMinPrice,
@@ -257,6 +259,94 @@ describe("swapRoute", () => {
     expect(decodeAbiParameters(parseAbiParameters("address, bytes"), route)).toEqual([
       getAddress(to),
       data,
+    ]);
+  });
+});
+
+describe("bridgeMinPrice", () => {
+  it("signs the quoted minimum output less 1% per whole input token", () => {
+    expect(bridgeMinPrice({ amountIn: 1_000_000n, minimumOutput: 994_985n, decimalsIn: 6 })).toBe(
+      985_035n,
+    );
+  });
+
+  it("lets a fresh quote 1% worse than the build quote still pass the Operator contract", () => {
+    const minPrice = bridgeMinPrice({
+      amountIn: 1_000_000n,
+      minimumOutput: 994_985n,
+      decimalsIn: 6,
+    });
+
+    expect(swapMinimumOutput({ amountIn: 1_000_000n, minPrice, decimalsIn: 6 })).toBe(985_035n);
+  });
+});
+
+describe("pickSources", () => {
+  const dollar = 10n ** 18n;
+  const base = 8453;
+  const arbitrum = 42_161;
+  const arc = 5042;
+
+  function usd(text: string): bigint {
+    const [whole = "0", part = ""] = text.split(".");
+    return BigInt(whole) * dollar + BigInt(part.padEnd(18, "0"));
+  }
+
+  function pick(holdings: Record<number, string>, destinationChainId: number, amount: string) {
+    return pickSources({
+      holdings: Object.entries(holdings).map(([chainId, value]) => ({
+        chainId: Number(chainId),
+        value: usd(value),
+      })),
+      destinationChainId,
+      requested: usd(amount),
+      minimum: dollar,
+    });
+  }
+
+  it("takes all of the destination chain first, then the rest from the next chain", () => {
+    expect(pick({ [base]: "1", [arbitrum]: "2" }, base, "2.50")).toEqual([
+      { chainId: base, take: usd("1") },
+      { chainId: arbitrum, take: usd("1.50") },
+    ]);
+  });
+
+  it("takes the whole amount from one other chain when the destination's part would be under $1", () => {
+    expect(pick({ [base]: "1", [arbitrum]: "2" }, base, "1.50")).toEqual([
+      { chainId: arbitrum, take: usd("1.50") },
+    ]);
+  });
+
+  it("takes from the destination chain alone when it holds enough", () => {
+    expect(pick({ [base]: "2", [arbitrum]: "1" }, base, "2")).toEqual([
+      { chainId: base, take: usd("2") },
+    ]);
+  });
+
+  it("lends from an earlier part so that the last part moves at least $1", () => {
+    expect(pick({ [base]: "2", [arbitrum]: "1" }, base, "2.50")).toEqual([
+      { chainId: base, take: usd("1.50") },
+      { chainId: arbitrum, take: usd("1") },
+    ]);
+  });
+
+  it("draws from the largest other Balances first", () => {
+    expect(pick({ [arc]: "1", [arbitrum]: "5", [base]: "3" }, arc, "7")).toEqual([
+      { chainId: arc, take: usd("1") },
+      { chainId: arbitrum, take: usd("5") },
+      { chainId: base, take: usd("1") },
+    ]);
+  });
+
+  it("never takes from a chain holding less than $1", () => {
+    expect(pick({ [base]: "0.50", [arbitrum]: "3" }, base, "2")).toEqual([
+      { chainId: arbitrum, take: usd("2") },
+    ]);
+  });
+
+  it("takes less than asked when no split gives every part $1", () => {
+    expect(pick({ [base]: "1", [arbitrum]: "1" }, base, "1.50")).toEqual([
+      { chainId: base, take: usd("1") },
     ]);
   });
 });

@@ -123,6 +123,7 @@ export const withdrawals = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     approvedAt: integer("approved_at", { mode: "timestamp_ms" }),
     endedAt: integer("ended_at", { mode: "timestamp_ms" }),
+    transfersDelivered: integer("transfers_delivered"),
   },
   (table) => [index("withdrawals_agent_id_created_at").on(table.agentId, table.createdAt)],
 );
@@ -140,7 +141,9 @@ export const transfers = sqliteTable(
     maxAmount: text("max_amount").notNull(),
     minPrice: text("min_price").notNull(),
     quotedOutput: text("quoted_output"),
-    status: text("status", { enum: ["pending", "submitted", "delivered", "failed"] }).notNull(),
+    status: text("status", {
+      enum: ["pending", "submitted", "bridging", "delivered", "refunded", "failed"],
+    }).notNull(),
     attempts: integer("attempts").notNull(),
     transactionHash: text("transaction_hash"),
     submittedAt: integer("submitted_at", { mode: "timestamp_ms" }),

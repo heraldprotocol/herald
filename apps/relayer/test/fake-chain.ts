@@ -36,7 +36,7 @@ export const relayer = privateKeyToAccount(relayerKey).address;
 
 export const factory: Address = "0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36";
 
-export const operator: Address = "0xef95636B41D284653d6b04307273c78ADfBfD587";
+export const operator: Address = "0x6d0039b56aCdFE8ff648CB830B169dd270eAa1c3";
 
 export const testnetRpcUrls = {
   84_532: "https://base-sepolia.rpc.test/",
@@ -44,7 +44,34 @@ export const testnetRpcUrls = {
   5_042_002: "https://arc-testnet.rpc.test/",
 };
 
+export const mainnetRpcUrls = {
+  8453: "https://base.rpc.test/",
+  42_161: "https://arbitrum.rpc.test/",
+  5042: "https://arc.rpc.test/",
+};
+
+const rpcUrls = { ...testnetRpcUrls, ...mainnetRpcUrls };
+
+const depositV3Abi = parseAbi([
+  "function depositV3(address depositor, address recipient, address inputToken, address outputToken, uint256 inputAmount, uint256 outputAmount, uint256 destinationChainId, address exclusiveRelayer, uint32 quoteTimestamp, uint32 fillDeadline, uint32 exclusivityParameter, bytes message)",
+]);
+
+export type Deposit = {
+  hash: Hex;
+  originChainId: number;
+  destinationChainId: number;
+  account: Address;
+  inputAmount: bigint;
+  outputAmount: bigint;
+  status: "pending" | "filled" | "refunded";
+};
+
+type Bridged = { inputAmount: bigint; outputAmount: bigint; destinationChainId: number };
+
 const stablecoins = new Map<number, Address>([
+  [8453, "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"],
+  [42_161, "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"],
+  [5042, "0x3600000000000000000000000000000000000000"],
   [84_532, "0x036CbD53842c5426634e7929541eC2318f3dCF7e"],
   [421_614, "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d"],
   [5_042_002, "0x3600000000000000000000000000000000000000"],
@@ -114,6 +141,7 @@ type RunOutcome =
       recipient: Address;
       amount: bigint;
       swapOutput: bigint | undefined;
+      bridged: Bridged | undefined;
       withdrawalHash: Hex;
       index: bigint;
     }
@@ -146,6 +174,7 @@ const relayerNonces = new Map<number, number>();
 
 export class FakeChain {
   readonly sent: Array<SentTransaction> = [];
+  readonly deposits: Array<Deposit> = [];
   readonly rejectedNonces: Array<number> = [];
   readonly firstRelayerNonce: number;
   readonly failingInnerCalls = new Set<Step>();
@@ -435,7 +464,7 @@ export class FakeChain {
       return;
     }
     if (isAddressEqual(to, operator)) {
-      const receipt = await this.#runOperator(data, from, relayerNonce);
+      const receipt = await this.#runOperator(data, from, relayerNonce, hash);
       this.#receipts.set(hash, receipt);
       return;
     }
@@ -572,7 +601,7 @@ export class FakeChain {
     };
   }
 
-  async #runOperator(data: Hex, from: Address, relayerNonce: number): Promise<Receipt> {
+  async #runOperator(data: Hex, from: Address, relayerNonce: number, hash: Hex): Promise<Receipt> {
     const outcome = await this.#checkRun(data, from);
     const reverts = outcome.ok && this.revertingRuns > 0;
     if (reverts) {
@@ -585,7 +614,15 @@ export class FakeChain {
     }
     this.#ran.add(`${outcome.withdrawalHash}:${outcome.index}`);
     this.#balances.set(outcome.account, this.balanceOf(outcome.account) - outcome.amount);
-    if (outcome.swapOutput === undefined) {
+    if (outcome.bridged) {
+      this.deposits.push({
+        hash,
+        originChainId: this.chainId,
+        account: outcome.account,
+        status: "pending",
+        ...outcome.bridged,
+      });
+    } else if (outcome.swapOutput === undefined) {
       this.fund(outcome.recipient, outcome.amount);
     } else {
       this.#nativeBalances.set(
@@ -644,17 +681,22 @@ export class FakeChain {
     if (this.#ran.has(`${withdrawalHash}:${index}`)) {
       return { ok: false, error: "AlreadyRun" };
     }
-    if (transfer.kind !== TransferKind.TRANSFER && transfer.kind !== TransferKind.SWAP) {
-      return { ok: false, error: "UnsupportedKind" };
-    }
     const balance = this.balanceOf(withdrawal.account);
-    const amount = transfer.maxAmount < balance ? transfer.maxAmount : balance;
-    if (amount === 0n) {
+    const available = transfer.maxAmount < balance ? transfer.maxAmount : balance;
+    if (available === 0n) {
       return { ok: false, error: "NothingToPull" };
     }
-    if (!isAddressEqual(transfer.token, this.stablecoin) || account.allowance < amount) {
+    if (!isAddressEqual(transfer.token, this.stablecoin) || account.allowance < available) {
       return { ok: false, error: "ERC20InsufficientAllowance" };
     }
+    const bridged =
+      transfer.kind === TransferKind.BRIDGE
+        ? this.#fakeBridge(route, withdrawal, available, transfer.minPrice)
+        : undefined;
+    if (typeof bridged === "string") {
+      return { ok: false, error: bridged };
+    }
+    const amount = bridged?.inputAmount ?? available;
     const swapOutput =
       transfer.kind === TransferKind.SWAP ? this.#fakeSwap(route, amount, transfer.minPrice) : 0n;
     if (typeof swapOutput === "string") {
@@ -666,9 +708,53 @@ export class FakeChain {
       recipient: getAddress(withdrawal.recipient),
       amount,
       swapOutput: transfer.kind === TransferKind.SWAP ? swapOutput : undefined,
+      bridged,
       withdrawalHash,
       index,
     };
+  }
+
+  #fakeBridge(
+    route: Hex,
+    withdrawal: { account: Address; destinationChainId: bigint },
+    available: bigint,
+    minPrice: bigint,
+  ): Bridged | string {
+    const pool = findChain({ chainId: this.chainId })?.chain.spokePool;
+    if (route.length < 2 + 64 * 3) {
+      return "MalformedBridge";
+    }
+    const [target, data] = decodeAbiParameters([{ type: "address" }, { type: "bytes" }], route);
+    if (!pool || !isAddressEqual(target, pool)) {
+      return `UnpinnedTarget(${target})`;
+    }
+    const call = decodeFunctionData({ abi: depositV3Abi, data });
+    const [depositor, recipient, inputToken, outputToken, inputAmount, outputAmount, destination] =
+      call.args;
+    const expectedOutput = stablecoins.get(Number(destination));
+    if (!isAddressEqual(depositor, withdrawal.account)) {
+      return `WrongRefundAddress(${depositor})`;
+    }
+    if (!isAddressEqual(recipient, withdrawal.account)) {
+      return `WrongBridgeRecipient(${recipient})`;
+    }
+    if (destination !== withdrawal.destinationChainId || Number(destination) === this.chainId) {
+      return `WrongBridgeDestination(${destination})`;
+    }
+    if (!isAddressEqual(inputToken, this.stablecoin)) {
+      return `WrongBridgeToken(${inputToken})`;
+    }
+    if (!expectedOutput || !isAddressEqual(outputToken, expectedOutput)) {
+      return `WrongBridgeToken(${outputToken})`;
+    }
+    if (inputAmount > available) {
+      return `BridgeAmountTooLarge(${inputAmount}, ${available})`;
+    }
+    const minimum = swapMinimumOutput({ amountIn: inputAmount, minPrice, decimalsIn: 6 });
+    if (outputAmount < minimum) {
+      return `BelowMinPrice(${outputAmount}, ${minimum})`;
+    }
+    return { inputAmount, outputAmount, destinationChainId: Number(destination) };
   }
 
   #fakeSwap(route: Hex, amount: bigint, minPrice: bigint): bigint | string {
@@ -784,11 +870,9 @@ function hex(value: string): Hex {
 
 export function fakeChains(): Record<number, FakeChain> {
   const chains = Object.fromEntries(
-    Object.keys(testnetRpcUrls).map((chainId) => [chainId, new FakeChain(Number(chainId))]),
+    Object.keys(rpcUrls).map((chainId) => [chainId, new FakeChain(Number(chainId))]),
   );
-  const byUrl = new Map(
-    Object.entries(testnetRpcUrls).map(([chainId, url]) => [url, chains[chainId]]),
-  );
+  const byUrl = new Map(Object.entries(rpcUrls).map(([chainId, url]) => [url, chains[chainId]]));
   const previous = globalThis.fetch;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);

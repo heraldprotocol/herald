@@ -33,10 +33,12 @@ const tabs = [
   { to: "/api-keys", label: "API keys", exact: false },
 ] as const;
 
-const otherDashboard = {
-  mainnet: "https://testnet.heraldprotocol.xyz",
-  testnet: "https://app.heraldprotocol.xyz",
+export const dashboardUrl = {
+  mainnet: "https://herald-dashboard-mainnet.luckzivanius.workers.dev",
+  testnet: "https://herald-dashboard.luckzivanius.workers.dev",
 };
+
+const otherDashboard = { mainnet: dashboardUrl.testnet, testnet: dashboardUrl.mainnet };
 
 export function Header({ provider }: { provider: Provider | undefined }) {
   return (

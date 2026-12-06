@@ -12,4 +12,10 @@ export {
 } from "./lib/withdrawals/withdrawal.ts";
 export { type WithdrawalJson, withdrawalJson, withdrawalToJson } from "./lib/withdrawals/json.ts";
 export { operatorAbi, runCalldata, transferRanAmount } from "./lib/withdrawals/operator.ts";
-export { swapMinimumOutput, swapMinPrice, swapRoute } from "./lib/withdrawals/swap.ts";
+export {
+  bridgeMinPrice,
+  swapMinimumOutput,
+  swapMinPrice,
+  swapRoute,
+} from "./lib/withdrawals/swap.ts";
+export { type Holding, type Take, pickSources, rankSources } from "./lib/withdrawals/sources.ts";
