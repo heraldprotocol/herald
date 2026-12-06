@@ -34,8 +34,8 @@ const tabs = [
 ] as const;
 
 export const dashboardUrl = {
-  mainnet: "https://herald-dashboard-mainnet.luckzivanius.workers.dev",
-  testnet: "https://herald-dashboard.luckzivanius.workers.dev",
+  mainnet: "https://herald-dashboard.luckzivanius.workers.dev",
+  testnet: "https://herald-dashboard-testnet.luckzivanius.workers.dev",
 };
 
 const otherDashboard = { mainnet: dashboardUrl.testnet, testnet: dashboardUrl.mainnet };
