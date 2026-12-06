@@ -41,7 +41,7 @@ function isDay(text: string | undefined): text is string {
 }
 
 export function spanOf(first: string | undefined, last: string | undefined): DaySpan {
-  if (!isDay(first) || !isDay(last)) {
+  if (!isDay(first) || !isDay(last) || last > utcToday()) {
     return lastDays(maxRangeDays);
   }
   const length = spanLength({ first, last });

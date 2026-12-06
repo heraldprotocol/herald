@@ -284,6 +284,45 @@ describe("a Provider's Payments across Agents", () => {
     expect(unbounded.status).toBe(400);
   });
 
+  test("refuses a cursor whose position lies outside its own range", async () => {
+    const forged = btoa(
+      [Date.parse("2026-11-01"), Date.parse("2026-11-30"), Date.parse("2026-12-05"), "x"].join("."),
+    ).replace(/=+$/, "");
+
+    const response = await listPayments(await signedInCookie(), { ...november, cursor: forged });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
+  });
+
+  test("takes timestamps with an offset and refuses ones without", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    await settle([
+      {
+        agentId: agent,
+        transactionHash: hash(14_000),
+        settledAt: new Date("2026-08-10T11:59:59.999Z"),
+      },
+      {
+        agentId: agent,
+        transactionHash: hash(14_001),
+        settledAt: new Date("2026-08-10T12:00:00Z"),
+      },
+    ]);
+
+    const offset = await allPages(cookie, {
+      from: "2026-08-10T14:00:00+02:00",
+      to: "2026-08-11T00:00:00Z",
+    });
+    const local = await listPayments(cookie, { from: "2026-08-10T12:00:00", to: "2026-08-11" });
+
+    expect(offset.flatMap((page) => page.payments.map((each) => each.transactionHash))).toEqual([
+      hash(14_001),
+    ]);
+    expect(local.status).toBe(400);
+  });
+
   test("with no range, lists the last 30 UTC days up to today", async () => {
     const cookie = await signedInCookie();
     const agent = await newAgent(cookie);
@@ -513,6 +552,59 @@ describe("a Provider's Payments received per day", () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
+  });
+
+  test("refuses a range that ends before it starts", async () => {
+    const response = await paymentTotals(await signedInCookie(), {
+      from: "2026-10-10",
+      to: "2026-10-09",
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
+  });
+
+  test("sums a range that starts and ends mid-day into UTC days, leaving out what falls outside", async () => {
+    const cookie = await signedInCookie();
+    const agent = await newAgent(cookie);
+    await settle([
+      {
+        agentId: agent,
+        amount: "1",
+        transactionHash: hash(15_000),
+        settledAt: new Date("2026-08-10T11:59:59.999Z"),
+      },
+      {
+        agentId: agent,
+        amount: "20",
+        transactionHash: hash(15_001),
+        settledAt: new Date("2026-08-10T12:00:00Z"),
+      },
+      {
+        agentId: agent,
+        amount: "300",
+        transactionHash: hash(15_002),
+        settledAt: new Date("2026-08-20T11:59:59.999Z"),
+      },
+      {
+        agentId: agent,
+        amount: "4000",
+        transactionHash: hash(15_003),
+        settledAt: new Date("2026-08-20T12:00:00Z"),
+      },
+    ]);
+
+    const body: Totals = await (
+      await paymentTotals(cookie, { from: "2026-08-10T12:00:00Z", to: "2026-08-20T12:00:00Z" })
+    ).json();
+
+    expect(body.days).toHaveLength(11);
+    expect(body.days[0]).toMatchObject({ day: "2026-08-10", totals: [{ amount: "20", count: 1 }] });
+    expect(body.days[10]).toMatchObject({
+      day: "2026-08-20",
+      totals: [{ amount: "300", count: 1 }],
+    });
+    expect(body.days.slice(1, 10).every((day) => day.totals.length === 0)).toBe(true);
   });
 
   test("sums a range to the same amounts and counts as the Payments it lists", async () => {

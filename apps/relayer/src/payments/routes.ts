@@ -7,7 +7,7 @@ import type { AgentNotFoundError } from "../agents/errors.ts";
 import { database } from "../database.ts";
 import type { DatabaseError } from "../database.ts";
 import { signedIn } from "../session/signed-in.ts";
-import { decodeCursor, listPayments, paymentTotals, issuedFor, rangeOf } from "./history.ts";
+import { decodeCursor, issuedFor, listPayments, paymentTotals, rangeOf } from "./history.ts";
 
 const instant = z
   .union([z.iso.date(), z.iso.datetime({ offset: true })])

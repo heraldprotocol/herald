@@ -16,7 +16,14 @@ import { comingSoon, flags } from "@/lib/flags";
 import { formatUsd } from "@/lib/format";
 import { lastDays, maxRangeDays, rangeOf, sameSpan, spanOf } from "@/lib/payment-range";
 import type { DaySpan } from "@/lib/payment-range";
-import { keys, useAgentList, usePayments, usePaymentsPage, usePaymentTotals } from "@/lib/queries";
+import {
+  keys,
+  useAgentList,
+  useEnvironment,
+  usePayments,
+  usePaymentsPage,
+  usePaymentTotals,
+} from "@/lib/queries";
 import type { AgentPayment } from "@/lib/queries";
 import type { Agent } from "@/lib/relayer";
 
@@ -118,7 +125,8 @@ function PagedPayments() {
   const agent = list.agents.find((candidate) => candidate.id === search.agent);
   const span = spanOf(search.from, search.to);
   const range = rangeOf(span);
-  const filter = [agent?.id ?? allAgents, range.from, range.to].join(":");
+  const environment = useEnvironment();
+  const filter = [environment, agent?.id ?? allAgents, range.from, range.to].join(":");
   const [paging, setPaging] = useState<{ filter: string; cursors: Array<string | undefined> }>({
     filter,
     cursors: [undefined],
