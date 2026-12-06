@@ -1,0 +1,116 @@
+import { cn } from "cn";
+import { CalendarIcon } from "lucide-react";
+import { useState } from "react";
+import type { DateRange } from "react-day-picker";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { dateOf, dayOf, lastDays, maxRangeDays, today } from "@/lib/payment-range";
+import type { DaySpan } from "@/lib/payment-range";
+
+const dayLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+
+const yearLabel = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+const presets = [7, maxRangeDays] as const;
+
+export function spanLabel(span: DaySpan): string {
+  const first = dateOf(span.first);
+  const last = dateOf(span.last);
+  if (span.first === span.last) {
+    return yearLabel.format(last);
+  }
+  const sameYear = first.getFullYear() === last.getFullYear();
+  return `${(sameYear ? dayLabel : yearLabel).format(first)} – ${yearLabel.format(last)}`;
+}
+
+function monthBefore(day: string): Date {
+  const last = dateOf(day);
+  return new Date(last.getFullYear(), last.getMonth() - 1, 1);
+}
+
+export function RangePicker({
+  value,
+  onChange,
+  className,
+}: {
+  value: DaySpan;
+  onChange: (span: DaySpan) => void;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<DateRange>();
+  const [months, setMonths] = useState(2);
+  const latest = dateOf(today());
+  const selected = draft ?? { from: dateOf(value.first), to: dateOf(value.last) };
+
+  function openChange(next: boolean) {
+    if (next) {
+      setMonths(window.matchMedia("(min-width: 640px)").matches ? 2 : 1);
+    }
+    setOpen(next);
+    setDraft(undefined);
+  }
+
+  function choose(span: DaySpan) {
+    onChange(span);
+    openChange(false);
+  }
+
+  function select(range: DateRange | undefined) {
+    if (range?.from !== undefined && range.to !== undefined) {
+      choose({ first: dayOf(range.from), last: dayOf(range.to) });
+      return;
+    }
+    setDraft(range);
+  }
+
+  return (
+    <Popover open={open} onOpenChange={openChange}>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="outline"
+            aria-label={`Date range, ${spanLabel(value)}`}
+            className={cn("justify-start bg-card font-normal tabular-nums", className)}
+          />
+        }
+      >
+        <CalendarIcon data-icon="inline-start" />
+        {spanLabel(value)}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto gap-0 p-0">
+        <Calendar
+          mode="range"
+          numberOfMonths={months}
+          showOutsideDays={false}
+          defaultMonth={months === 1 ? dateOf(value.last) : monthBefore(value.last)}
+          selected={selected}
+          onSelect={select}
+          resetOnSelect
+          max={maxRangeDays - 1}
+          disabled={{ after: latest }}
+          endMonth={latest}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-2.5">
+          <p className="text-[13px] text-muted-foreground">
+            {draft?.from === undefined
+              ? `Up to ${maxRangeDays} days.`
+              : `Pick the last day, up to ${maxRangeDays} days in.`}
+          </p>
+          <div className="flex gap-1.5">
+            {presets.map((days) => (
+              <Button key={days} variant="ghost" size="sm" onClick={() => choose(lastDays(days))}>
+                Last {days} days
+              </Button>
+            ))}
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

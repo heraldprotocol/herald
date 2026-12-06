@@ -7,7 +7,7 @@ import type {
   Agent,
   Balance,
   Payment,
-  PaymentPeriod,
+  PaymentRange,
   PaymentScope,
   WithdrawalStatus,
   WithdrawalView,
@@ -36,18 +36,23 @@ export const keys = {
   balances: (agentId: string) => ["balances", agentId],
   payments: (agentId: string) => ["payments", agentId],
   paymentsPages: ["payments-page"],
-  paymentsPage: (scope: PaymentScope, cursor: string | undefined) => [
+  paymentsPage: (scope: PaymentScope, range: PaymentRange, cursor: string | undefined) => [
     "payments-page",
     scope.environment,
     scope.agentId ?? "all",
+    range.from,
+    range.to,
+    range.timeZone,
     cursor ?? "first",
   ],
   paymentTotals: ["payment-totals"],
-  paymentTotalsFor: (scope: PaymentScope, days: PaymentPeriod) => [
+  paymentTotalsFor: (scope: PaymentScope, range: PaymentRange) => [
     "payment-totals",
     scope.environment,
     scope.agentId ?? "all",
-    days,
+    range.from,
+    range.to,
+    range.timeZone,
   ],
   setups: (agentId: string) => ["chain-setups", agentId],
   withdrawals: (agentId: string) => ["withdrawals", agentId],
@@ -133,12 +138,13 @@ export type PagedPayments = {
 export function usePaymentsPage(
   agents: Array<Agent>,
   agentId: string | undefined,
+  range: PaymentRange,
   cursor: string | undefined,
 ): PagedPayments {
   const scope: PaymentScope = { agentId, environment: useEnvironment() };
   const query = useQuery({
-    queryKey: keys.paymentsPage(scope, cursor),
-    queryFn: () => api.paymentsPage(scope, cursor),
+    queryKey: keys.paymentsPage(scope, range, cursor),
+    queryFn: () => api.paymentsPage(scope, range, cursor),
     refetchInterval: cursor === undefined ? 20_000 : false,
     placeholderData: keepPreviousData,
   });
@@ -160,13 +166,13 @@ export function usePaymentsPage(
 
 export function usePaymentTotals(
   agentId: string | undefined,
-  days: PaymentPeriod,
+  range: PaymentRange,
   enabled: boolean,
 ) {
   const scope: PaymentScope = { agentId, environment: useEnvironment() };
   const query = useQuery({
-    queryKey: keys.paymentTotalsFor(scope, days),
-    queryFn: () => api.paymentTotals(scope, days),
+    queryKey: keys.paymentTotalsFor(scope, range),
+    queryFn: () => api.paymentTotals(scope, range),
     refetchInterval: 20_000,
     placeholderData: keepPreviousData,
     enabled,

@@ -7,16 +7,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { flags } from "@/lib/flags";
 import { formatAgo, formatUsd, units } from "@/lib/format";
+import { lastDays, maxRangeDays, rangeOf } from "@/lib/payment-range";
 import { usePaymentTotals } from "@/lib/queries";
 import type { PaymentTotals } from "@/lib/relayer";
 
 type Settled = { settledAt: string; amount: string; token: { decimals?: number | undefined } };
 
-const periods = [7, 30, 90] as const;
+const periods = [7, maxRangeDays] as const;
 
 type Period = (typeof periods)[number];
 
-export const receivedDays = 30;
+export const receivedDays = maxRangeDays;
 
 export function receivedOf(payments: Array<Settled>, days: number = receivedDays) {
   const totals = dayTotals(payments, days);
@@ -87,7 +88,7 @@ export function PaymentsReceived({
   className?: string;
 }) {
   const [period, setPeriod] = useState<Period>(receivedDays);
-  const totals = usePaymentTotals(agentId, period, flags.paymentsHistory);
+  const totals = usePaymentTotals(agentId, rangeOf(lastDays(period)), flags.paymentsHistory);
   const { days, total, count } = flags.paymentsHistory
     ? receivedFromTotals(totals.days)
     : receivedOf(payments, period);

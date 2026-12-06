@@ -286,12 +286,12 @@ const paymentsPageResponse = z.object({
 
 export type PaymentsPage = z.infer<typeof paymentsPageResponse>;
 
-export type PaymentPeriod = 7 | 30 | 90;
+export type PaymentRange = { from: string; to: string; timeZone: string };
 
 export type PaymentScope = { agentId: string | undefined; environment: Environment };
 
-function scopeParams(scope: PaymentScope): URLSearchParams {
-  const params = new URLSearchParams({ environment: scope.environment });
+function scopeParams(scope: PaymentScope, range: PaymentRange): URLSearchParams {
+  const params = new URLSearchParams({ environment: scope.environment, ...range });
   if (scope.agentId !== undefined) {
     params.set("agent", scope.agentId);
   }
@@ -300,9 +300,10 @@ function scopeParams(scope: PaymentScope): URLSearchParams {
 
 export async function fetchPaymentsPage(
   scope: PaymentScope,
+  range: PaymentRange,
   cursor: string | undefined,
 ): Promise<Result<PaymentsPage, RelayerError>> {
-  const params = scopeParams(scope);
+  const params = scopeParams(scope, range);
   if (cursor !== undefined) {
     params.set("cursor", cursor);
   }
@@ -324,10 +325,9 @@ export type PaymentTotals = z.infer<typeof paymentTotalsResponse>["days"];
 
 export async function fetchPaymentTotals(
   scope: PaymentScope,
-  days: PaymentPeriod,
+  range: PaymentRange,
 ): Promise<Result<PaymentTotals, RelayerError>> {
-  const params = scopeParams(scope);
-  params.set("days", days.toString());
+  const params = scopeParams(scope, range);
   const reply = await call(
     `/payments/totals?${params.toString()}`,
     { method: "GET" },

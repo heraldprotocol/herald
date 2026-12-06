@@ -2,7 +2,7 @@ import { chains } from "@hrld/core/environments";
 import type { Environment } from "@hrld/core/environments";
 import { agents, payments } from "@hrld/db/schema";
 import { Result } from "better-result";
-import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { query } from "../database.ts";
 import type { Database, DatabaseError } from "../database.ts";
 import type { Provider } from "../session/sessions.ts";
@@ -17,27 +17,61 @@ export type PaymentFilter = {
   environment: Environment | undefined;
 };
 
-export type Cursor = { settledAt: Date; id: string };
+export type Range = { from: Date; to: Date };
+
+export type Cursor = { range: Range; settledAt: Date; id: string };
 
 export type PaymentsPage = {
   payments: Array<LoggedPayment & { agentId: string }>;
   nextCursor: string | null;
 };
 
-export const periods = [7, 30, 90] as const;
-
-export type Period = (typeof periods)[number];
-
 export type TokenTotal = { token: PaymentToken; amount: string; count: number };
 
 export type DayTotals = { day: string; totals: Array<TokenTotal> };
 
-const dayMs = 86_400_000;
+export const maxRangeDays = 30;
 
 const lowAmountDigits = 9;
 
+export function isTimeZone(name: string): boolean {
+  return Result.try(() => new Intl.DateTimeFormat("en-US", { timeZone: name })).isOk();
+}
+
+function zoned(at: Date, timeZone: string): Temporal.ZonedDateTime {
+  return Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
+}
+
+export function rangeOf(
+  bounds: { from?: Date | undefined; to?: Date | undefined },
+  timeZone: string,
+  now: Date,
+): Result<Range, string> {
+  const to =
+    bounds.to ?? new Date(zoned(now, timeZone).startOfDay().add({ days: 1 }).epochMilliseconds);
+  const from =
+    bounds.from ?? new Date(zoned(to, timeZone).subtract({ days: maxRangeDays }).epochMilliseconds);
+  if (to < from) {
+    return Result.err("`to` is before `from`.");
+  }
+  if (to.getTime() > zoned(from, timeZone).add({ days: maxRangeDays }).epochMilliseconds) {
+    return Result.err(`The range is longer than ${maxRangeDays} days in ${timeZone}.`);
+  }
+  return Result.ok({ from, to });
+}
+
+export function issuedFor(cursor: Cursor, range: Range): boolean {
+  return (
+    cursor.range.from.getTime() === range.from.getTime() &&
+    cursor.range.to.getTime() === range.to.getTime() &&
+    cursor.settledAt >= range.from &&
+    cursor.settledAt < range.to
+  );
+}
+
 export function encodeCursor(cursor: Cursor): string {
-  return btoa(`${cursor.settledAt.getTime()}.${cursor.id}`)
+  const parts = [cursor.range.from, cursor.range.to, cursor.settledAt].map((at) => at.getTime());
+  return btoa([...parts, cursor.id].join("."))
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replace(/=+$/, "");
@@ -48,21 +82,25 @@ export function decodeCursor(text: string): Cursor | undefined {
   if (decoded.isErr()) {
     return undefined;
   }
-  const match = /^(\d{1,15})\.([\w-]{1,64})$/.exec(decoded.value);
-  if (!match?.[1] || !match[2]) {
+  const match = /^(-?\d{1,15})\.(-?\d{1,15})\.(-?\d{1,15})\.([\w-]{1,64})$/.exec(decoded.value);
+  if (!match?.[1] || !match[2] || !match[3] || !match[4]) {
     return undefined;
   }
-  return { settledAt: new Date(Number(match[1])), id: match[2] };
+  return {
+    range: { from: new Date(Number(match[1])), to: new Date(Number(match[2])) },
+    settledAt: new Date(Number(match[3])),
+    id: match[4],
+  };
 }
 
 export async function listPayments(
   db: Database,
   provider: Provider,
-  options: PaymentFilter & { cursor: Cursor | undefined },
+  options: PaymentFilter & { range: Range; cursor: Cursor | undefined },
 ): Promise<Result<PaymentsPage, AgentNotFoundError | DatabaseError>> {
   return Result.gen(async function* () {
     const agentIds = yield* Result.await(ownedAgentIds(db, provider, options.agentId));
-    const { cursor } = options;
+    const { range, cursor } = options;
     const [first, ...rest] = agentIds.map((agentId) =>
       db
         .select()
@@ -70,13 +108,14 @@ export async function listPayments(
         .where(
           and(
             eq(payments.agentId, agentId),
-            onChainsOf(options.environment),
+            gte(payments.settledAt, range.from),
             cursor === undefined
-              ? undefined
-              : or(
-                  lt(payments.settledAt, cursor.settledAt),
-                  and(eq(payments.settledAt, cursor.settledAt), lt(payments.id, cursor.id)),
+              ? lt(payments.settledAt, range.to)
+              : and(
+                  lte(payments.settledAt, cursor.settledAt),
+                  or(lt(payments.settledAt, cursor.settledAt), lt(payments.id, cursor.id)),
                 ),
+            onChainsOf(options.environment),
           ),
         )
         .orderBy(desc(payments.settledAt), desc(payments.id))
@@ -101,7 +140,7 @@ export async function listPayments(
       payments: page.map((row) => ({ agentId: row.agentId, ...presentPayment(row) })),
       nextCursor:
         rows.length > pageSize && last
-          ? encodeCursor({ settledAt: last.settledAt, id: last.id })
+          ? encodeCursor({ range, settledAt: last.settledAt, id: last.id })
           : null,
     });
   });
@@ -138,24 +177,39 @@ async function ownedAgentIds(
 export async function paymentTotals(
   db: Database,
   provider: Provider,
-  options: PaymentFilter & { days: Period; now: Date },
+  options: PaymentFilter & { range: Range; timeZone: string },
 ): Promise<Result<{ days: Array<DayTotals> }, AgentNotFoundError | DatabaseError>> {
   return Result.gen(async function* () {
     const agentIds = yield* Result.await(ownedAgentIds(db, provider, options.agentId));
-    const end =
-      Date.UTC(options.now.getUTCFullYear(), options.now.getUTCMonth(), options.now.getUTCDate()) +
-      dayMs;
-    const start = end - options.days * dayMs;
-    const days = Array.from({ length: options.days }, (_, index) => ({
-      day: new Date(start + index * dayMs).toISOString().slice(0, 10),
+    const { from, to } = options.range;
+    const starts: Array<Temporal.ZonedDateTime> = [];
+    for (
+      let start = zoned(from, options.timeZone).startOfDay();
+      start.epochMilliseconds < to.getTime();
+      start = start.add({ days: 1 })
+    ) {
+      starts.push(start);
+    }
+    const days = starts.map((start) => ({
+      day: start.toPlainDate().toString(),
       totals: new Map<string, { token: PaymentToken; amount: bigint; count: number }>(),
     }));
+    const ends = starts.slice(1).map((start) => start.epochMilliseconds);
     const rows =
       agentIds.length === 0
         ? []
         : yield* Result.await(
             query("sum a Provider's Payments per day", () => {
-              const day = sql<number>`cast((${payments.settledAt} - ${start}) / ${dayMs} as integer)`;
+              const day =
+                ends.length === 0
+                  ? sql<number>`0`
+                  : sql<number>`case ${sql.join(
+                      ends.map(
+                        (end, index) =>
+                          sql`when ${payments.settledAt} < ${sql.raw(end.toString())} then ${sql.raw(index.toString())}`,
+                      ),
+                      sql` `,
+                    )} else ${sql.raw(ends.length.toString())} end`;
               return db
                 .select({
                   day,
@@ -170,8 +224,8 @@ export async function paymentTotals(
                   and(
                     inArray(payments.agentId, agentIds),
                     onChainsOf(options.environment),
-                    gte(payments.settledAt, new Date(start)),
-                    lt(payments.settledAt, new Date(end)),
+                    gte(payments.settledAt, from),
+                    lt(payments.settledAt, to),
                   ),
                 )
                 .groupBy(day, payments.chainId, payments.asset);

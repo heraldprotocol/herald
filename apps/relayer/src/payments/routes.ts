@@ -7,30 +7,71 @@ import type { AgentNotFoundError } from "../agents/errors.ts";
 import { database } from "../database.ts";
 import type { DatabaseError } from "../database.ts";
 import { signedIn } from "../session/signed-in.ts";
-import { decodeCursor, listPayments, paymentTotals, periods } from "./history.ts";
+import {
+  decodeCursor,
+  isTimeZone,
+  issuedFor,
+  listPayments,
+  paymentTotals,
+  rangeOf,
+} from "./history.ts";
+
+const instant = z
+  .union([z.iso.date(), z.iso.datetime({ offset: true })])
+  .transform((text) => new Date(text))
+  .optional();
 
 const filterQuery = z.object({
   agent: z.string().optional(),
   environment: z.enum(["mainnet", "testnet"]).optional(),
-});
-
-const listQuery = filterQuery.extend({
-  cursor: z
+  from: instant,
+  to: instant,
+  timeZone: z
     .string()
-    .transform((text, context) => {
-      const cursor = decodeCursor(text);
-      if (cursor === undefined) {
-        context.addIssue({ code: "custom", message: "The cursor is not one this list returned." });
-        return z.NEVER;
-      }
-      return cursor;
-    })
-    .optional(),
+    .refine(isTimeZone, { message: "The time zone is not an IANA time zone name." })
+    .default("UTC"),
 });
 
-const totalsQuery = filterQuery.extend({
-  days: z.coerce.number().pipe(z.union(periods.map((period) => z.literal(period)))),
-});
+function withRange<T extends z.infer<typeof filterQuery>>(query: T, context: z.RefinementCtx) {
+  const range = rangeOf(query, query.timeZone, new Date());
+  if (range.isErr()) {
+    context.addIssue({ code: "custom", message: range.error, path: ["to"] });
+    return z.NEVER;
+  }
+  return { ...query, range: range.value };
+}
+
+const listQuery = filterQuery
+  .extend({
+    cursor: z
+      .string()
+      .transform((text, context) => {
+        const cursor = decodeCursor(text);
+        if (cursor === undefined) {
+          context.addIssue({
+            code: "custom",
+            message: "The cursor is not one this list returned.",
+          });
+          return z.NEVER;
+        }
+        return cursor;
+      })
+      .optional(),
+  })
+  .transform((query, context) =>
+    withRange(
+      query.cursor !== undefined && query.from === undefined && query.to === undefined
+        ? { ...query, ...query.cursor.range }
+        : query,
+      context,
+    ),
+  )
+  .refine((query) => query.cursor === undefined || issuedFor(query.cursor, query.range), {
+    message: "The cursor belongs to another range. Start again without it.",
+    path: ["cursor"],
+  });
+
+const totalsQuery = filterQuery.transform(withRange);
 
 const unavailable = {
   error: { code: "unavailable", message: "The Relayer is unavailable right now. Retry shortly." },
@@ -67,6 +108,7 @@ export const paymentRoutes = new Hono<{ Bindings: Env }>()
     const query = c.req.valid("query");
     const page = await listPayments(database(c.env.DB), c.var.provider, {
       ...filterOf(query),
+      range: query.range,
       cursor: query.cursor,
     });
     if (page.isErr()) {
@@ -78,8 +120,8 @@ export const paymentRoutes = new Hono<{ Bindings: Env }>()
     const query = c.req.valid("query");
     const totals = await paymentTotals(database(c.env.DB), c.var.provider, {
       ...filterOf(query),
-      days: query.days,
-      now: new Date(),
+      range: query.range,
+      timeZone: query.timeZone,
     });
     if (totals.isErr()) {
       return fail(c, totals.error);
