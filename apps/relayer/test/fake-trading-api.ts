@@ -1,5 +1,12 @@
 import { findChain } from "@hrld/core/environments";
-import { encodeAbiParameters, encodeFunctionData, getAddress, parseAbi, zeroAddress } from "viem";
+import {
+  concat,
+  encodeAbiParameters,
+  encodeFunctionData,
+  getAddress,
+  parseAbi,
+  zeroAddress,
+} from "viem";
 import type { Address } from "viem";
 import { vi } from "vite-plus/test";
 import { z } from "zod";
@@ -30,6 +37,8 @@ const swapBody = z.object({
 const depositV3Abi = parseAbi([
   "function depositV3(address depositor, address recipient, address inputToken, address outputToken, uint256 inputAmount, uint256 outputAmount, uint256 destinationChainId, address exclusiveRelayer, uint32 quoteTimestamp, uint32 fillDeadline, uint32 exclusivityParameter, bytes message)",
 ]);
+
+const integratorTag = "0x1dc0de0041940ec621";
 
 export type QuoteCall = z.infer<typeof quoteBody> & { decisionOrigin: string; apiKey: string };
 
@@ -125,24 +134,27 @@ export class FakeTradingApi {
         requestId: "fake",
         swap: {
           to: this.router ?? findChain({ chainId: quote.chainId })?.chain.spokePool,
-          data: encodeFunctionData({
-            abi: depositV3Abi,
-            functionName: "depositV3",
-            args: [
-              getAddress(quote.swapper),
-              getAddress(quote.output.recipient),
-              getAddress(quote.input.token),
-              getAddress(quote.output.token),
-              BigInt(quote.input.amount),
-              BigInt(quote.output.amount),
-              BigInt(quote.destinationChainId),
-              zeroAddress,
-              Math.floor(Date.now() / 1000),
-              Math.floor(Date.now() / 1000) + 7200,
-              3,
-              "0x",
-            ],
-          }),
+          data: concat([
+            encodeFunctionData({
+              abi: depositV3Abi,
+              functionName: "depositV3",
+              args: [
+                getAddress(quote.swapper),
+                getAddress(quote.output.recipient),
+                getAddress(quote.input.token),
+                getAddress(quote.output.token),
+                BigInt(quote.input.amount),
+                BigInt(quote.output.amount),
+                BigInt(quote.destinationChainId),
+                zeroAddress,
+                Math.floor(Date.now() / 1000),
+                Math.floor(Date.now() / 1000) + 7200,
+                3,
+                "0x",
+              ],
+            }),
+            integratorTag,
+          ]),
           value: `0x${this.swapValue.toString(16)}`,
           chainId: quote.chainId,
         },

@@ -120,6 +120,8 @@ depositV3(
 )
 ```
 
+The calldata is 429 bytes: the selector, 13 words of arguments, then 9 bytes `0x1dc0de0041940ec621`, Across's integrator tag, which the SpokePool doesn't decode. Every recording has it.
+
 Decoded from the Arbitrum-to-Base recording (swapper `0x1111…`, recipient `0x2222…`): depositor `0x1111…`, recipient `0x2222…`, USDC Arbitrum in, USDC Base out, 5000000 in, 4996746 out, destination 8453. Across's [`SpokePool._depositV3`](https://github.com/across-protocol/contracts/blob/master/contracts/spoke-pools/SpokePool.sol) pulls `inputAmount` from `msg.sender` with `safeTransferFrom`, and an expired deposit refunds `depositor`. So the Operator contract can hold the tokens and call the SpokePool itself. Its `BRIDGE` check reads `depositor` (the refund address) and `recipient` (both must be the account), `destinationChainId`, `inputToken` and `inputAmount` from these fixed offsets.
 
 ### `CHAINED`

@@ -155,7 +155,7 @@ contract Operator is ReentrancyGuardTransient {
         uint256 available,
         bytes calldata data
     ) private view returns (uint256 inputAmount) {
-        if (data.length != 4 + DEPOSIT_WORDS * 32 || bytes4(data[:4]) != DEPOSIT_V3) {
+        if (data.length < 4 + DEPOSIT_WORDS * 32 || bytes4(data[:4]) != DEPOSIT_V3) {
             revert MalformedBridge();
         }
         bytes calldata deposit = data[4:];

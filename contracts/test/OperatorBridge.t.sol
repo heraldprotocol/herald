@@ -34,6 +34,7 @@ contract OperatorBridgeTest is ReceivingAddressTest {
     Deposit quoted;
     uint256 quotedMinimum;
     address routeTarget;
+    bytes recorded;
 
     function setUp() public {
         vm.createSelectFork(vm.envOr("BASE_RPC_URL", string("https://mainnet.base.org")), QUOTE_BLOCK);
@@ -48,6 +49,7 @@ contract OperatorBridgeTest is ReceivingAddressTest {
         string memory swap = vm.readFile(string.concat(FIXTURES, "swap-bridge-base-arbitrum-usdc.json"));
         routeTarget = vm.parseJsonAddress(swap, ".response.body.swap.to");
         bytes memory data = vm.parseJsonBytes(swap, ".response.body.swap.data");
+        recorded = data;
         quoted = _decode(data);
         quoted.depositor = address(account);
         quoted.recipient = address(account);
@@ -70,6 +72,19 @@ contract OperatorBridgeTest is ReceivingAddressTest {
         assertEq(IERC20(BASE_USDC).balanceOf(address(account)), 0);
         assertEq(IERC20(BASE_USDC).balanceOf(address(operator)), 0);
         assertEq(IERC20(BASE_USDC).allowance(address(operator), SPOKE_POOL), 0);
+    }
+
+    function test_bridgeRunsTheTradingApiCalldataUnchangedApartFromTheAccount() public {
+        bytes memory data = _withAccount(recorded);
+        Operator.Withdrawal memory withdrawal = _withdrawal(_minPrice(quotedMinimum));
+        uint256 poolBefore = IERC20(BASE_USDC).balanceOf(SPOKE_POOL);
+
+        operator.run(withdrawal, 0, abi.encode(routeTarget, data), _sign(withdrawal));
+
+        assertGt(data.length, 4 + 13 * 32);
+        assertEq(IERC20(BASE_USDC).balanceOf(SPOKE_POOL) - poolBefore, quoted.inputAmount);
+        assertEq(IERC20(BASE_USDC).balanceOf(address(account)), 0);
+        assertEq(IERC20(BASE_USDC).balanceOf(address(operator)), 0);
     }
 
     function test_bridgeMovesOnlyTheDepositAndLeavesLaterFundsWithTheAccount() public {
@@ -215,6 +230,15 @@ contract OperatorBridgeTest is ReceivingAddressTest {
         );
         bytes memory message = deposit.message.length == 0 ? bytes("") : abi.encodePacked(bytes32(deposit.message));
         return abi.encode(target, abi.encodePacked(bytes4(0x7b939232), head, tail, message));
+    }
+
+    function _withAccount(bytes memory data) private view returns (bytes memory patched) {
+        patched = bytes.concat(data);
+        bytes32 word = bytes32(uint256(uint160(address(account))));
+        for (uint256 i; i < 32; i++) {
+            patched[4 + i] = word[i];
+            patched[36 + i] = word[i];
+        }
     }
 
     function _decode(bytes memory data) private pure returns (Deposit memory deposit) {

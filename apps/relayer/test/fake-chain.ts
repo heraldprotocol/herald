@@ -36,7 +36,7 @@ export const relayer = privateKeyToAccount(relayerKey).address;
 
 export const factory: Address = "0x2369d1384bb96C4955b8C9A79AcE1aE6b346dF36";
 
-export const operator: Address = "0xC8e5ffC954C4EE211bD81832BE053ce703d4bc4C";
+export const operator: Address = "0x6d0039b56aCdFE8ff648CB830B169dd270eAa1c3";
 
 export const testnetRpcUrls = {
   84_532: "https://base-sepolia.rpc.test/",
