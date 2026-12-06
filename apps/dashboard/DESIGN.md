@@ -447,7 +447,11 @@ Inline status in lists, tables, the summary and the history sheet: a 12px SVG gl
 
 ### Segmented Control
 
-A muted track with a 1px inset rule and a 2px inner gap. The selected option is a 1px-corner Intaglio Navy thumb that slides between options over 200ms ease-out, with paper-coloured text; others are muted and turn ink on hover. Arrow keys, Home and End move the selection. Used for 7d / 30d / 90d.
+A muted track with a 1px inset rule and a 2px inner gap. The selected option is a 1px-corner Intaglio Navy thumb that slides between options over 200ms ease-out, with paper-coloured text; others are muted and turn ink on hover. Arrow keys, Home and End move the selection. Used for 7d / 30d.
+
+### Date Range Picker
+
+An outline button on a card fill, 32px tall beside the Agent picker, with a calendar icon and the range ("Nov 7 – Dec 6, 2026"). It opens a popover with two months (one below `sm`) of whole UTC days. The first and last days are Intaglio Navy with paper-coloured text, the days between are muted, and future days are disabled. A range is at most 30 days: the first click starts one and the second ends it, and a second click more than 30 days away starts over. A footer says "Up to 30 days, in UTC." and offers "Last 7 days" and "Last 30 days". The default, the last 30 days, keeps the URL clean.
 
 ### Tables and Lists
 

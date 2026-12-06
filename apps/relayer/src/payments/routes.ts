@@ -21,7 +21,7 @@ const filterQuery = z.object({
   to: instant,
 });
 
-function inRange<T extends z.infer<typeof filterQuery>>(query: T, context: z.RefinementCtx) {
+function withRange<T extends z.infer<typeof filterQuery>>(query: T, context: z.RefinementCtx) {
   const range = rangeOf(query, new Date());
   if (range.isErr()) {
     context.addIssue({ code: "custom", message: range.error, path: ["to"] });
@@ -47,13 +47,13 @@ const listQuery = filterQuery
       })
       .optional(),
   })
-  .transform(inRange)
+  .transform(withRange)
   .refine((query) => query.cursor === undefined || issuedFor(query.cursor, query.range), {
     message: "The cursor belongs to another range. Start again without it.",
     path: ["cursor"],
   });
 
-const totalsQuery = filterQuery.transform(inRange);
+const totalsQuery = filterQuery.transform(withRange);
 
 const unavailable = {
   error: { code: "unavailable", message: "The Relayer is unavailable right now. Retry shortly." },

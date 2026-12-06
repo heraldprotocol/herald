@@ -6,7 +6,7 @@ export const maxRangeDays = 30;
 
 export type DaySpan = { first: string; last: string };
 
-function dayOf(ms: number): string {
+export function dayOf(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 

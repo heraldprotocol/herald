@@ -5,7 +5,7 @@ import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { lastDays, maxRangeDays, sameSpan, startOfDay, utcToday } from "@/lib/payment-range";
+import { dayOf, lastDays, maxRangeDays, startOfDay, utcToday } from "@/lib/payment-range";
 import type { DaySpan } from "@/lib/payment-range";
 
 const dayLabel = new Intl.DateTimeFormat("en-US", {
@@ -25,10 +25,6 @@ const presets = [7, maxRangeDays] as const;
 
 function dateOf(day: string): Date {
   return new Date(startOfDay(day));
-}
-
-function dayOf(date: Date): string {
-  return new Date(date.getTime()).toISOString().slice(0, 10);
 }
 
 export function spanLabel(span: DaySpan): string {
@@ -76,7 +72,7 @@ export function RangePicker({
 
   function select(range: DateRange | undefined) {
     if (range?.from !== undefined && range.to !== undefined) {
-      choose({ first: dayOf(range.from), last: dayOf(range.to) });
+      choose({ first: dayOf(range.from.getTime()), last: dayOf(range.to.getTime()) });
       return;
     }
     setDraft(range);
@@ -111,26 +107,17 @@ export function RangePicker({
           endMonth={today}
         />
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-2.5">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             {draft?.from === undefined
               ? `Up to ${maxRangeDays} days, in UTC.`
               : `Pick the last day, up to ${maxRangeDays} days in.`}
           </p>
           <div className="flex gap-1.5">
-            {presets.map((days) => {
-              const span = lastDays(days);
-              return (
-                <Button
-                  key={days}
-                  variant={sameSpan(span, value) ? "secondary" : "ghost"}
-                  size="sm"
-                  aria-pressed={sameSpan(span, value)}
-                  onClick={() => choose(span)}
-                >
-                  Last {days} days
-                </Button>
-              );
-            })}
+            {presets.map((days) => (
+              <Button key={days} variant="ghost" size="sm" onClick={() => choose(lastDays(days))}>
+                Last {days} days
+              </Button>
+            ))}
           </div>
         </div>
       </PopoverContent>
