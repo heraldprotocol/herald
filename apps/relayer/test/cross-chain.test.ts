@@ -284,6 +284,31 @@ describe("building a cross-chain Withdrawal", () => {
     });
   });
 
+  test("refuses an amount that no split into parts of at least $1 can make", async () => {
+    const { cookie, agent } = await agentHolding({
+      [base]: 1_000_000n,
+      [arbitrum]: 1_000_000n,
+    });
+
+    const built = await build(cookie, agent.id, {
+      chainId: base,
+      token: usdc.base,
+      recipient: newWallet().address,
+      amount: "1.50",
+    });
+
+    expect(built.status).toBe(422);
+    expect(built.error).toEqual({
+      code: "amount_too_large",
+      message:
+        "Herald can't make $1.50 from parts of at least $1 on Base, Arbitrum One and Arc. Ask for $1 instead. Nothing was built.",
+    });
+    const listed: { withdrawals: Array<unknown> } = await (
+      await listWithdrawals(cookie, agent.id)
+    ).json();
+    expect(listed.withdrawals).toEqual([]);
+  });
+
   test("names a chain it can't read when the amount can't be met without it", async () => {
     const { chains, cookie, agent } = await agentHolding({ [base]: 1_000_000n });
     const unreadable = chains[base];

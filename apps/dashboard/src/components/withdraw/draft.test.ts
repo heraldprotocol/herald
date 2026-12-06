@@ -68,3 +68,19 @@ describe("fundingOf", () => {
     ]);
   });
 });
+
+describe("an amount no split can make", () => {
+  it("is refused with the nearest amount, as the Relayer refuses it", () => {
+    const funding = fundingOf({
+      balances: [balanceOf(base, "mainnet", "1"), balanceOf(arbitrum, "mainnet", "1")],
+      destination: base,
+      gate: { available: true, reason: "" },
+      amount: "1.50",
+    });
+
+    expect(funding.sources).toEqual([]);
+    expect(funding.error).toBe(
+      "Herald can’t make $1.50 from parts of at least $1. Ask for $1.00 instead.",
+    );
+  });
+});

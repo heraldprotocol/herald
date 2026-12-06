@@ -111,14 +111,18 @@ export class AmountTooLargeError extends TaggedError("AmountTooLargeError")<{
   chainName: string;
   message: string;
 }> {
-  constructor(args: { chainName: string; balance: string; amount: string; parts?: boolean }) {
-    const holds = args.parts
-      ? `${args.balance} in parts of at least $1 on ${args.chainName}`
-      : `${args.balance} on ${args.chainName}`;
-    super({
-      chainName: args.chainName,
-      message: `The Agent holds ${holds}, less than the ${args.amount} asked for. Nothing was built.`,
-    });
+  constructor(
+    args: { chainName: string; amount: string } & (
+      | { holds: "on_chain"; balance: string }
+      | { holds: "in_parts"; balance: string }
+      | { holds: "unsplittable"; nearest: string }
+    ),
+  ) {
+    const message =
+      args.holds === "unsplittable"
+        ? `Herald can't make ${args.amount} from parts of at least $1 on ${args.chainName}. Ask for ${args.nearest} instead. Nothing was built.`
+        : `The Agent holds ${args.balance}${args.holds === "in_parts" ? " in parts of at least $1" : ""} on ${args.chainName}, less than the ${args.amount} asked for. Nothing was built.`;
+    super({ chainName: args.chainName, message });
   }
 }
 

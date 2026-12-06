@@ -6,7 +6,7 @@ import { Figure } from "@/components/brand/marks";
 import { Soon } from "@/components/layout";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { capLine, roundedNote } from "@/components/withdraw/draft";
+import { capLine } from "@/components/withdraw/draft";
 import type { Funding, Gate } from "@/components/withdraw/draft";
 import { plainUsd, usd } from "@/components/withdraw/money";
 import type { Agent } from "@/lib/relayer";
@@ -118,7 +118,6 @@ function AmountField({
   const editable = !locked && !loading;
   const max = amount === undefined;
   const hintId = "withdraw-amount-hint";
-  const rounded = roundedNote(funding);
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor="withdraw-amount" className="w-fit text-sm font-medium text-ink">
@@ -173,8 +172,6 @@ function AmountField({
             {capLine(funding.movable, destination)}
             <Combining gate={gate} />
           </p>
-        ) : rounded ? (
-          <p className="text-muted-foreground">{rounded}</p>
         ) : null}
       </div>
     </div>

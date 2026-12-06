@@ -462,28 +462,41 @@ function pickParts({
     );
   }
   const total = movable.reduce((sum, source) => sum + scaled(source), 0n);
-  if (requested > total) {
-    return Result.err(
-      others.length === 0
-        ? new AmountTooLargeError({
-            chainName: chain.name,
-            balance: units(destination.balance),
-            amount: units(parseUnits(amount, chain.token.decimals)),
-          })
-        : new AmountTooLargeError({
-            chainName: chainNames(sources.map((source) => source.chain)),
-            balance: `$${formatUnits(total, scale)}`,
-            amount: `$${amount}`,
-            parts: true,
-          }),
-    );
-  }
   const takes = pickSources({
     holdings: movable.map((source) => ({ chainId: source.chain.chainId, value: scaled(source) })),
     destinationChainId: chain.chainId,
     requested,
     minimum,
   });
+  const picked = takes.reduce((sum, { take }) => sum + take, 0n);
+  const names = chainNames(sources.map((source) => source.chain));
+  if (requested > total) {
+    return Result.err(
+      others.length === 0
+        ? new AmountTooLargeError({
+            chainName: chain.name,
+            holds: "on_chain",
+            balance: units(destination.balance),
+            amount: units(parseUnits(amount, chain.token.decimals)),
+          })
+        : new AmountTooLargeError({
+            chainName: names,
+            holds: "in_parts",
+            balance: `$${formatUnits(total, scale)}`,
+            amount: `$${amount}`,
+          }),
+    );
+  }
+  if (picked < requested) {
+    return Result.err(
+      new AmountTooLargeError({
+        chainName: names,
+        holds: "unsplittable",
+        nearest: `$${formatUnits(picked, scale)}`,
+        amount: `$${amount}`,
+      }),
+    );
+  }
   return Result.ok(
     takes.flatMap(({ chainId, take }) => {
       const source = movable.find((candidate) => candidate.chain.chainId === chainId);

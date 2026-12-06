@@ -144,9 +144,15 @@ export function fundingOf(input: {
     const holding = pool.find((candidate) => candidate.chainId === chainId);
     return holding ? [{ holding, take }] : [];
   });
+  const moving = sum(takes.map((entry) => entry.take));
+  if (moving < requested) {
+    return refuse(
+      `Herald can’t make ${usd(requested)} from parts of at least $1. Ask for ${usd(moving)} instead.`,
+    );
+  }
   return {
     ...base,
-    moving: sum(takes.map((entry) => entry.take)),
+    moving,
     requested,
     sources: takes.map(({ holding, take }) => ({
       chainId: holding.chainId,
@@ -170,17 +176,6 @@ export function staysNote(funding: Funding, gate: Gate): string | undefined {
     return undefined;
   }
   return `${usd(stays)} stays with the Agent. Parts under $1 can’t move.`;
-}
-
-export function roundedNote(funding: Funding): string | undefined {
-  if (
-    funding.error !== undefined ||
-    funding.requested === undefined ||
-    funding.moving >= funding.requested
-  ) {
-    return undefined;
-  }
-  return `Herald moves ${usd(funding.moving)}, since each part must be at least $1.`;
 }
 
 export const setupNote = "Setting up a new chain takes 3 extra signatures.";
