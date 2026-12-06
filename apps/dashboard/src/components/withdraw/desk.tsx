@@ -26,10 +26,12 @@ import {
 import type { Funding } from "@/components/withdraw/draft";
 import type { Draft } from "@/components/withdraw/draft";
 import { usePastedToken } from "@/components/withdraw/pasted-token";
+import { useEstimate } from "@/components/withdraw/quote";
 import { ReviewColumn } from "@/components/withdraw/review";
 import { useSetupRun } from "@/components/withdraw/run";
 import { StepList } from "@/components/withdraw/steps";
 import { FromGroup } from "@/components/withdraw/from";
+import { estimateText } from "@/components/withdraw/view";
 import { api } from "@/lib/api";
 import { chainsOf } from "@/lib/marks";
 import { keys, useBalances, useChainSetups, useEnvironment, useSession } from "@/lib/queries";
@@ -100,6 +102,11 @@ export function WithdrawDesk({
   });
   const swap = isSwap(destination, token);
   const locked = phase.name !== "form" || building;
+  const estimate = useEstimate({
+    agentId: agent.id,
+    plan,
+    enabled: swap && phase.name === "form" && !building,
+  });
 
   useEffect(() => {
     if (phase.name !== "approved") {
@@ -223,6 +230,7 @@ export function WithdrawDesk({
                 destination,
                 token,
                 recipient: recipient.address,
+                estimate: estimate.state === "ok" ? estimateText(estimate.quote) : undefined,
               }}
             />
             <div className="flex flex-col gap-2.5">
@@ -241,11 +249,11 @@ export function WithdrawDesk({
                 <p id="withdraw-blocker" className="px-1 text-[13px] text-muted-foreground">
                   {blocker}
                 </p>
-              ) : (
-                <p className="px-1 text-[13px] text-muted-foreground">
-                  Up to 10 reviews per Agent per day.
+              ) : estimate.state === "failed" ? (
+                <p className="px-1 text-[13px] text-pretty text-muted-foreground">
+                  {estimate.message}
                 </p>
-              )}
+              ) : null}
               {setupRun.steps.length > 0 ? (
                 <p className="px-1 text-[13px] text-pretty text-muted-foreground">{setupNote}</p>
               ) : null}

@@ -521,3 +521,43 @@ export async function buildPlannedWithdrawal(
     amount: plan.amount,
   });
 }
+
+const withdrawalQuote = z.object({
+  destination: z.object({ chainId: z.number(), token }),
+  transfers: z.array(
+    z.object({
+      index: z.number(),
+      chainId: z.number(),
+      kind: z.enum(["BRIDGE", "TRANSFER", "SWAP"]),
+      token,
+      maxAmount: z.string(),
+      quotedOutput: z.string().nullable(),
+      minimumOutput: z.string().nullable(),
+    }),
+  ),
+});
+
+export type WithdrawalQuote = z.infer<typeof withdrawalQuote>;
+
+export async function quotePlannedWithdrawal(
+  agentId: string,
+  plan: WithdrawalPlan,
+  signal: AbortSignal,
+): Promise<Result<WithdrawalQuote, RelayerError>> {
+  const reply = await call(
+    `/agents/${encodeURIComponent(agentId)}/withdrawals/quote`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        chainId: plan.destination.chainId,
+        token: plan.destination.token,
+        recipient: plan.recipient,
+        amount: plan.amount,
+      }),
+      signal,
+    },
+    z.object({ quote: withdrawalQuote }),
+  );
+  return reply.map((body) => body.quote);
+}

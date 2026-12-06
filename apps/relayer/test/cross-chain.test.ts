@@ -10,6 +10,7 @@ import { fakeTradingApi } from "./fake-trading-api.ts";
 import {
   approveWithdrawal,
   buildWithdrawal,
+  quoteWithdrawal,
   createAgent,
   getWithdrawal,
   listWithdrawals,
@@ -340,6 +341,38 @@ describe("building a cross-chain Withdrawal", () => {
     expect(built.error?.message).toBe(
       "The Agent holds 1 USDC on Base Sepolia, less than the 2 USDC asked for. Nothing was built.",
     );
+  });
+});
+
+describe("quoting a cross-chain Withdrawal", () => {
+  test("shows each bridge and the final swap, stores nothing, and skips the set-up check", async () => {
+    const { cookie, agent } = await agentHolding(
+      { [base]: 1_000_000n, [arbitrum]: 1_000_000n },
+      [],
+    );
+
+    const response = await quoteWithdrawal(cookie, agent.id, {
+      chainId: base,
+      token: eth,
+      recipient: newWallet().address,
+    });
+
+    expect(response.status).toBe(200);
+    const { quote }: { quote: { transfers: Array<Partial<TransferBody>> } } = await response.json();
+    expect(quote.transfers).toEqual([
+      expect.objectContaining({
+        chainId: arbitrum,
+        kind: "BRIDGE",
+        maxAmount: "1000000",
+        quotedOutput: "995000",
+        minimumOutput: "985050",
+      }),
+      expect.objectContaining({ chainId: base, kind: "SWAP", maxAmount: "1995000" }),
+    ]);
+    const listed: { withdrawals: Array<unknown> } = await (
+      await listWithdrawals(cookie, agent.id)
+    ).json();
+    expect(listed.withdrawals).toEqual([]);
   });
 });
 

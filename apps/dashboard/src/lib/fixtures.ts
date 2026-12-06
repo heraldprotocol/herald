@@ -18,6 +18,7 @@ import type {
   Provider,
   RelayerError,
   WithdrawalPlan,
+  WithdrawalQuote,
   WithdrawalView,
 } from "@/lib/relayer";
 import { RelayerRefusedError } from "@/lib/relayer";
@@ -266,6 +267,64 @@ function seedWithdrawals(agentId: string): Array<WithdrawalView> {
   return list;
 }
 
+function plannedView(
+  agentId: string,
+  plan: WithdrawalPlan,
+  setUp: "required" | "not_required",
+): Promise<Result<WithdrawalView, RelayerError>> {
+  const agent = agents.find((candidate) => candidate.id === agentId);
+  const destination = activeChains().find((chain) => chain.chainId === plan.destination.chainId);
+  if (!agent || !destination) {
+    return refused("chain_not_found", "That chain isn't in this Environment.", 404);
+  }
+  const touched = [...plan.sources.map((source) => source.chainId), destination.chainId];
+  if (
+    setUp === "required" &&
+    touched.some((chainId) => setupOf(agentId).get(chainId) !== "set_up")
+  ) {
+    return refused(
+      "not_set_up",
+      "This Agent's Address isn't set up on every chain in this Withdrawal yet.",
+      409,
+    );
+  }
+  const balances = balancesFor(agentId);
+  const sources = plan.sources.flatMap((source) => {
+    const chain = activeChains().find((candidate) => candidate.chainId === source.chainId);
+    const balance = balances.find((candidate) => candidate.chainId === source.chainId);
+    const amount = source.amount ?? balance?.amount ?? 0n;
+    return chain ? [{ chain, amount }] : [];
+  });
+  if (sources.some((source) => source.amount < 1_000_000n)) {
+    return refused(
+      "below_minimum",
+      "Each chain in a Withdrawal needs at least $1.00. Pick chains with more, or wait for more Payments.",
+    );
+  }
+  const total = sources.reduce((sum, source) => sum + source.amount, 0n);
+  const listed = [destination.token, destination.native].find(
+    (token) => token.address.toLowerCase() === plan.destination.token.toLowerCase(),
+  );
+  const token = listed ?? { address: plan.destination.token, symbol: "TKN", decimals: 18 };
+  const swap = token.address !== destination.token.address;
+  const quoted = swap
+    ? token.symbol === "ETH"
+      ? (total * 10n ** 12n * 10_000n) / 34_870_000n
+      : total * 10n ** 12n
+    : null;
+  const built = view(agent, {
+    id: `wd_${Date.now()}`,
+    status: "awaiting_approval",
+    ageMs: 0,
+    sources,
+    destination,
+    token,
+    quoted,
+  });
+  built.message.recipient = plan.recipient;
+  return ok(built);
+}
+
 function view(
   agent: Agent,
   input: {
@@ -442,56 +501,33 @@ export const fixtures = {
     return Result.ok(undefined);
   },
   withdrawals: (agentId: string) => ok([...seedWithdrawals(agentId)]),
-  build: (agentId: string, plan: WithdrawalPlan): Promise<Result<WithdrawalView, RelayerError>> => {
-    const agent = agents.find((candidate) => candidate.id === agentId);
-    const destination = activeChains().find((chain) => chain.chainId === plan.destination.chainId);
-    if (!agent || !destination) {
-      return refused("chain_not_found", "That chain isn't in this Environment.", 404);
+  build: async (
+    agentId: string,
+    plan: WithdrawalPlan,
+  ): Promise<Result<WithdrawalView, RelayerError>> => {
+    const built = await plannedView(agentId, plan, "required");
+    if (built.isOk()) {
+      seedWithdrawals(agentId).unshift(built.value);
     }
-    const touched = [...plan.sources.map((source) => source.chainId), destination.chainId];
-    if (touched.some((chainId) => setupOf(agentId).get(chainId) !== "set_up")) {
-      return refused(
-        "not_set_up",
-        "This Agent's Address isn't set up on every chain in this Withdrawal yet.",
-        409,
-      );
-    }
-    const balances = balancesFor(agentId);
-    const sources = plan.sources.flatMap((source) => {
-      const chain = activeChains().find((candidate) => candidate.chainId === source.chainId);
-      const balance = balances.find((candidate) => candidate.chainId === source.chainId);
-      const amount = source.amount ?? balance?.amount ?? 0n;
-      return chain ? [{ chain, amount }] : [];
-    });
-    if (sources.some((source) => source.amount < 1_000_000n)) {
-      return refused(
-        "below_minimum",
-        "Each chain in a Withdrawal needs at least $1.00. Pick chains with more, or wait for more Payments.",
-      );
-    }
-    const total = sources.reduce((sum, source) => sum + source.amount, 0n);
-    const listed = [destination.token, destination.native].find(
-      (token) => token.address.toLowerCase() === plan.destination.token.toLowerCase(),
-    );
-    const token = listed ?? { address: plan.destination.token, symbol: "TKN", decimals: 18 };
-    const swap = token.address !== destination.token.address;
-    const quoted = swap
-      ? token.symbol === "ETH"
-        ? (total * 10n ** 12n * 10_000n) / 34_870_000n
-        : total * 10n ** 12n
-      : null;
-    const built = view(agent, {
-      id: `wd_${Date.now()}`,
-      status: "awaiting_approval",
-      ageMs: 0,
-      sources,
-      destination,
-      token,
-      quoted,
-    });
-    built.message.recipient = plan.recipient;
-    seedWithdrawals(agentId).unshift(built);
-    return ok(built);
+    return built;
+  },
+  quote: async (
+    agentId: string,
+    plan: WithdrawalPlan,
+  ): Promise<Result<WithdrawalQuote, RelayerError>> => {
+    const planned = await plannedView(agentId, plan, "not_required");
+    return planned.map((draft) => ({
+      destination: draft.destination,
+      transfers: draft.transfers.map((transfer) => ({
+        index: transfer.index,
+        chainId: transfer.chainId,
+        kind: transfer.kind,
+        token: transfer.token,
+        maxAmount: transfer.maxAmount,
+        quotedOutput: transfer.quotedOutput,
+        minimumOutput: transfer.minimumOutput,
+      })),
+    }));
   },
   approve: (agentId: string, withdrawalId: string) => {
     const list = seedWithdrawals(agentId);

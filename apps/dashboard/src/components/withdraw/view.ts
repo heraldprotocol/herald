@@ -1,6 +1,6 @@
 import { formatToken, shorten } from "@/lib/format";
 import { chainById } from "@/lib/marks";
-import type { WithdrawalView } from "@/lib/relayer";
+import type { WithdrawalQuote, WithdrawalView } from "@/lib/relayer";
 
 export type Transfer = WithdrawalView["transfers"][number];
 
@@ -13,21 +13,25 @@ export function amountText(amount: bigint | string, token: TokenLike): string {
   return formatToken(amount, token.decimals, token.symbol ?? shorten(token.address));
 }
 
-export function hasSwap(withdrawal: WithdrawalView): boolean {
+export function hasSwap(withdrawal: Summarized): boolean {
   return withdrawal.transfers.some((transfer) => transfer.kind === "SWAP");
 }
 
-export function hasBridge(withdrawal: WithdrawalView): boolean {
+type Summarized = WithdrawalView | WithdrawalQuote;
+
+export function hasBridge(withdrawal: Summarized): boolean {
   return withdrawal.transfers.some((transfer) => transfer.kind === "BRIDGE");
 }
 
-function finalTransfer(withdrawal: WithdrawalView): Transfer | undefined {
+function finalTransfer<Shown extends Summarized>(
+  withdrawal: Shown,
+): Shown["transfers"][number] | undefined {
   return withdrawal.transfers.findLast(
     (transfer) => transfer.kind !== "BRIDGE" && transfer.chainId === withdrawal.destination.chainId,
   );
 }
 
-export function outputOf(withdrawal: WithdrawalView): bigint {
+export function outputOf(withdrawal: Summarized): bigint {
   const transfer = finalTransfer(withdrawal);
   if (transfer === undefined) {
     return 0n;
@@ -35,7 +39,11 @@ export function outputOf(withdrawal: WithdrawalView): bigint {
   if (transfer.kind === "SWAP") {
     return BigInt(transfer.quotedOutput ?? transfer.minimumOutput ?? "0");
   }
-  return BigInt(transfer.amount ?? transfer.maxAmount);
+  return BigInt(("amount" in transfer ? transfer.amount : null) ?? transfer.maxAmount);
+}
+
+export function estimateText(quote: WithdrawalQuote): string {
+  return quoteLine(quote);
 }
 
 export function minimumOf(withdrawal: WithdrawalView): bigint {
@@ -55,11 +63,11 @@ export function minimumOf(withdrawal: WithdrawalView): bigint {
   return (input * minPrice + unit - 1n) / unit;
 }
 
-export function isEstimate(withdrawal: WithdrawalView): boolean {
+export function isEstimate(withdrawal: Summarized): boolean {
   return hasSwap(withdrawal) || hasBridge(withdrawal);
 }
 
-export function quoteLine(withdrawal: WithdrawalView): string {
+export function quoteLine(withdrawal: Summarized): string {
   const amount = amountText(outputOf(withdrawal), withdrawal.destination.token);
   return isEstimate(withdrawal) ? `≈ ${amount} after fees` : amount;
 }

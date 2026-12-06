@@ -12,7 +12,7 @@ import {
 } from "viem";
 import type { Address } from "viem";
 import { getEnsAddress, namehash, packetToBytes } from "viem/ens";
-import { sepolia } from "viem/chains";
+import { mainnet, sepolia } from "viem/chains";
 
 process.loadEnvFile(new URL("../.env", import.meta.url));
 
@@ -37,8 +37,16 @@ function log(line: string): void {
 const name = env("AGENT_NAME");
 const expected = getAddress(env("RECEIVING_ADDRESS"));
 const pinnedResolver = process.env.RESOLVER_ADDRESS;
-const client = createPublicClient({ chain: sepolia, transport: http(env("SEPOLIA_RPC_URL")) });
-const universalResolver = sepolia.contracts.ensUniversalResolver.address;
+const environment = process.env.ENVIRONMENT ?? "testnet";
+if (environment !== "mainnet" && environment !== "testnet") {
+  throw new Error("ENVIRONMENT must be mainnet or testnet");
+}
+const ens =
+  environment === "mainnet"
+    ? { chain: mainnet, rpcUrl: env("ETHEREUM_RPC_URL") }
+    : { chain: sepolia, rpcUrl: env("SEPOLIA_RPC_URL") };
+const client = createPublicClient({ chain: ens.chain, transport: http(ens.rpcUrl) });
+const universalResolver = ens.chain.contracts.ensUniversalResolver.address;
 
 async function resolve(coinType: bigint | undefined): Promise<string | null> {
   if (pinnedResolver === undefined || !isAddress(pinnedResolver)) {
@@ -79,9 +87,9 @@ function check(label: string, actual: string | null, want: Address | null): void
 }
 
 log(
-  `Resolving ${name} on Sepolia through the Universal Resolver${pinnedResolver ? ` with resolver ${pinnedResolver}` : ""}`,
+  `Resolving ${name} on ${ens.chain.name} through the Universal Resolver${pinnedResolver ? ` with resolver ${pinnedResolver}` : ""}`,
 );
-for (const chain of chains.testnet) {
+for (const chain of chains[environment]) {
   check(`${chain.name} (coinType ${chain.coinType})`, await resolve(chain.coinType), expected);
 }
 check("no coinType", await resolve(undefined), null);
