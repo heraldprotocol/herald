@@ -38,7 +38,7 @@ vpx script/setup-account.ts                                                    #
 AGENT_INDEX=1 vpx script/run-transfer.ts                                       # one Approval, then a TRANSFER of the account's whole USDC balance
 ```
 
-`run-cross-chain.ts` drives a local Relayer Worker with `MAINNET_ENABLED` on as the test Signer: `setup` deploys and sets up `RECEIVING_ADDRESS` on Base and Arbitrum, `base-to-arbitrum` withdraws 2 USDC to USDC on Arbitrum at the Agent's own address, and `scenario-3` withdraws the whole Balance to ETH on Base at `RECIPIENT`. It refuses to approve a Withdrawal whose Transfers aren't the expected ones.
+`run-cross-chain.ts` drives a local Relayer Worker with `MAINNET_ENABLED` on as the test Signer: `setup` deploys and sets up `RECEIVING_ADDRESS` on Base and Arbitrum, `base-to-arbitrum` withdraws 2 USDC to USDC on Arbitrum at the Agent's own address, `scenario-3` withdraws the whole Balance to ETH on Base at `RECIPIENT`, `setup-arc` sets it up on Arc, and `scenario-5` withdraws the whole Balance to USDC on Arc at `RECIPIENT`. It refuses to approve a Withdrawal whose Transfers aren't the expected ones.
 
 Both TypeScript scripts are spike scripts for one test Signer, using `AGENT_INDEX` (default 0). `setup-account.ts` approves `OPERATOR_ADDRESS`. Agent index 0 of the test Signer approved a placeholder before the Operator contract existed, so the live `TRANSFER` uses index 1. `run-transfer.ts` signs the Approval with a wallet client set to Ethereum mainnet and pays the Signer's own wallet.
 

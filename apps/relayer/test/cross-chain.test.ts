@@ -283,6 +283,46 @@ describe("building a cross-chain Withdrawal", () => {
     });
   });
 
+  test("names a chain it can't read when the amount can't be met without it", async () => {
+    const { chains, cookie, agent } = await agentHolding({ [base]: 1_000_000n });
+    const unreadable = chains[base];
+    if (unreadable) {
+      unreadable.unreachable = true;
+    }
+
+    const built = await build(cookie, agent.id, {
+      chainId: arbitrum,
+      token: usdc.arbitrum,
+      recipient: newWallet().address,
+    });
+
+    expect(built.status).toBe(503);
+    expect(built.error).toEqual({
+      code: "chain_unavailable",
+      message: "Herald can't reach Base right now. Nothing was sent. Retry shortly.",
+    });
+  });
+
+  test("still builds from the chains it can read when they hold enough", async () => {
+    const { chains, cookie, agent } = await agentHolding({
+      [base]: 1_000_000n,
+      [arbitrum]: 2_000_000n,
+    });
+    const unreadable = chains[arc];
+    if (unreadable) {
+      unreadable.unreachable = true;
+    }
+
+    const built = await build(cookie, agent.id, {
+      chainId: base,
+      token: usdc.base,
+      recipient: newWallet().address,
+      amount: "2",
+    });
+
+    expect(built.status).toBe(201);
+  });
+
   test("draws only from the destination chain on testnet, where no bridge exists", async () => {
     const { cookie, agent } = await agentHolding(
       { [baseSepolia]: 1_000_000n, [arbitrumSepolia]: 5_000_000n },

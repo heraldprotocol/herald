@@ -161,13 +161,20 @@ export async function buildAgentWithdrawal(
     }
     const limits = yield* Result.await(readLimits(deps.db));
     const balance = yield* Result.await(readBalance(client, chain, agent.account));
-    const others = await otherSources(deps.env, chain, agent.account);
-    const parts = yield* pickParts({
+    const { others, unread } = await otherSources(deps.env, chain, agent.account);
+    const picked = pickParts({
       destination: { chain, client, balance },
       others,
       amount: request.amount,
       minimumCents: limits.transfer_minimum_cents,
     });
+    const [unreadChain] = unread;
+    if (picked.isErr() && unreadChain) {
+      return Result.err(
+        new ChainUnavailableError({ chainName: unreadChain.name, cause: picked.error }),
+      );
+    }
+    const parts = yield* picked;
     yield* Result.await(checkSetUp(deps.env, target, parts, others));
     const recipient = getAddress(request.recipient);
     const bridges: Array<PlannedTransfer> = [];
@@ -267,9 +274,9 @@ async function otherSources(
   env: Env,
   destination: EnabledChain,
   account: Address,
-): Promise<Array<Source>> {
+): Promise<{ others: Array<Source>; unread: Array<EnabledChain> }> {
   if (destination.spokePool === undefined) {
-    return [];
+    return { others: [], unread: [] };
   }
   const candidates = enabledChains(env.MAINNET_ENABLED).filter(
     (chain) =>
@@ -287,7 +294,12 @@ async function otherSources(
       return balance.isOk() ? { chain, client, balance: balance.value } : undefined;
     }),
   );
-  return read.filter((source) => source !== undefined);
+  return {
+    others: read.filter((source) => source !== undefined),
+    unread: candidates.filter(
+      (chain, index) => read[index] === undefined && chainClient(env, chain),
+    ),
+  };
 }
 
 function pickParts({

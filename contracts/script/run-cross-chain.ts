@@ -260,6 +260,7 @@ async function withdraw(
 }
 
 const usdcArbitrum: Address = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+const usdcArc: Address = "0x3600000000000000000000000000000000000000";
 const eth: Address = "0x0000000000000000000000000000000000000000";
 
 await signIn();
@@ -269,6 +270,8 @@ log("agent", { id, receivingAddress });
 if (phase === "setup") {
   await setUp(id, 8453);
   await setUp(id, 42_161);
+} else if (phase === "setup-arc") {
+  await setUp(id, 5042);
 } else if (phase === "base-to-arbitrum") {
   await withdraw(
     id,
@@ -283,6 +286,15 @@ if (phase === "setup") {
   await withdraw(id, { chainId: 8453, token: eth, recipient: getAddress(recipient) }, [
     "BRIDGE@42161",
     "SWAP@8453",
+  ]);
+} else if (phase === "scenario-5") {
+  const recipient = process.env.RECIPIENT;
+  if (!recipient || !isAddress(recipient)) {
+    throw new Error("Set RECIPIENT.");
+  }
+  await withdraw(id, { chainId: 5042, token: usdcArc, recipient: getAddress(recipient) }, [
+    "BRIDGE@8453",
+    "TRANSFER@5042",
   ]);
 } else {
   log("balances", (await call(`/agents/${id}/balances`)).body);
