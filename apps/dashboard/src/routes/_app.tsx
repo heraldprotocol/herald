@@ -1,7 +1,7 @@
 import { Outlet, createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect } from "react";
-import { Header } from "@/components/shell/header";
+import { Header, dashboardUrl } from "@/components/shell/header";
 import { api } from "@/lib/api";
 import { fetchSignedIn } from "@/lib/deployment";
 import { fixtureMode } from "@/lib/flags";
@@ -70,7 +70,7 @@ function Paused() {
           </p>
           <a
             className="mt-2 w-fit text-sm font-semibold text-link hover:underline"
-            href="https://testnet.heraldprotocol.xyz"
+            href={dashboardUrl.testnet}
           >
             Open the testnet dashboard
           </a>

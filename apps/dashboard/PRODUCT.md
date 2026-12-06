@@ -22,7 +22,7 @@ Buyers pay on their own chain, and nothing is swapped per Payment. Funds sit in 
 
 ## Operating Context
 
-- Two separate dashboards, one per Environment: `app.heraldprotocol.xyz` for mainnet and `testnet.heraldprotocol.xyz` for testnet. Both talk to the same Relayer, so Agents and API keys are the same on both.
+- Two separate dashboards, one per Environment: `herald-dashboard-mainnet.luckzivanius.workers.dev` for mainnet and `herald-dashboard.luckzivanius.workers.dev` for testnet, until `app.heraldprotocol.xyz` and `testnet.heraldprotocol.xyz` are set up. Both talk to the same Relayer, so Agents and API keys are the same on both.
 - Sign-in is Sign-In with Ethereum from the Provider's EOA wallet. The connected wallet must be the Signer to approve a Withdrawal.
 - The first Withdrawal on a chain deploys and sets up the Receiving Address there: 3 setup signatures with a network switch, then the Approval. Later Withdrawals need one signature.
 - Withdrawal quotes come from the Uniswap Trading API. Building a Withdrawal counts toward a daily limit of 10 per Agent.
@@ -34,7 +34,7 @@ Buyers pay on their own chain, and nothing is swapped per Payment. Funds sit in 
 - Several named API keys per Provider, each shown once at creation and revoked on its own.
 - Withdrawals: the Provider picks an Agent and an amount of its Balance, then the destination chain, token and recipient. Herald draws from whichever chains hold the Balance. The token is the chain's stablecoin, its native token, or a pasted token address. Per-chain Transfers appear only in the detail of what the wallet signs.
 - Payments: every Agent's Payments in a date range of up to 30 days in the browser's time zone, newest first, defaulting to the last 30 days, and Payments received per day over the same range. The Overview and Agent page chart the last 7 or 30 days.
-- Cross-chain Withdrawals aren't supported by the backend yet, so they stay visible but disabled with a reason, behind a flag. A dev-only fixture mode turns every flag on with fake data.
+- Cross-chain Withdrawals run on mainnet behind the `crossChain` flag. Testnet shows them disabled as "Mainnet only", because no testnet has a bridge route. A dev-only fixture mode turns every flag on with fake data.
 - Mainnet shows an "unaudited contracts, demo amounts only" banner. Uniswap routes show "Powered by Uniswap Labs" and link to Uniswap's terms.
 - Terminology follows the repo's GLOSSARY.md: Provider, Agent, Buyer, Payment, Balance, Payments received, Withdrawal, Transfer, Approval, Environment, Agent name, API key. On screen the Signer is labelled Owner and the Receiving Address is labelled Address. Never "user", "earnings", "wallet" for an Agent's Address, or "sweep".
 

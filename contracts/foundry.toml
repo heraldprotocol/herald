@@ -18,6 +18,8 @@ fs_permissions = [
 
 [rpc_endpoints]
 base = "${BASE_RPC_URL}"
+arbitrum = "${ARBITRUM_RPC_URL}"
+arc = "${ARC_RPC_URL}"
 base_sepolia = "${BASE_SEPOLIA_RPC_URL}"
 sepolia = "${SEPOLIA_RPC_URL}"
 ethereum = "${ETHEREUM_RPC_URL}"

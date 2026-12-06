@@ -75,9 +75,7 @@ export function StatusMark({
 
 export function withdrawalStatus(withdrawal: WithdrawalView): StatusFace {
   const total = withdrawal.transfers.length;
-  const delivered = withdrawal.transfers.filter(
-    (transfer) => transfer.status === "delivered",
-  ).length;
+  const delivered = withdrawal.transfersDelivered;
   switch (withdrawal.status) {
     case "awaiting_approval":
       return { tone: "neutral", label: "Awaiting approval" };
@@ -100,8 +98,12 @@ export function transferStatus(status: TransferStatus): StatusFace {
       return { tone: "neutral", label: "Pending" };
     case "submitted":
       return { tone: "active", label: "Submitted" };
+    case "bridging":
+      return { tone: "active", label: "Bridging" };
     case "delivered":
       return { tone: "success", label: "Delivered" };
+    case "refunded":
+      return { tone: "muted", label: "Refunded" };
     case "failed":
       return { tone: "danger", label: "Failed" };
   }

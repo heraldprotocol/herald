@@ -89,7 +89,7 @@ describe("quoting a Withdrawal from the Withdraw page", () => {
       },
     ]);
     expect(quoted.isOk() ? estimateText(quoted.value) : quoted.error.message).toBe(
-      "≈ 0.001578 ETH",
+      "≈ 0.001578 ETH after fees",
     );
   });
 });

@@ -8,6 +8,7 @@
     "@hrld/core": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "viem": "catalog:"
+    "viem": "catalog:",
+    "zod": "catalog:"
   }
 }

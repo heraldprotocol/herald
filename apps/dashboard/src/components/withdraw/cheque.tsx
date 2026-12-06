@@ -13,7 +13,7 @@ import {
   hasSwap,
   kindLabel,
   minimumOf,
-  outputOf,
+  quoteLine,
 } from "@/components/withdraw/view";
 import { formatDateTime } from "@/lib/format";
 import { chainById, tokenMark } from "@/lib/marks";
@@ -50,11 +50,7 @@ export function WithdrawalSummary({ face }: { face: SummaryFace }) {
       ? face.recipient
       : undefined;
   const swap = built ? hasSwap(built) : false;
-  const quote = built
-    ? `${swap ? "≈ " : ""}${amountText(outputOf(built), built.destination.token)}`
-    : face.mode === "draft"
-      ? face.estimate
-      : undefined;
+  const quote = built ? quoteLine(built) : face.mode === "draft" ? face.estimate : undefined;
 
   return (
     <Panel aria-label="Withdrawal summary" className="flex flex-col gap-5 p-6 sm:p-7">

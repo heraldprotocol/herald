@@ -17,6 +17,7 @@ export type Chain = {
   explorer: string;
   native: Token;
   universalRouter: Address | undefined;
+  spokePool: Address | undefined;
   minBaseFeePerGas: bigint;
   deployGas: bigint;
 };
@@ -38,11 +39,13 @@ function chain(
   {
     nativeToken = eth,
     universalRouter,
+    spokePool,
     minBaseFeePerGas = 0n,
     deployGas = eip7825Cap,
   }: {
     nativeToken?: Token;
     universalRouter?: Address;
+    spokePool?: Address;
     minBaseFeePerGas?: bigint;
     deployGas?: bigint;
   } = {},
@@ -57,6 +60,7 @@ function chain(
     explorer,
     native: nativeToken,
     universalRouter,
+    spokePool,
     minBaseFeePerGas,
     deployGas,
   };
@@ -72,7 +76,10 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       8453,
       usdc("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
       "https://basescan.org",
-      { universalRouter: "0xd6145b2D3F379919E8CdEda7B97e37c4b2Ca9c40" },
+      {
+        universalRouter: "0xd6145b2D3F379919E8CdEda7B97e37c4b2Ca9c40",
+        spokePool: "0x09aea4b2242abC8bb4BB78D537A67a245A7bEC64",
+      },
     ),
     chain(
       "Arbitrum One",
@@ -80,7 +87,11 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       42_161,
       usdc("0xaf88d065e77c8cC2239327C5EDb3A432268e5831"),
       "https://arbiscan.io",
-      { universalRouter: "0x2d01411773c8C24805306E89A41F7855C3c4Fe65", deployGas: 25_000_000n },
+      {
+        universalRouter: "0x2d01411773c8C24805306E89A41F7855C3c4Fe65",
+        spokePool: "0xe35e9842fceaCA96570B734083f4a58e8F7C5f2A",
+        deployGas: 25_000_000n,
+      },
     ),
     chain(
       "Arc",
@@ -91,6 +102,7 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       {
         nativeToken: native("USDC"),
         universalRouter: "0x8702463e73f74d0b6765aBceb314Ef07aCb92650",
+        spokePool: "0x9b4A302A548c7e313c2b74C461db7b84d3074A84",
         minBaseFeePerGas: arcMinBaseFee,
       },
     ),
@@ -100,7 +112,11 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       4663,
       { address: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168", symbol: "USDG", decimals: 6 },
       "https://robinhoodchain.blockscout.com",
-      { universalRouter: "0x204FAca1764B154221e35c0d20aBb3c525710498", deployGas: 30_000_000n },
+      {
+        universalRouter: "0x204FAca1764B154221e35c0d20aBb3c525710498",
+        spokePool: "0xD29C85F15DF544bA632C9E25829fd29d767d7978",
+        deployGas: 30_000_000n,
+      },
     ),
     chain(
       "Monad",
@@ -111,6 +127,7 @@ export const chains: Record<Environment, ReadonlyArray<Chain>> = {
       {
         nativeToken: native("MON"),
         universalRouter: "0xa6CE4F10d83dBdDAc17E68e1837ca9cE6a1b596e",
+        spokePool: "0xd2ecb3afe598b746F8123CaE365a598DA831A449",
       },
     ),
   ],

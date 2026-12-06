@@ -363,7 +363,14 @@ export async function fetchBalances(
   return reply.map((body) => body.balances);
 }
 
-const transferStatus = z.enum(["pending", "submitted", "delivered", "failed"]);
+const transferStatus = z.enum([
+  "pending",
+  "submitted",
+  "bridging",
+  "delivered",
+  "refunded",
+  "failed",
+]);
 
 export type TransferStatus = z.infer<typeof transferStatus>;
 
@@ -382,6 +389,7 @@ const withdrawal = z.object({
   agentId: z.string(),
   status: withdrawalStatus,
   transfersEnded: z.number(),
+  transfersDelivered: z.number(),
   operator: address,
   message: withdrawalJson,
   destination: z.object({ chainId: z.number(), token }),

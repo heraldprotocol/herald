@@ -143,17 +143,27 @@ contract OperatorTest is ReceivingAddressTest {
         assertEq(IERC20(USDC).balanceOf(recipient), 1_000_000);
     }
 
-    function test_refusesBridgeAndUnknownKinds() public {
-        uint8[2] memory kinds = [BRIDGE, 3];
-        for (uint256 i; i < kinds.length; i++) {
-            Operator.Transfer memory transfer = _transfer(BASE_SEPOLIA, 1_000_000);
-            transfer.kind = kinds[i];
-            Operator.Withdrawal memory withdrawal = _withdrawal(transfer);
-            bytes memory signature = _sign(signerKey, withdrawal);
+    function test_refusesUnknownKinds() public {
+        Operator.Transfer memory transfer = _transfer(BASE_SEPOLIA, 1_000_000);
+        transfer.kind = 3;
+        Operator.Withdrawal memory withdrawal = _withdrawal(transfer);
+        bytes memory signature = _sign(signerKey, withdrawal);
 
-            vm.expectRevert(abi.encodeWithSelector(Operator.UnsupportedKind.selector, kinds[i]));
-            operator.run(withdrawal, 0, "", signature);
-        }
+        vm.expectRevert(abi.encodeWithSelector(Operator.UnsupportedKind.selector, 3));
+        operator.run(withdrawal, 0, "", signature);
+    }
+
+    function test_refusesABridgeOnAChainWithNoPinnedSpokePool() public {
+        Operator.Transfer memory transfer = _transfer(BASE_SEPOLIA, 1_000_000);
+        transfer.kind = BRIDGE;
+        Operator.Withdrawal memory withdrawal = _withdrawal(transfer);
+        bytes memory signature = _sign(signerKey, withdrawal);
+        address pool = makeAddr("pool");
+
+        vm.expectRevert(abi.encodeWithSelector(Operator.UnpinnedTarget.selector, pool));
+        operator.run(withdrawal, 0, abi.encode(pool, hex"7b939232"), signature);
+
+        assertEq(IERC20(USDC).balanceOf(address(account)), 5_000_000);
     }
 
     function test_oneApprovalRunsATransferOnEachChainItNames() public {

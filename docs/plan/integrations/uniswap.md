@@ -55,7 +55,7 @@ UniswapX needs a signature, so it's unavailable to contract swappers. Withdrawal
 
 ## Recorded routes
 
-The Trading API client in `@hrld/core/trading-api` was built against responses recorded on 2026-12-04. They're committed as test fixtures in `packages/core/tests/fixtures/trading-api/`, with no API key in them. To re-record, run `UNISWAP_API_KEY=… vpx tools/trading-api/record.ts`. The script refuses to write a fixture that contains the key. The fixtures cover the issue's four routes plus a `CHAINED` route and the error cases. The other rows below, the $1 bridges, and the Base, Arc and Monad SpokePools come from manual `curl` probes on the same day.
+The Trading API client in `@hrld/core/trading-api` was built against responses recorded on 2026-12-04. They're committed as test fixtures in `packages/core/tests/fixtures/trading-api/`, with no API key in them. To re-record, run `UNISWAP_API_KEY=… vpx tools/trading-api/record.ts`, or add a name filter such as `bridge-base-arbitrum` to re-record only the fixtures whose names contain it. `swap-bridge-base-arbitrum-usdc.json` was recorded that way for the `BRIDGE` fork test, with the swapper as its own recipient, as a Withdrawal bridges. The script refuses to write a fixture that contains the key. The fixtures cover the issue's four routes plus a `CHAINED` route and the error cases. The other rows below, the $1 bridges, and the Base, Arc and Monad SpokePools come from manual `curl` probes on the same day.
 
 | Route                                                                                              | Routing                 | $1        | $5  |
 | -------------------------------------------------------------------------------------------------- | ----------------------- | --------- | --- |
@@ -119,6 +119,8 @@ depositV3(
   bytes message               // empty
 )
 ```
+
+The calldata is 429 bytes: the selector, 13 words of arguments, then 9 bytes `0x1dc0de0041940ec621`, Across's integrator tag, which the SpokePool doesn't decode. Every recording has it.
 
 Decoded from the Arbitrum-to-Base recording (swapper `0x1111…`, recipient `0x2222…`): depositor `0x1111…`, recipient `0x2222…`, USDC Arbitrum in, USDC Base out, 5000000 in, 4996746 out, destination 8453. Across's [`SpokePool._depositV3`](https://github.com/across-protocol/contracts/blob/master/contracts/spoke-pools/SpokePool.sol) pulls `inputAmount` from `msg.sender` with `safeTransferFrom`, and an expired deposit refunds `depositor`. So the Operator contract can hold the tokens and call the SpokePool itself. Its `BRIDGE` check reads `depositor` (the refund address) and `recipient` (both must be the account), `destinationChainId`, `inputToken` and `inputAmount` from these fixed offsets.
 

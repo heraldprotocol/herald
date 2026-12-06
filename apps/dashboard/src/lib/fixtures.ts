@@ -26,7 +26,7 @@ import { RelayerRefusedError } from "@/lib/relayer";
 
 const signer: Address = "0x16D726c2052ac8FC26618A0e8dceDc03AF1F704b";
 
-const operator: Address = "0xef95636B41D284653d6b04307273c78ADfBfD587";
+const operator: Address = "0x6d0039b56aCdFE8ff648CB830B169dd270eAa1c3";
 
 const latencyMs = 450;
 
@@ -387,6 +387,7 @@ function view(
     agentId: agent.id,
     status: input.status,
     transfersEnded: input.status === "completed" ? transfers.length : 0,
+    transfersDelivered: input.status === "completed" ? transfers.length : 0,
     operator,
     message: {
       account: getAddress(agent.receivingAddress),
@@ -571,6 +572,7 @@ export const fixtures = {
         ...approved,
         status: "completed",
         transfersEnded: approved.transfers.length,
+        transfersDelivered: approved.transfers.length,
         endedAt: new Date().toISOString(),
         transfers: approved.transfers.map((transfer) => ({
           ...transfer,

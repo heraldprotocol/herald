@@ -37,6 +37,31 @@ export class NotClassicRouteError extends TaggedError("NotClassicRouteError")<{
   }
 }
 
+export class NotBridgeRouteError extends TaggedError("NotBridgeRouteError")<{
+  routing: string;
+  message: string;
+}> {
+  constructor(args: { routing: string }) {
+    super({
+      ...args,
+      message: `Uniswap offered a ${args.routing} route, and a Transfer between chains needs a BRIDGE route of the stablecoin. Nothing was sent onchain.`,
+    });
+  }
+}
+
+export class AcrossStatusError extends TaggedError("AcrossStatusError")<{
+  originChainId: number;
+  cause: unknown;
+  message: string;
+}> {
+  constructor(args: { originChainId: number; cause: unknown }) {
+    super({
+      ...args,
+      message: `Across couldn't report a deposit from chain ${args.originChainId} right now.`,
+    });
+  }
+}
+
 export class SwapValueError extends TaggedError("SwapValueError")<{
   value: bigint;
   message: string;
@@ -44,7 +69,7 @@ export class SwapValueError extends TaggedError("SwapValueError")<{
   constructor(args: { value: bigint }) {
     super({
       ...args,
-      message: `Uniswap's swap transaction asks for ${args.value} wei of native value, and the Operator contract only swaps the stablecoin it pulls. Nothing was sent onchain.`,
+      message: `Uniswap's transaction asks for ${args.value} wei of native value, and the Operator contract only moves the stablecoin it pulls. Nothing was sent onchain.`,
     });
   }
 }
@@ -86,11 +111,18 @@ export class AmountTooLargeError extends TaggedError("AmountTooLargeError")<{
   chainName: string;
   message: string;
 }> {
-  constructor(args: { chainName: string; balance: string; amount: string }) {
-    super({
-      chainName: args.chainName,
-      message: `The Agent holds ${args.balance} on ${args.chainName}, less than the ${args.amount} asked for. Nothing was built.`,
-    });
+  constructor(
+    args: { chainName: string; amount: string } & (
+      | { holds: "on_chain"; balance: string }
+      | { holds: "in_parts"; balance: string }
+      | { holds: "unsplittable"; nearest: string }
+    ),
+  ) {
+    const message =
+      args.holds === "unsplittable"
+        ? `Herald can't make ${args.amount} from parts of at least $1 on ${args.chainName}. Ask for ${args.nearest} instead. Nothing was built.`
+        : `The Agent holds ${args.balance}${args.holds === "in_parts" ? " in parts of at least $1" : ""} on ${args.chainName}, less than the ${args.amount} asked for. Nothing was built.`;
+    super({ chainName: args.chainName, message });
   }
 }
 
@@ -124,6 +156,18 @@ export class WithdrawalExpiredError extends TaggedError("WithdrawalExpiredError"
       ...args,
       message:
         "This Withdrawal expired 30 minutes after it was built, so it can't be approved. Nothing moved. Build a new one.",
+    });
+  }
+}
+
+export class ApprovalTooLateError extends TaggedError("ApprovalTooLateError")<{
+  withdrawalId: string;
+  message: string;
+}> {
+  constructor(args: { withdrawalId: string; marginMinutes: number }) {
+    super({
+      withdrawalId: args.withdrawalId,
+      message: `This Withdrawal bridges from other chains, and its bridges need more than the ${args.marginMinutes} minutes left before its deadline. Nothing moved. Build a new one.`,
     });
   }
 }
