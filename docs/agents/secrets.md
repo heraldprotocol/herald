@@ -2,7 +2,7 @@
 
 Where each value lives and the variable it's read as. Names only: no values belong in the repo. Every file below is gitignored.
 
-Each Worker reads the same names locally from its `.dev.vars` and when deployed from Cloudflare Worker secrets (`cf workers secrets list --worker <name>`). A Worker reads a secret only once its `cloudflare.config.ts` declares it with `bindings.secret()`. `MAINNET_ENABLED` is a secret too, though it isn't sensitive, so a deploy never resets it ([ADR-0022](../adr/0022-mainnet-enabled-is-a-worker-secret.md)). Flip it with `npx wrangler secret put MAINNET_ENABLED --name <worker>`.
+Each Worker reads the same names locally from its `.dev.vars` and when deployed from Cloudflare Worker secrets (`cf workers secrets list --worker <name>`). A Worker reads a secret only once its `cloudflare.config.ts` declares it with `bindings.secret()`. `MAINNET_ENABLED` is a secret too, though it isn't sensitive, so a deploy never resets it ([ADR-0022](../adr/0022-mainnet-enabled-is-a-worker-secret.md)). Flip it with `cf workers secrets update MAINNET_ENABLED --worker <worker> --text true --type secret_text`.
 
 `<CHAIN>` is one of `BASE`, `ARBITRUM`, `ARC`, `ROBINHOOD`, `MONAD`, `BASE_SEPOLIA`, `ARBITRUM_SEPOLIA` or `ARC_TESTNET`.
 
