@@ -1,4 +1,10 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+
+const envFile = new URL("../.env", import.meta.url);
+if (existsSync(envFile)) {
+  process.loadEnvFile(envFile);
+}
 
 const url = process.argv[2] ?? process.env.PAID_API_URL;
 const wallet = process.env.OWS_WALLET;
