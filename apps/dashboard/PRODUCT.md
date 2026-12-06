@@ -22,7 +22,7 @@ Buyers pay on their own chain, and nothing is swapped per Payment. Funds sit in 
 
 ## Operating Context
 
-- Two separate dashboards, one per Environment: `herald-dashboard-mainnet.luckzivanius.workers.dev` for mainnet and `herald-dashboard.luckzivanius.workers.dev` for testnet, until `app.heraldprotocol.xyz` and `testnet.heraldprotocol.xyz` are set up. Both talk to the same Relayer, so Agents and API keys are the same on both.
+- Two separate dashboards, one per Environment: `herald-dashboard.luckzivanius.workers.dev` for mainnet and `herald-dashboard-testnet.luckzivanius.workers.dev` for testnet, until `app.heraldprotocol.xyz` and `testnet.heraldprotocol.xyz` are set up. Both talk to the same Relayer, so Agents and API keys are the same on both.
 - Sign-in is Sign-In with Ethereum from the Provider's EOA wallet. The connected wallet must be the Signer to approve a Withdrawal.
 - The first Withdrawal on a chain deploys and sets up the Receiving Address there: 3 setup signatures with a network switch, then the Approval. Later Withdrawals need one signature.
 - Withdrawal quotes come from the Uniswap Trading API. Building a Withdrawal counts toward a daily limit of 10 per Agent.

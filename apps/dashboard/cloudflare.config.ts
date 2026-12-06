@@ -4,7 +4,7 @@ const environment = process.env.DASHBOARD_ENVIRONMENT === "mainnet" ? "mainnet" 
 
 export default defineConfig({
   worker: {
-    name: environment === "mainnet" ? "herald-dashboard-mainnet" : "herald-dashboard",
+    name: environment === "mainnet" ? "herald-dashboard" : "herald-dashboard-testnet",
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "@tanstack/react-start/server-entry",
